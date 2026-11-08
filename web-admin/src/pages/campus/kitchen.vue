@@ -81,6 +81,7 @@
           <view class="tk-hd">
             <text class="tk-code">{{ tk.code }}</text>
             <text v-if="tk.autoTaken" class="tk-auto">{{ $t('campusKitchen.autoTaken') }}</text>
+            <text v-if="tk.stage === 'cooking_assigned'" class="tk-rider">{{ $t('campusKitchen.riderAssigned') }}</text>
             <text v-if="tk.urged" class="tk-urged">{{ $t('campusKitchen.urged') }}</text>
             <text class="tk-wait">{{ waitText(tk) }}</text>
           </view>
@@ -144,7 +145,7 @@ const actingId = ref('');
 const updatedAt = ref('');
 
 const pendingTickets = computed(() => queue.value.tickets.filter(t => t.stage === 'pending'));
-const cookingTickets = computed(() => queue.value.tickets.filter(t => t.stage === 'cooking'));
+const cookingTickets = computed(() => queue.value.tickets.filter(t => t.stage === 'cooking' || t.stage === 'cooking_assigned'));
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let shown = false;
@@ -269,6 +270,9 @@ onShow(() => {
         padding: 2rpx 10rpx; font-weight: 600; flex: none; }
       // 系统自动接管标签：与催单区分，提示无需商家接单
       .tk-auto { font-size: 20rpx; color: #1a7f37; background: #eaf6ec; border: 1.5px solid #1a7f37;
+        border-radius: 6rpx; padding: 0 8rpx; font-weight: 600; flex: none; }
+      // 骑手已接单未取餐：仍在备餐中列，提示后厨优先出餐
+      .tk-rider { font-size: 20rpx; color: #8a5a00; background: #fff7e6; border: 1.5px solid #d48806;
         border-radius: 6rpx; padding: 0 8rpx; font-weight: 600; flex: none; }
       .tk-wait { font-size: 24rpx; color: $wa-muted; background: $wa-bg; border-radius: 999rpx;
         padding: 4rpx 18rpx; }

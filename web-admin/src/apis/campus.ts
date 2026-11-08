@@ -863,7 +863,7 @@ export interface CampusKitchenLine {
 export interface CampusKitchenTicket {
   id: string;
   code: string;
-  stage: 'pending' | 'cooking';
+  stage: 'pending' | 'cooking' | 'cooking_assigned';
   createdAt: string;
   waitingMinutes: number;
   urgency: 'normal' | 'warn' | 'late';

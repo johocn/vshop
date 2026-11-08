@@ -6943,6 +6943,7 @@
     "urgedCount": "催单",
     "urged": "催单",
     "autoTaken": "已自动接管",
+    "riderAssigned": "骑手已接单·待取餐",
     "autoTakenNote": "系统已接管，无需接单，请直接出餐",
     "threshold": "等待 ≥ {w} 分钟标橙，≥ {l} 分钟标红",
     "colPending": "待接单",

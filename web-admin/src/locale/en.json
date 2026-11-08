@@ -6946,6 +6946,7 @@
     "urgedCount": "Reminders",
     "urged": "Reminded",
     "autoTaken": "Auto-accepted",
+    "riderAssigned": "Rider assigned · awaiting pickup",
     "autoTakenNote": "Auto-accepted by system — no action needed, just prepare the food",
     "threshold": "Amber at ≥ {w} min, red at ≥ {l} min",
     "colPending": "Pending",
