@@ -80,6 +80,7 @@
         <view v-for="tk in cookingTickets" :key="tk.id" class="ticket" :class="tk.urgency">
           <view class="tk-hd">
             <text class="tk-code">{{ tk.code }}</text>
+            <text v-if="tk.autoTaken" class="tk-auto">{{ $t('campusKitchen.autoTaken') }}</text>
             <text v-if="tk.urged" class="tk-urged">{{ $t('campusKitchen.urged') }}</text>
             <text class="tk-wait">{{ waitText(tk) }}</text>
           </view>
@@ -98,7 +99,9 @@
             </view>
           </view>
           <view v-if="tk.note" class="tk-note">{{ $t('campusKitchen.note') }}：{{ tk.note }}</view>
-          <button class="tk-act done" :disabled="actingId === tk.id" @tap="advance(tk)">
+          <!-- 系统已自动接管的单无需商家接单，也不提供出餐按钮（流程由自营骑手接管，避免与接管流程冲突） -->
+          <view v-if="tk.autoTaken" class="tk-auto-note">{{ $t('campusKitchen.autoTakenNote') }}</view>
+          <button v-else class="tk-act done" :disabled="actingId === tk.id" @tap="advance(tk)">
             {{ actingId === tk.id ? $t('campusKitchen.acting') : $t('campusKitchen.cookingDone') }}
           </button>
         </view>
@@ -264,6 +267,9 @@ onShow(() => {
       // 顾客催单标签（§78）：与单号同排醒目提示后厨优先处理
       .tk-urged { font-size: 20rpx; color: #fff; background: #1677ff; border-radius: 6rpx;
         padding: 2rpx 10rpx; font-weight: 600; flex: none; }
+      // 系统自动接管标签：与催单区分，提示无需商家接单
+      .tk-auto { font-size: 20rpx; color: #1a7f37; background: #eaf6ec; border: 1.5px solid #1a7f37;
+        border-radius: 6rpx; padding: 0 8rpx; font-weight: 600; flex: none; }
       .tk-wait { font-size: 24rpx; color: $wa-muted; background: $wa-bg; border-radius: 999rpx;
         padding: 4rpx 18rpx; }
     }
@@ -291,6 +297,9 @@ onShow(() => {
       &.done { background: #1a7f37; }
       &[disabled] { opacity: .6; }
     }
+    // 自动接管单的操作位提示：无按钮，避免误触与状态机冲突
+    .tk-auto-note { margin-top: 20rpx; font-size: 24rpx; color: $wa-muted; background: $wa-bg;
+      border-radius: $wa-radius; padding: 16rpx 20rpx; text-align: center; }
   }
 }
 </style>

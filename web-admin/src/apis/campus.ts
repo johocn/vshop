@@ -875,6 +875,8 @@ export interface CampusKitchenTicket {
   total: number;
   /** 顾客催单待处理（§78）：出餐屏置顶并标红 */
   urged: boolean;
+  /** 系统已自动接管（R3-自营直接落池）：备餐中但无需商家接单 */
+  autoTaken: boolean;
   lines: CampusKitchenLine[];
 }
 
@@ -895,7 +897,7 @@ export async function campusMerchantKitchenQueue(): Promise<CampusKitchenQueue> 
     `query { campusMerchantKitchenQueue {
       pendingCount cookingCount lateCount urgedCount warnMinutes lateMinutes
       tickets {
-        id code stage createdAt waitingMinutes urgency zone building slotText note printedAt total urged
+        id code stage createdAt waitingMinutes urgency zone building slotText note printedAt total urged autoTaken
         lines { name quantity addons }
       }
     } }`,
