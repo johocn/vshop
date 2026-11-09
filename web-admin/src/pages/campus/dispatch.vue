@@ -377,6 +377,7 @@ function causeLabel(cause: string): string {
     merchant_timeout: locale.t('campusDispatch.causeMerchantTimeout'),
     external_cancel_failed: locale.t('campusDispatch.causeExternalCancelFailed'),
     address_change_cancel_failed: locale.t('campusDispatch.causeAddressChangeCancelFailed'),
+    first_leg_no_rider: locale.t('campusDispatch.causeFirstLegNoRider'),
   };
   return map[cause] ?? cause;
 }
@@ -388,8 +389,10 @@ function statusLabel(cf: DispatchOrder['customFields']): string {
     exception: locale.t('campusDispatch.stException'),
     delivered: locale.t('campusDispatch.stDelivered'),
     no_rider_final: locale.t('campusDispatch.stRefunded'),
+    no_rider_manual: locale.t('campusDispatch.stManualReview'),
   };
   if (!map[cf.deliveryStatus ?? ''] && cf.hallStatus === 'no_rider_final') return map.no_rider_final;
+  if (!map[cf.deliveryStatus ?? ''] && cf.hallStatus === 'no_rider_manual') return map.no_rider_manual;
   return map[cf.deliveryStatus ?? ''] ?? cf.hallStatus ?? '';
 }
 
