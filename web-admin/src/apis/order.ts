@@ -194,6 +194,8 @@ export interface OrderDetail {
     deliveryDetail?: string | null;
     deliveryStatus?: string | null;
     deliveredAt?: string | null;
+    /** 校园履约主状态（delivered 表示已送达，后台取消需走强制取消） */
+    hallStatus?: string | null;
     thirdPartyState?: string | null;
     deliverySlotText?: string | null;
     /** R1..R5 履约路线 */
@@ -235,7 +237,7 @@ const ORDER_DETAIL_FIELDS = `
   shippingLines { shippingMethod { id code name } }
   fulfillments { id state method trackingCode createdAt }
   customFields { deliveryType pickupClaimed campusZone buildingId deliveryDetail deliveryStatus deliveredAt thirdPartyState deliverySlotText
-    fulfillmentRoute deliveryPlan thirdPartyProvider thirdPartyNo thirdPartyCourierName thirdPartyCourierPhone handoverCode deliveryStaffId }
+    hallStatus fulfillmentRoute deliveryPlan thirdPartyProvider thirdPartyNo thirdPartyCourierName thirdPartyCourierPhone handoverCode deliveryStaffId }
 `;
 
 export async function fetchOrderDetail(id: string): Promise<OrderDetail | null> {
@@ -264,6 +266,18 @@ export async function cancelOrder(orderId: string): Promise<boolean> {
   const r = transitionOrderToState as any;
   if (r && r.state) return true;
   throw new Error((r && r.message ? r.message : '取消失败') || '取消失败');
+}
+
+// A11 强制取消（已送达单唯一出口）：必须带理由，后端写审计（谁/何时/理由）。
+// 权限 CampusDispatch；后端原始错误信息由调用方透传到界面。
+export async function forceCancelOrder(orderId: string, reason: string): Promise<boolean> {
+  const { campusForceCancelOrder } = await getAdminClient().request<{ campusForceCancelOrder: boolean }>(
+    `mutation ForceCancel($id: ID!, $reason: String!) {
+      campusForceCancelOrder(orderId: $id, reason: $reason)
+    }`,
+    { id: orderId, reason },
+  );
+  return !!campusForceCancelOrder;
 }
 
 // 部分发货（按行选品 / 快递公司 / 多包裹）

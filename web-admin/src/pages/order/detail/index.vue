@@ -157,6 +157,27 @@
       </view>
     </view>
 
+    <!-- 已送达单强制取消弹层：必须填写理由，成功后后端写审计 -->
+    <view v-if="forceVisible" class="mask" @tap.self="forceVisible = false">
+      <view class="sheet">
+        <view class="st">{{ $t('orderAdmin.orderDetail.forceCancelTitle') }}</view>
+        <text class="tip">{{ $t('orderAdmin.orderDetail.forceCancelTip') }}</text>
+        <textarea
+          v-model="forceReason"
+          class="ta"
+          :maxlength="500"
+          :placeholder="$t('orderAdmin.orderDetail.forceCancelPlaceholder')"
+        />
+        <text class="tip muted">{{ forceReason.length }}/500</text>
+        <view class="btns">
+          <button class="bn" @tap="forceVisible = false">{{ $t('orderAdmin.orderDetail.cancelBtn') }}</button>
+          <button class="bn main" :disabled="forcing" @tap="onSubmitForceCancel">
+            {{ forcing ? $t('orderAdmin.orderDetail.submitting') : $t('orderAdmin.orderDetail.forceCancelConfirm') }}
+          </button>
+        </view>
+      </view>
+    </view>
+
     <!-- 代顾客改址弹层 -->
     <view v-if="addrSheet" class="mask" @tap.self="addrSheet = false">
       <view class="sheet">
@@ -202,7 +223,8 @@
 <script lang="ts" setup>
 import { ref, computed, watch } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import { fetchOrderDetail, cancelOrder, addOrderNote, modifyOrderPrice, OrderDetail } from '../../../apis/order';
+import { fetchOrderDetail, cancelOrder, forceCancelOrder, addOrderNote, modifyOrderPrice, OrderDetail } from '../../../apis/order';
+import { graphQlErrorMsg } from '../../../apis/client';
 import {
   campusZones,
   campusBuildings,
@@ -230,6 +252,10 @@ const noteText = ref('');
 const adjustVisible = ref(false);
 const adjustInput = ref('');
 const adjusting = ref(false);
+// A11 已送达单强制取消：理由必填、上限 500 字（与后端一致）
+const forceVisible = ref(false);
+const forceReason = ref('');
+const forcing = ref(false);
 
 const canAdjustPrice = computed(() => ['AddingItems', 'ArrangingPayment'].includes(order.value?.state || ''));
 
@@ -407,7 +433,19 @@ async function submitAddrChange() {
 const money = fenToYuanFixed;
 
 const canShip = computed(() => ['PaymentAuthorized', 'WaitingForShipping'].includes(order.value?.state || ''));
-const canCancel = computed(() => ['PaymentAuthorized', 'WaitingForShipping'].includes(order.value?.state || ''));
+const isCancelled = computed(() => order.value?.state === 'Cancelled');
+// 已送达判定与后端 cancel-guard 完全一致：hallStatus/deliveryStatus=delivered 或已写 deliveredAt
+const isDelivered = computed(() => {
+  const cf = (order.value?.customFields ?? {}) as any;
+  return !!cf.deliveredAt || cf.hallStatus === 'delivered' || cf.deliveryStatus === 'delivered';
+});
+/** 强制取消入口仅对调度权限开放；无权限用户仍走普通取消，由后端返回拦截提示 */
+const canForceCancel = computed(() => !isCancelled.value && isDelivered.value && auth.hasPermission('CampusDispatch'));
+const canCancel = computed(
+  () =>
+    !isCancelled.value &&
+    (['PaymentAuthorized', 'WaitingForShipping'].includes(order.value?.state || '') || isDelivered.value),
+);
 const isPickup = computed(() => order.value?.customFields?.deliveryType === 'pickup');
 const isPickupClaimed = computed(() => !!order.value?.customFields?.pickupClaimed);
 const canRedeem = computed(() => isPickup.value && !isPickupClaimed.value);
@@ -431,6 +469,12 @@ function goRedeem() {
 }
 
 async function onCancel() {
+  // 已送达 + 有调度权限：走受控强制取消（必填理由，后端写审计），不再只弹错误
+  if (canForceCancel.value) {
+    forceReason.value = '';
+    forceVisible.value = true;
+    return;
+  }
   uni.showModal({
     title: locale.t('orderAdmin.orderDetail.confirmCancelTitle'),
     content: locale.t('orderAdmin.orderDetail.confirmCancelContent').replace('{code}', order.value?.code || ''),
@@ -441,10 +485,35 @@ async function onCancel() {
         uni.showToast({ title: locale.t('orderAdmin.orderDetail.cancelled'), icon: 'success' });
         if (order.value?.id) order.value = await fetchOrderDetail(order.value.id);
       } catch (e: any) {
-        uni.showToast({ title: e?.message || locale.t('orderAdmin.orderDetail.cancelFailed'), icon: 'none' });
+        // 透传后端原始拦截信息（已送达单无权限时即在此提示）
+        uni.showToast({ title: graphQlErrorMsg(e, locale.t('orderAdmin.orderDetail.cancelFailed')), icon: 'none' });
       }
     },
   });
+}
+
+async function onSubmitForceCancel() {
+  const reason = forceReason.value.trim();
+  if (!reason) {
+    uni.showToast({ title: locale.t('orderAdmin.orderDetail.forceCancelRequireReason'), icon: 'none' });
+    return;
+  }
+  if (reason.length > 500) {
+    uni.showToast({ title: locale.t('orderAdmin.orderDetail.forceCancelTooLong'), icon: 'none' });
+    return;
+  }
+  if (!order.value?.id || forcing.value) return;
+  forcing.value = true;
+  try {
+    await forceCancelOrder(order.value.id, reason);
+    forceVisible.value = false;
+    order.value = await fetchOrderDetail(order.value.id);
+    uni.showToast({ title: locale.t('orderAdmin.orderDetail.forceCancelSuccess'), icon: 'success' });
+  } catch (e: any) {
+    uni.showToast({ title: graphQlErrorMsg(e, locale.t('orderAdmin.orderDetail.cancelFailed')), icon: 'none' });
+  } finally {
+    forcing.value = false;
+  }
 }
 
 async function onSubmitNote() {
