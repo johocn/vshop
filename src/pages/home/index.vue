@@ -2,6 +2,10 @@
   <view class="home-page" @scroll="broadcastScroll">
     <TenantBar />
     <!-- #ifdef H5 -->
+    <view v-if="hasTakeawayTenants" class="takeaway-entry" @click="goTakeaway">
+      <text class="takeaway-entry__title">{{ t('home.takeaway') }}</text>
+      <text class="takeaway-entry__arrow">›</text>
+    </view>
     <component :is="layoutComponent" />
     <!-- #endif -->
     <!-- #ifndef H5 -->
@@ -42,6 +46,7 @@ const { t } = useI18n();
 const tenantStore = useTenantStore();
 const authStore = useAuthStore();
 const channelName = computed(() => tenantStore.tenantName);
+const hasTakeawayTenants = computed(() => tenantStore.hasTakeawayTenants);
 const inviteCode = computed(() => authStore.inviteCode);
 const hasShopContent = computed(() => !!tenantStore.mergedShopContent?.sections?.length);
 const layoutKey = computed(() => {
@@ -59,6 +64,13 @@ useShare({
     path: inviteCode.value ? `/?ref=${inviteCode.value}` : '/',
 });
 
+function goTakeaway() {
+    // #ifdef H5
+    // 外卖独立应用（vshop 的 /waimai/ 子应用），直接整页跳转以重置租户上下文
+    window.location.href = '/waimai/';
+    // #endif
+}
+
 function broadcastScroll(e: any) {
     uni.$emit('page-scroll', e);
 }
@@ -68,4 +80,17 @@ onReachBottom(() => uni.$emit('home-reach-bottom'));
 
 <style lang="scss" scoped>
 .home-page { min-height: 100vh; background: $bg-color; }
+.takeaway-entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16rpx 24rpx 0;
+    padding: 24rpx 28rpx;
+    border-radius: 16rpx;
+    background: linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%);
+    color: #fff;
+
+    &__title { font-size: 30rpx; font-weight: 600; }
+    &__arrow { font-size: 36rpx; color: #fff; }
+}
 </style>

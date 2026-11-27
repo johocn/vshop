@@ -1,5 +1,5 @@
 <template>
-  <view class="tenant-bar">
+  <view v-if="tenants.length" class="tenant-bar">
     <view class="tenant-bar__current" @click="togglePopup">
       <text class="tenant-bar__name">{{ tenantName }}</text>
       <text class="tenant-bar__icon">{{ showPopup ? '▲' : '▼' }}</text>

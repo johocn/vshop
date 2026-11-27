@@ -61,7 +61,10 @@ export const useTenantStore = defineStore('tenant', () => {
 
     // 运行时租户表（后端公开查询 shopChannels）：店铺切换器的真实数据源。
     // 不再硬编码租户清单，新增/启用渠道后本前端无需改代码重新构建。
-    const shopChannels = ref<Array<{ code: string; name: string; isOfficial: boolean; isDefault: boolean }>>([]);
+    const shopChannels = ref<Array<{ code: string; name: string; isOfficial: boolean; isDefault: boolean; industryType: string | null }>>([]);
+
+    /** 是否存在外卖（catering）租户：决定首页是否展示外卖入口 */
+    const hasTakeawayTenants = computed(() => shopChannels.value.some((t) => t.industryType === 'catering'));
 
     /** H5 域名解析：命中返回渠道 code（含 sessionStorage 缓存），否则 null */
     async function resolveTenantByDomain(): Promise<string | null> {
@@ -122,6 +125,7 @@ export const useTenantStore = defineStore('tenant', () => {
                     name: t.name || t.code,
                     isOfficial: !!t.isOfficial,
                     isDefault: !!t.isDefault,
+                    industryType: t.industryType ?? null,
                 }));
             }
         } catch (e) {
@@ -228,13 +232,17 @@ export const useTenantStore = defineStore('tenant', () => {
     }
 
     function listTenants(): Array<{ code: string; name: string; template: string }> {
-        // 优先用运行时租户表（后端 shopChannels），拿不到时回退为「当前店铺」单项
+        // 外卖（industryType=catering）租户只在 /waimai/ 展示，不进商城首页切换器。
+        // 优先用运行时租户表（后端 shopChannels）；列表有数据但全被过滤时返回空数组（切换器自然隐藏），
+        // 只有列表本身拿不到时才回退为「当前店铺」单项。
         if (shopChannels.value.length) {
-            return shopChannels.value.map((t) => ({
-                code: t.code,
-                name: t.name,
-                template: templateCode.value,
-            }));
+            return shopChannels.value
+                .filter((t) => t.industryType !== 'catering')
+                .map((t) => ({
+                    code: t.code,
+                    name: t.name,
+                    template: templateCode.value,
+                }));
         }
         return [{ code: tenantCode.value, name: tenantName.value, template: templateCode.value }];
     }
@@ -283,6 +291,7 @@ export const useTenantStore = defineStore('tenant', () => {
         tenantReady, shopContent, rawShopContent, rawChannelCfs, rawGlobalConfig, themeTokens, rawThemeOverride, mergedShopContent,
         homeLayout,
         shopName, shopLogo, shopIntro, servicePhone, shareImageUrl, tenantInvalid,
+        hasTakeawayTenants,
         initTenant, switchTenant, listTenants,
         setPaymentMethods, setShippingMethods, loadChannelConfig, loadAuthMethods, loadSsoProviders,
     };

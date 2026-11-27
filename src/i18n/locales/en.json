@@ -173,7 +173,8 @@
         "recharge": "Recharge",
         "recommend": "Recommended",
         "newArrival": "New Arrivals",
-        "shareTitle": "Curated Goods"
+        "shareTitle": "Curated Goods",
+        "takeaway": "Order Takeout"
     },
     "category": {
         "title": "Categories",

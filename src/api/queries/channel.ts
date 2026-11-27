@@ -76,6 +76,7 @@ export async function listShopChannels() {
             name
             isOfficial
             isDefault
+            industryType
         }
     }`);
 }
