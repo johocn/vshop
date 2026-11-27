@@ -30,14 +30,17 @@
     <view v-if="navItems.length" class="pf-nav">
       <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openLink(it.link)">
         <view class="pf-nav__icon" :style="iconStyle(i)">
+          <!-- 首字垫底：图片加载前/失败时都有可见图标，加载成功后图片渐显覆盖 -->
+          <text class="pf-nav__char">{{ navChar(it) }}</text>
           <image
-            v-if="it.image && !failedIcons[i]"
+            v-if="it.image && !failedIcons[iconKey(it)]"
             :src="it.image"
             class="pf-nav__img"
+            :class="{ 'is-loaded': loadedIcons[iconKey(it)] }"
             mode="aspectFill"
-            @error="markIconFailed(i)"
+            @load="markIconLoaded(iconKey(it))"
+            @error="markIconFailed(iconKey(it))"
           />
-          <text v-else class="pf-nav__char">{{ it.short || it.label.slice(0, 1) }}</text>
         </view>
         <text class="pf-nav__label">{{ it.label }}</text>
       </view>
@@ -166,11 +169,21 @@ const keyword = ref('');
 const loading = ref(true);
 const shops = ref<any[]>([]);
 const city = ref('同城');
-/** 金刚区图标加载失败的下标：失败即回退首字/短标题，避免空白图标 */
-const failedIcons = ref<Record<number, boolean>>({});
+/** 金刚区图标状态：按「链接+图片」作键，改配置/重排后不会串位；失败保留首字，成功渐显 */
+const failedIcons = ref<Record<string, boolean>>({});
+const loadedIcons = ref<Record<string, boolean>>({});
 
-function markIconFailed(i: number) {
-  failedIcons.value = { ...failedIcons.value, [i]: true };
+function iconKey(it: PlatformNavItem): string {
+  return `${it.link}::${it.image || ''}`;
+}
+function navChar(it: PlatformNavItem): string {
+  return it.short || (it.label || '').slice(0, 1) || '?';
+}
+function markIconFailed(key: string) {
+  failedIcons.value = { ...failedIcons.value, [key]: true };
+}
+function markIconLoaded(key: string) {
+  loadedIcons.value = { ...loadedIcons.value, [key]: true };
 }
 
 const defaultBannerBg = 'linear-gradient(135deg, var(--brand-color, #ff7a45) 0%, #ff4d4f 100%)';
@@ -370,6 +383,7 @@ onMounted(loadShops);
     margin-bottom: 24rpx;
   }
   &__icon {
+    position: relative;
     width: 84rpx;
     height: 84rpx;
     border-radius: 26rpx;
@@ -379,7 +393,16 @@ onMounted(loadShops);
     overflow: hidden;
     box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, .08);
   }
-  &__img { width: 100%; height: 100%; }
+  &__img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity .18s ease;
+    &.is-loaded { opacity: 1; }
+  }
   &__char { color: #fff; font-size: 34rpx; font-weight: 700; }
   &__label { margin-top: 12rpx; font-size: 24rpx; color: #333; }
 }

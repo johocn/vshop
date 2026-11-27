@@ -87,8 +87,14 @@
           </view>
         </view>
         <view class="kk-sub">
-          <input class="in sm" type="text" :value="it.image" :placeholder="$t('platformGlobalConfig.kingKongImage')" @input="it.image = ($event as any).detail.value" />
-          <input class="in sm" type="text" :value="it.short" :placeholder="$t('platformGlobalConfig.kingKongShort')" @input="it.short = ($event as any).detail.value" />
+          <input class="in kk-url" type="text" :value="it.image" :placeholder="$t('platformGlobalConfig.kingKongImage')" @input="it.image = ($event as any).detail.value" />
+          <view class="kk-up" :class="{ off: !!navUploading[i] }" @tap="pickNavIcon(i)">
+            {{ navUploading[i] ? $t('platformGlobalConfig.kingKongUploading') : $t('platformGlobalConfig.kingKongUpload') }}
+          </view>
+          <text v-if="it.image" class="kk-clear" @tap="it.image = ''">{{ $t('platformGlobalConfig.kingKongClear') }}</text>
+        </view>
+        <view class="kk-sub2">
+          <input class="in kk-short" type="text" :value="it.short" :placeholder="$t('platformGlobalConfig.kingKongShort')" @input="it.short = ($event as any).detail.value" />
         </view>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.kingKongLinkHint') }}</text>
@@ -194,6 +200,7 @@
 import { ref, computed } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { templateApi } from '../../../apis/template';
+import { uploadAsset } from '../../../apis/asset';
 import { graphQlErrorMsg } from '../../../apis/client';
 import { GLOBAL_CONFIG_FIELDS, validateField, type ConfigField } from '../../../constants/config-schema';
 import { HOT_CITY_LIBRARY, HOT_CITY_LIMIT, normalizeHotCities, coordError, type HotCity } from '../../../constants/hot-cities';
@@ -309,6 +316,63 @@ function moveNavItem(i: number, dir: -1 | 1) {
   const next = [...navItems.value];
   [next[i], next[j]] = [next[j], next[i]];
   navItems.value = next;
+}
+
+/* ---- 金刚区图标上传（复用 Vendure 资产库 createAssets） ---- */
+const NAV_ICON_MAX = 5 * 1024 * 1024;
+const NAV_ICON_MIME = /^image\/(png|jpe?g|webp|gif)$/;
+const navUploading = ref<Record<number, boolean>>({});
+
+function pickNavIcon(i: number) {
+  if (navUploading.value[i]) return;
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['album', 'camera'],
+    success: (r: any) => {
+      const tf = (r.tempFiles && r.tempFiles[0]) || r.tempFilePaths?.[0];
+      if (tf) uploadNavIcon(i, tf);
+    },
+  });
+}
+
+/** H5 的 chooseImage 结果可能是 File 或 blob 临时路径，统一转成 File 供 multipart 上传 */
+async function toNavFile(tf: any): Promise<{ file: File; name: string }> {
+  const raw: File | undefined = tf?.file || tf?.originalFile;
+  if (raw) return { file: raw, name: raw.name || `icon-${Date.now()}.png` };
+  const path: string = tf?.path || (typeof tf === 'string' ? tf : '');
+  const res = await fetch(path);
+  const buf = await res.arrayBuffer();
+  const mime = path.startsWith('data:') ? path.split(':')[1].split(';')[0] : (tf?.type || 'image/png');
+  const ext = (mime.split('/')[1] || 'png').replace('+', '');
+  const name = `icon-${Date.now()}.${ext}`;
+  return { file: new File([buf], name, { type: mime }), name };
+}
+
+async function uploadNavIcon(i: number, tf: any) {
+  navUploading.value = { ...navUploading.value, [i]: true };
+  try {
+    const { file, name } = await toNavFile(tf);
+    if (file.type && !NAV_ICON_MIME.test(file.type)) {
+      uni.showToast({ title: locale.t('platformGlobalConfig.kingKongBadType'), icon: 'none' });
+      return;
+    }
+    if (file.size > NAV_ICON_MAX) {
+      uni.showToast({ title: locale.t('platformGlobalConfig.kingKongTooLarge'), icon: 'none' });
+      return;
+    }
+    const asset = await uploadAsset(file, name);
+    const url = asset.source || asset.preview;
+    if (!url) throw new Error(locale.t('platformGlobalConfig.kingKongUploadFailed'));
+    if (navItems.value[i]) navItems.value[i].image = url;
+    uni.showToast({ title: locale.t('platformGlobalConfig.kingKongUploaded'), icon: 'success' });
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || locale.t('platformGlobalConfig.kingKongUploadFailed'), icon: 'none' });
+  } finally {
+    const next = { ...navUploading.value };
+    delete next[i];
+    navUploading.value = next;
+  }
 }
 
 /** 汇总 defaults：热门城市 + 金刚区（仅 vshop 写入 platform.nav） */
@@ -760,8 +824,13 @@ async function genPreview() {
 .kk-main { flex: 1; display: flex; flex-direction: column; gap: 8rpx; min-width: 0; }
 .kk-ops { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6rpx; }
 .kk-op { width: 44rpx; height: 44rpx; border-radius: 12rpx; background: #f5f6f8; color: #666; display: flex; align-items: center; justify-content: center; font-size: 22rpx; }
-.kk-sub { display: flex; gap: 12rpx; margin-top: 8rpx; }
-.kk-sub .in.sm { width: calc((100% - 12rpx) / 2); }
+.kk-sub { display: flex; gap: 12rpx; margin-top: 8rpx; align-items: center; }
+.kk-url { flex: 1; }
+.kk-up { flex: 0 0 auto; padding: 12rpx 24rpx; background: #eaf2ff; color: #1d5fd6; border-radius: 999rpx; font-size: 24rpx; }
+.kk-up.off { opacity: .55; }
+.kk-clear { flex: 0 0 auto; color: #e64340; font-size: 24rpx; padding: 0 8rpx; }
+.kk-sub2 { margin-top: 8rpx; }
+.kk-short { width: 260rpx; }
 
 /* 热门城市（摘要卡 + 底部弹层） */
 .hot-sec { margin-bottom: 0; }
