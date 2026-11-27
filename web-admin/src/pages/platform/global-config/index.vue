@@ -63,6 +63,37 @@
       <button class="btn" :disabled="saving" @tap="save">{{ saving ? $t('platformGlobalConfig.saving') : $t('platformGlobalConfig.save') }}</button>
     </view>
 
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.kingKongSection') }}</text>
+        <text class="kk-add" @tap="addNavItem">{{ $t('platformGlobalConfig.kingKongAdd') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.kingKongHint') }}</text>
+      <text v-if="!navItems.length" class="muted">{{ $t('platformGlobalConfig.kingKongEmpty') }}</text>
+      <view v-for="(it, i) in navItems" :key="i" class="kk-row">
+        <view class="kk-line">
+          <view class="kk-pv">
+            <image v-if="it.image" :src="it.image" class="kk-img" mode="aspectFill" />
+            <text v-else class="kk-char">{{ (it.short || it.label || '?').slice(0, 1) }}</text>
+          </view>
+          <view class="kk-main">
+            <input class="in" type="text" :value="it.label" :placeholder="$t('platformGlobalConfig.kingKongLabel')" @input="it.label = ($event as any).detail.value" />
+            <input class="in" type="text" :value="it.link" :placeholder="$t('platformGlobalConfig.kingKongLink')" @input="it.link = ($event as any).detail.value" />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="moveNavItem(i, -1)">↑</text>
+            <text class="kk-op" @tap="moveNavItem(i, 1)">↓</text>
+            <text class="kk-op" @tap="removeNavItem(i)">✕</text>
+          </view>
+        </view>
+        <view class="kk-sub">
+          <input class="in sm" type="text" :value="it.image" :placeholder="$t('platformGlobalConfig.kingKongImage')" @input="it.image = ($event as any).detail.value" />
+          <input class="in sm" type="text" :value="it.short" :placeholder="$t('platformGlobalConfig.kingKongShort')" @input="it.short = ($event as any).detail.value" />
+        </view>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.kingKongLinkHint') }}</text>
+    </view>
+
     <view class="card">
       <view class="row head">
         <text class="sec hot-sec">{{ $t('platformGlobalConfig.hotCitySection') }}</text>
@@ -174,6 +205,19 @@ import { fmtBeijing } from '../../../utils/datetime'
 
 const locale = useLocaleStore();
 
+/** 平台首页金刚区入口（defaults.platform.nav.items）；与 vshop L0 内建默认保持一致 */
+type NavItemForm = { label: string; short: string; image: string; link: string };
+const DEFAULT_NAV_ITEMS: NavItemForm[] = [
+  { label: '外卖', short: '外', image: '', link: '/waimai/' },
+  { label: '休闲娱乐', short: '娱', image: '', link: '/pages/category-group/index?group=leisure' },
+  { label: '生活服务', short: '生', image: '', link: '/pages/category-group/index?group=life' },
+  { label: '商超零售', short: '超', image: '', link: '/pages/category-group/index?group=other&industry=retail' },
+  { label: '生鲜果蔬', short: '鲜', image: '', link: '/pages/category-group/index?group=other&industry=fresh' },
+  { label: '酒店民宿', short: '酒', image: '', link: '/pages/category-group/index?group=leisure&industry=hotel' },
+  { label: '美容美发', short: '美', image: '', link: '/pages/category-group/index?group=leisure&industry=beauty' },
+  { label: '教育培训', short: '教', image: '', link: '/pages/category-group/index?group=life&industry=education' },
+];
+
 const APP_OPTS = computed(() => [
   { key: 'nshop', label: locale.t('platformTemplates.appNshop') },
   { key: 'vshop', label: locale.t('platformTemplates.appVshop') },
@@ -203,6 +247,91 @@ const hotSaving = ref(false);
 const hotLibraryLeft = computed(() => HOT_CITY_LIBRARY.filter((c) => !hotCities.value.some((h) => h.name === c.name)));
 const hotPreview = computed(() => hotCities.value.slice(0, 5));
 const hotMore = computed(() => hotCities.value.length - hotPreview.value.length);
+
+/* ---------------- 首页金刚区（defaults.platform.nav.items，独立编辑态，保存时并入 defaults） ---------------- */
+const navItems = ref<NavItemForm[]>([]);
+
+function normalizeNavItems(raw: any): NavItemForm[] {
+  if (raw === undefined) return DEFAULT_NAV_ITEMS.map((x) => ({ ...x }));
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => x && typeof x === 'object' && typeof x.label === 'string' && typeof x.link === 'string')
+    .map((x) => ({ label: x.label, short: x.short || '', image: x.image || '', link: x.link }));
+}
+
+/** 从 defs.platform 中剥离 nav（金刚区走结构化编辑，不进入 JSON 高级框） */
+function extractNavFromDefs() {
+  const p = defs.value.platform;
+  if (!p || typeof p !== 'object' || Array.isArray(p)) {
+    navItems.value = normalizeNavItems(undefined);
+    return;
+  }
+  const nav = (p as Record<string, any>).nav;
+  if (nav && Object.prototype.hasOwnProperty.call(nav, 'items')) {
+    navItems.value = normalizeNavItems(nav.items);
+    const nextPlatform = { ...(p as Record<string, any>) };
+    delete nextPlatform.nav;
+    if (Object.keys(nextPlatform).length) {
+      defs.value = { ...defs.value, platform: nextPlatform };
+    } else {
+      const nextDefs = { ...defs.value };
+      delete nextDefs.platform;
+      defs.value = nextDefs;
+    }
+  } else {
+    navItems.value = normalizeNavItems(undefined);
+  }
+}
+
+function navError(): string | null {
+  for (const it of navItems.value) {
+    if (!it.label.trim() || !it.link.trim()) return 'kingKongInvalid';
+    if (!/^(https?:\/\/|\/)/.test(it.link.trim())) return 'kingKongBadLink';
+    if (it.image.trim() && !/^(https?:\/\/|\/)/.test(it.image.trim())) return 'kingKongBadImage';
+  }
+  return null;
+}
+
+function addNavItem() {
+  navItems.value = [
+    ...navItems.value,
+    { label: '新入口', short: '新', image: '', link: '/pages/category-group/index?group=all' },
+  ];
+}
+
+function removeNavItem(i: number) {
+  navItems.value = navItems.value.filter((_, idx) => idx !== i);
+}
+
+function moveNavItem(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= navItems.value.length) return;
+  const next = [...navItems.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  navItems.value = next;
+}
+
+/** 汇总 defaults：热门城市 + 金刚区（仅 vshop 写入 platform.nav） */
+function collectDefaults(): Record<string, any> {
+  const defaults: Record<string, any> = { ...defs.value, hotCities: hotCities.value };
+  const base = defaults.platform && typeof defaults.platform === 'object' && !Array.isArray(defaults.platform)
+    ? { ...defaults.platform }
+    : {};
+  if (app.value === 'vshop') {
+    const items = navItems.value
+      .map((x) => ({
+        label: x.label.trim(),
+        short: (x.short || '').trim(),
+        image: (x.image || '').trim(),
+        link: x.link.trim(),
+      }))
+      .filter((x) => x.label || x.short || x.image || x.link);
+    base.nav = { items };
+  }
+  if (Object.keys(base).length) defaults.platform = base;
+  else delete defaults.platform;
+  return defaults;
+}
 
 const hotMeta = (c: HotCity) => {
   const parts: string[] = [];
@@ -277,6 +406,7 @@ function syncFromJson() {
   mergeTokensFromJson(root.themeTokens);
   if (root.defaults && typeof root.defaults === 'object' && !Array.isArray(root.defaults)) {
     defs.value = root.defaults as Record<string, any>;
+    extractNavFromDefs();
   }
   syncToJson();
   fieldErrors.value = {};
@@ -320,7 +450,7 @@ async function saveAgreement() {
         accentColor: String(tokens.value.accentColor ?? '').trim(),
         radius: Number(tokens.value.radius) || 8,
       },
-      defaults: { ...defs.value, agreement, hotCities: hotCities.value },
+      defaults: { ...collectDefaults(), agreement },
     });
     defs.value = { ...defs.value, agreement };
     uni.showToast({ title: locale.t('platformGlobalConfig.agreementSaved'), icon: 'success' });
@@ -346,6 +476,8 @@ async function load() {
     // 热门城市走独立编辑态（弹层），从 defs 剥离使 JSON 高级框保持精简；保存时再并入 defaults
     hotCities.value = normalizeHotCities(defs.value.hotCities);
     if (defs.value.hotCities !== undefined) delete defs.value.hotCities;
+    // 金刚区同样走独立编辑态（vshop 生效）
+    extractNavFromDefs();
     const ag = (defs.value.agreement && typeof defs.value.agreement === 'object' ? defs.value.agreement : null) as Record<string, any> | null;
     agreementService.value = cleanLocaleMap(ag?.service as LocaleMap | null);
     agreementPrivacy.value = cleanLocaleMap(ag?.privacy as LocaleMap | null);
@@ -378,6 +510,7 @@ async function save() {
       defs.value = root.defaults && typeof root.defaults === 'object' && !Array.isArray(root.defaults)
         ? (root.defaults as Record<string, any>)
         : {};
+      extractNavFromDefs();
       syncToJson();
     }
   }
@@ -394,6 +527,14 @@ async function save() {
     });
     return;
   }
+  // 3) 金刚区校验（仅 vshop）
+  if (app.value === 'vshop') {
+    const navErr = navError();
+    if (navErr) {
+      uni.showToast({ title: locale.t('platformGlobalConfig.' + navErr), icon: 'none' });
+      return;
+    }
+  }
   saving.value = true;
   try {
     await templateApi.updateGlobalConfig({
@@ -403,7 +544,7 @@ async function save() {
         accentColor: String(tokens.value.accentColor ?? '').trim(),
         radius: Number(tokens.value.radius) || 8,
       },
-      defaults: { ...defs.value, hotCities: hotCities.value },
+      defaults: collectDefaults(),
     });
     uni.showToast({ title: locale.t('platformGlobalConfig.saved'), icon: 'success' });
   } catch (e: any) {
@@ -533,7 +674,7 @@ async function doneHotSheet() {
         accentColor: String(tokens.value.accentColor ?? '').trim(),
         radius: Number(tokens.value.radius) || 8,
       },
-      defaults: { ...defs.value, hotCities: hotCities.value },
+      defaults: collectDefaults(),
     });
     showHotSheet.value = false;
     uni.showToast({ title: locale.t('platformGlobalConfig.hotCitySaved'), icon: 'success' });
@@ -557,7 +698,7 @@ async function genPreview() {
   try {
     const overrides = {
       themeTokens: tokens.value,
-      defaults: { ...defs.value, hotCities: hotCities.value },
+      defaults: collectDefaults(),
     };
     const r = await templateApi.mergedPreview(app.value, undefined, overrides);
     previewText.value = JSON.stringify(r.merged, null, 2);
@@ -606,6 +747,21 @@ async function genPreview() {
 .src-L1 { background: #4f8cff; }
 .src-L2 { background: #f0a020; }
 .src-L3 { background: #52c41a; }
+
+/* 首页金刚区 */
+.kk-sec { margin-bottom: 0; }
+.kk-add { margin-left: auto; padding: 8rpx 26rpx; background: #4f8cff; color: #fff; border-radius: 999rpx; font-size: 24rpx; }
+.kk-row { padding: 16rpx 0; border-bottom: 1px solid #f2f2f2; }
+.kk-row:last-of-type { border-bottom: none; }
+.kk-line { display: flex; align-items: center; gap: 12rpx; }
+.kk-pv { flex: 0 0 auto; width: 72rpx; height: 72rpx; border-radius: 18rpx; overflow: hidden; background: linear-gradient(135deg, #ff9a44, #ff5a3c); display: flex; align-items: center; justify-content: center; }
+.kk-img { width: 100%; height: 100%; }
+.kk-char { color: #fff; font-size: 30rpx; font-weight: 700; }
+.kk-main { flex: 1; display: flex; flex-direction: column; gap: 8rpx; min-width: 0; }
+.kk-ops { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6rpx; }
+.kk-op { width: 44rpx; height: 44rpx; border-radius: 12rpx; background: #f5f6f8; color: #666; display: flex; align-items: center; justify-content: center; font-size: 22rpx; }
+.kk-sub { display: flex; gap: 12rpx; margin-top: 8rpx; }
+.kk-sub .in.sm { width: calc((100% - 12rpx) / 2); }
 
 /* 热门城市（摘要卡 + 底部弹层） */
 .hot-sec { margin-bottom: 0; }

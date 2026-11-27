@@ -30,7 +30,13 @@
     <view v-if="navItems.length" class="pf-nav">
       <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openLink(it.link)">
         <view class="pf-nav__icon" :style="iconStyle(i)">
-          <image v-if="it.image" :src="it.image" class="pf-nav__img" mode="aspectFill" />
+          <image
+            v-if="it.image && !failedIcons[i]"
+            :src="it.image"
+            class="pf-nav__img"
+            mode="aspectFill"
+            @error="markIconFailed(i)"
+          />
           <text v-else class="pf-nav__char">{{ it.short || it.label.slice(0, 1) }}</text>
         </view>
         <text class="pf-nav__label">{{ it.label }}</text>
@@ -160,6 +166,12 @@ const keyword = ref('');
 const loading = ref(true);
 const shops = ref<any[]>([]);
 const city = ref('同城');
+/** 金刚区图标加载失败的下标：失败即回退首字/短标题，避免空白图标 */
+const failedIcons = ref<Record<number, boolean>>({});
+
+function markIconFailed(i: number) {
+  failedIcons.value = { ...failedIcons.value, [i]: true };
+}
 
 const defaultBannerBg = 'linear-gradient(135deg, var(--brand-color, #ff7a45) 0%, #ff4d4f 100%)';
 const ICON_BACKGROUNDS = [
