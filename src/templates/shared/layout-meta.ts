@@ -21,4 +21,7 @@ export const LAYOUT_META: LayoutMeta[] = [
     code: 'usemall', labelZh: '用云商城模板', labelEn: 'Usemall', consumesSections: true,
     sectionTypes: ['banner', 'notice', 'nav', 'goods', 'richText', 'flash', 'video', 'coupon', 'pointsGoods', 'limitGoods', 'hotGoods'],
   },
+  // 平台聚合首页（仿美团）：自带行业频道/店铺发现楼层，不消费店铺 sections；
+  // 其内容走 defaults.platform / pages.platform / platformContent 五级合并。
+  { code: 'platform', labelZh: '平台聚合首页', labelEn: 'Platform', consumesSections: false, sectionTypes: [] },
 ];

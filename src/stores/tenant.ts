@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { getActiveChannelConfig, getAuthMethods, getSsoProviders, resolveChannelByDomain, resolveChannelByCode, listShopChannels, getShopTemplate, getShopGlobalConfig } from '../api/queries/channel';
 import { parseShopContent, ShopContent } from '../templates/shared/schema';
-import { mergeThemeTokens, mergePageConfig, parseThemeTokensOverride, resolveHomeLayout, ThemeTokens, type HomeLayout } from '../utils/merge-config';
+import { mergeThemeTokens, mergePageConfig, mergePlatformConfig, parseThemeTokensOverride, resolveHomeLayout, ThemeTokens, type HomeLayout, type PlatformPageConfig } from '../utils/merge-config';
 
 interface SsoProviderInfo {
     name: string;
@@ -23,6 +23,29 @@ function resolveTenantFromUrl(): string | null {
     } catch {}
     // #endif
     return null;
+}
+
+/** 平台默认渠道的 code 别名（含 Vendure 原生 code） */
+const DEFAULT_CHANNEL_CODES = ['default', '__default_channel__'];
+function isDefaultChannelCode(code: string | null | undefined): boolean {
+    return !!code && DEFAULT_CHANNEL_CODES.includes(code);
+}
+
+/** 行业细类 → 平台大类（与后端 industryGroupOf 保持同口径；旧后端无该字段时前端兜底） */
+const INDUSTRY_GROUP_MAP: Record<string, 'food' | 'leisure' | 'life' | 'other'> = {
+    catering: 'food',
+    entertainment: 'leisure',
+    beauty: 'leisure',
+    hotel: 'leisure',
+    service: 'life',
+    education: 'life',
+    retail: 'other',
+    fresh: 'other',
+    other: 'other',
+};
+function groupOfIndustry(industryType: string | null | undefined): 'food' | 'leisure' | 'life' | 'other' {
+    if (!industryType) return 'food';
+    return INDUSTRY_GROUP_MAP[industryType] || 'other';
 }
 
 export const useTenantStore = defineStore('tenant', () => {
@@ -54,6 +77,11 @@ export const useTenantStore = defineStore('tenant', () => {
     /** 首页版式解析结果：L0 'default' ← L1 defaults.home.layout ← L2 pages.home.layout ← L3 displayTemplate */
     const homeLayout = ref<HomeLayout>('default');
 
+    /** 平台聚合首页模式：根路径且非自定义租户域名/无 ?tenant= 时为 true（渲染仿美团聚合首页） */
+    const platformMode = ref(false);
+    /** 平台首页五级合并配置（L0 内建 ← L1 ← L2 ← L3） */
+    const platformConfig = ref<PlatformPageConfig>(mergePlatformConfig(null, null, null));
+
     /** 请求的租户不存在/已停用：记下原始 code 供 UI 明示（不再静默回退） */
     const tenantInvalid = ref<string | null>(null);
 
@@ -61,7 +89,17 @@ export const useTenantStore = defineStore('tenant', () => {
 
     // 运行时租户表（后端公开查询 shopChannels）：店铺切换器的真实数据源。
     // 不再硬编码租户清单，新增/启用渠道后本前端无需改代码重新构建。
-    const shopChannels = ref<Array<{ code: string; name: string; isOfficial: boolean; isDefault: boolean; industryType: string | null }>>([]);
+    const shopChannels = ref<Array<{
+        code: string;
+        name: string;
+        isOfficial: boolean;
+        isDefault: boolean;
+        industryType: string | null;
+        industryGroup: 'food' | 'leisure' | 'life' | 'other';
+        logo: string | null;
+        rating: number | null;
+        businessStatus: string | null;
+    }>>([]);
 
     /** 是否存在外卖（catering）租户：决定首页是否展示外卖入口 */
     const hasTakeawayTenants = computed(() => shopChannels.value.some((t) => t.industryType === 'catering'));
@@ -93,12 +131,18 @@ export const useTenantStore = defineStore('tenant', () => {
 
     async function initTenant() {
         // 租户来源优先级（用户确认）：?tenant= > localStorage > 域名 > 默认。
-        // ⚠️ 域名解析必须排在后两位。e.joho.cn 绑定在默认渠道上，若域名优先且命中即 return，
-        // `?tenant=` 会变成死代码 —— 分店永远退回默认店（原实现的缺陷）。
+        // ⚠️ 域名解析必须排在后两位。
+        // 平台聚合首页规则：根路径（无 ?tenant=）且域名未绑定「独立租户」时进入 platformMode；
+        // 平台主域（绑定默认渠道，如 www.lindabang.cn）仍展示聚合首页，不落到单店。
         const fromUrl = resolveTenantFromUrl();
-        const stored = fromUrl ? null : (uni.getStorageSync('tenant_code') as string) || null;
+        const domainCode = fromUrl ? null : await resolveTenantByDomain();
+        const domainIsTenant = !!domainCode && !isDefaultChannelCode(domainCode);
+        platformMode.value = !fromUrl && !domainIsTenant;
+
+        // 平台模式忽略 localStorage 里的历史店铺，避免根路径被旧选择劫持；切店走 ?tenant= 显式进入。
+        const stored = (fromUrl || domainIsTenant) ? null : (uni.getStorageSync('tenant_code') as string) || null;
         const requested = fromUrl || stored || null;
-        let code = requested || (await resolveTenantByDomain()) || 'default';
+        let code = requested || (domainIsTenant ? domainCode : null) || 'default';
 
         tenantCode.value = code;
         // 传入了不存在的 code（如 ?tenant=nope）时回退平台默认店，
@@ -126,6 +170,10 @@ export const useTenantStore = defineStore('tenant', () => {
                     isOfficial: !!t.isOfficial,
                     isDefault: !!t.isDefault,
                     industryType: t.industryType ?? null,
+                    industryGroup: (t.industryGroup as any) || groupOfIndustry(t.industryType),
+                    logo: t.logo ?? null,
+                    rating: typeof t.rating === 'number' ? t.rating : null,
+                    businessStatus: t.businessStatus ?? null,
                 }));
             }
         } catch (e) {
@@ -179,6 +227,7 @@ export const useTenantStore = defineStore('tenant', () => {
         themeTokens.value = {};
         rawThemeOverride.value = null;
         mergedShopContent.value = null;
+        platformConfig.value = mergePlatformConfig(null, null, null);
         shopName.value = '';
         shopLogo.value = '';
         shopIntro.value = '';
@@ -223,6 +272,8 @@ export const useTenantStore = defineStore('tenant', () => {
                 ? { version: 1, sections: sections as any[] }
                 : null;
         homeLayout.value = resolveHomeLayout(globalConfig, template, rawChannelCfs.value);
+        // 平台聚合首页：与店铺首页同一套五级链路（L0 内建 ← L1 ← L2 ← L3）
+        platformConfig.value = mergePlatformConfig(globalConfig, template, rawChannelCfs.value);
     }
 
     async function switchTenant(code: string) {
@@ -289,7 +340,7 @@ export const useTenantStore = defineStore('tenant', () => {
         token, tenantCode, templateCode, tenantName, paymentMethods, shippingMethods,
         employeePickupMode, defaultLocation, authMethods, wechatAppId, ssoProviders,
         tenantReady, shopContent, rawShopContent, rawChannelCfs, rawGlobalConfig, themeTokens, rawThemeOverride, mergedShopContent,
-        homeLayout,
+        homeLayout, platformMode, platformConfig, shopChannels,
         shopName, shopLogo, shopIntro, servicePhone, shareImageUrl, tenantInvalid,
         hasTakeawayTenants,
         initTenant, switchTenant, listTenants,

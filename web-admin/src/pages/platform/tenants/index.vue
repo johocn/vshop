@@ -25,7 +25,18 @@
         <text class="title">{{ $t('platformTenants.listTitle') }}</text>
         <text class="head-btn" @tap="onCreate">{{ $t('platformTenants.createBtn') }}</text>
       </view>
-      <view class="item" v-for="t in tenants" :key="t.id">
+      <view class="filter">
+        <text
+          v-for="f in FILTERS"
+          :key="f.key"
+          class="filter__item"
+          :class="{ active: filterKey === f.key }"
+          @tap="filterKey = f.key"
+        >
+          {{ $t(f.labelKey) }} {{ countOf(f.key) }}
+        </text>
+      </view>
+      <view class="item" v-for="t in filteredTenants" :key="t.id">
         <view class="info">
           <text class="name">{{ t.name }}</text>
           <text class="sub">
@@ -41,7 +52,7 @@
         <switch :checked="t.enabled" color="#4f8cff" @change="onToggle(t, $event)" />
         <text class="link" @tap="goDetail(t)">{{ $t('platformTenants.manage') }}</text>
       </view>
-      <view v-if="!tenants.length" class="empty">{{ $t('platformTenants.empty') }}</view>
+      <view v-if="!filteredTenants.length" class="empty">{{ $t('platformTenants.empty') }}</view>
     </view>
   </view>
 
@@ -68,7 +79,7 @@
   </view>
 </template>
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { fetchTenants, setTenantEnabled, createTenant, fetchTenantSlots, type TenantItem, type TenantSlotItem } from '../../../apis/tenant-admin';
 import { graphQlErrorMsg } from '../../../apis/client';
 import { useLocaleStore } from '../../../stores/localeStore';
@@ -81,6 +92,38 @@ const form = ref({ name: '', isOfficial: false });
 const slots = ref<TenantSlotItem[]>([]);
 const used = ref(0);
 const capacity = ref(20);
+
+// 按平台首页四大类筛选（与 C 端 industryGroup 同口径）
+type GroupKey = 'all' | 'food' | 'leisure' | 'life' | 'other';
+const FILTERS: Array<{ key: GroupKey; labelKey: string }> = [
+  { key: 'all', labelKey: 'platformTenants.filterAll' },
+  { key: 'food', labelKey: 'platformTenantsDetail.industryGroup_food' },
+  { key: 'leisure', labelKey: 'platformTenantsDetail.industryGroup_leisure' },
+  { key: 'life', labelKey: 'platformTenantsDetail.industryGroup_life' },
+  { key: 'other', labelKey: 'platformTenantsDetail.industryGroup_other' },
+];
+const INDUSTRY_GROUP_MAP: Record<string, Exclude<GroupKey, 'all'>> = {
+  catering: 'food',
+  entertainment: 'leisure',
+  beauty: 'leisure',
+  hotel: 'leisure',
+  service: 'life',
+  education: 'life',
+  retail: 'other',
+  fresh: 'other',
+  other: 'other',
+};
+const filterKey = ref<GroupKey>('all');
+function groupOf(t: TenantItem): Exclude<GroupKey, 'all'> {
+  if (!t.industryType) return 'food';
+  return INDUSTRY_GROUP_MAP[t.industryType] || 'other';
+}
+const filteredTenants = computed(() =>
+  filterKey.value === 'all' ? tenants.value : tenants.value.filter(t => groupOf(t) === filterKey.value),
+);
+function countOf(key: GroupKey): number {
+  return key === 'all' ? tenants.value.length : tenants.value.filter(t => groupOf(t) === key).length;
+}
 
 async function load() {
   const res = await fetchTenants();
@@ -158,6 +201,9 @@ onMounted(load);
 .slot.off .slot-name { color: #bbb; }
 .slots-tip { margin-top: 14rpx; font-size: 20rpx; color: #999; line-height: 1.6; }
 .head-btn { flex: 0 0 auto; padding: 8rpx 26rpx; background: $pm-info; color: #fff; border-radius: 999rpx; font-size: 26rpx; }
+.filter { display: flex; flex-wrap: wrap; gap: 12rpx; margin-bottom: 12rpx; }
+.filter__item { padding: 8rpx 22rpx; border-radius: 999rpx; background: #f5f7fb; color: #666; font-size: 24rpx; }
+.filter__item.active { background: #eaf1ff; color: $pm-info; font-weight: 600; }
 .item { display: flex; align-items: center; gap: 16rpx; padding: 20rpx 0; border-bottom: 1px solid #f2f2f2; }
 .info { flex: 1; }
 .name { display: block; font-size: 28rpx; font-weight: 600; }

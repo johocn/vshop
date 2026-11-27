@@ -1,21 +1,25 @@
 <template>
   <view class="home-page" @scroll="broadcastScroll">
-    <TenantBar />
-    <!-- #ifdef H5 -->
-    <view v-if="hasTakeawayTenants" class="takeaway-entry" @click="goTakeaway">
-      <text class="takeaway-entry__title">{{ t('home.takeaway') }}</text>
-      <text class="takeaway-entry__arrow">›</text>
-    </view>
-    <component :is="layoutComponent" />
-    <!-- #endif -->
-    <!-- #ifndef H5 -->
-    <!-- 小程序端不支持 <component :is>，回退 v-if 硬编码链；与 templates/layouts.ts 注册表同步维护 -->
-    <UsemallHome v-if="hasShopContent && layoutKey === 'usemall'" />
-    <DynamicHome v-else-if="hasShopContent" />
-    <FreshHome v-else-if="layoutKey === 'fresh'" />
-    <MarketplaceHome v-else-if="layoutKey === 'marketplace'" />
-    <DefaultHome v-else />
-    <!-- #endif -->
+    <!-- 平台聚合首页（根路径、无 ?tenant=、非独立租户域名）：自带定位/搜索/行业频道 -->
+    <PlatformHome v-if="platformMode" />
+    <template v-else>
+      <TenantBar />
+      <!-- #ifdef H5 -->
+      <view v-if="hasTakeawayTenants" class="takeaway-entry" @click="goTakeaway">
+        <text class="takeaway-entry__title">{{ t('home.takeaway') }}</text>
+        <text class="takeaway-entry__arrow">›</text>
+      </view>
+      <component :is="layoutComponent" />
+      <!-- #endif -->
+      <!-- #ifndef H5 -->
+      <!-- 小程序端不支持 <component :is>，回退 v-if 硬编码链；与 templates/layouts.ts 注册表同步维护 -->
+      <UsemallHome v-if="hasShopContent && layoutKey === 'usemall'" />
+      <DynamicHome v-else-if="hasShopContent" />
+      <FreshHome v-else-if="layoutKey === 'fresh'" />
+      <MarketplaceHome v-else-if="layoutKey === 'marketplace'" />
+      <DefaultHome v-else />
+      <!-- #endif -->
+    </template>
     <BackTop />
   </view>
 </template>
@@ -41,10 +45,12 @@ import DefaultHome from '../../templates/default/pages/HomeContent.vue';
 // #endif
 import TenantBar from '../../components/TenantBar.vue';
 import BackTop from '../../components/BackTop.vue';
+import PlatformHome from '../../templates/platform/pages/PlatformHome.vue';
 
 const { t } = useI18n();
 const tenantStore = useTenantStore();
 const authStore = useAuthStore();
+const platformMode = computed(() => tenantStore.platformMode);
 const channelName = computed(() => tenantStore.tenantName);
 const hasTakeawayTenants = computed(() => tenantStore.hasTakeawayTenants);
 const inviteCode = computed(() => authStore.inviteCode);

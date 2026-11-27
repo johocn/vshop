@@ -5086,7 +5086,8 @@
     "opFailed": "Operation failed",
     "requireName": "Please enter a shop name",
     "created": "Created (number auto-generated)",
-    "createFailed": "Create failed"
+    "createFailed": "Create failed",
+    "filterAll": "All"
   },
   "platformTenantsDetail": {
     "clearTitle": "Clear products (start over)",
@@ -5109,9 +5110,14 @@
     "industry_fresh": "Fresh",
     "industry_service": "Services",
     "industry_hotel": "Hotel",
+    "industry_entertainment": "Entertainment",
     "industry_beauty": "Beauty",
     "industry_education": "Education",
     "industry_other": "Other",
+    "industryGroup_food": "Food & Delivery",
+    "industryGroup_leisure": "Leisure",
+    "industryGroup_life": "Services",
+    "industryGroup_other": "Retail & Grocery",
     "storefrontLabel": "Storefront Mode",
     "storefrontTip": "In coupon-store mode the C-end sells in-store bill coupons only: coupon floors on home, product/category/search/checkout routes blocked; switch back anytime.",
     "floorGroupsLabel": "Coupon floor groups",

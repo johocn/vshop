@@ -66,7 +66,7 @@ export async function resolveChannelByCode(code: string) {
     }`, { code });
 }
 
-/** 全部「可用店铺」（已停用渠道不返回）：店铺切换器的公开数据源 */
+/** 全部「可用店铺」（已停用渠道不返回）：店铺切换器 / 平台首页的公开数据源 */
 export async function listShopChannels() {
     const client = getBootstrapClient();
     return client.request(`query {
@@ -77,8 +77,58 @@ export async function listShopChannels() {
             isOfficial
             isDefault
             industryType
+            industryGroup
+            logo
+            rating
+            businessStatus
         }
     }`);
+}
+
+/** 平台聚合首页「店铺发现」：按大类/细类/关键词筛选 + 服务端分页 */
+export async function shopDiscovery(input: {
+    group?: string;
+    industry?: string;
+    keyword?: string;
+    sort?: string;
+    page?: number;
+    pageSize?: number;
+} = {}) {
+    const client = getBootstrapClient();
+    const fields = `
+        items {
+            code
+            name
+            isOfficial
+            isDefault
+            industryType
+            industryGroup
+            logo
+            rating
+            businessStatus
+            minPrice
+            geo { lat lng }
+        }
+        totalItems
+        page
+        pageSize
+    `;
+    return client.request(`query ShopDiscovery(
+        $group: String, $industry: String, $keyword: String,
+        $sort: String, $page: Int, $pageSize: Int
+    ) {
+        shopDiscovery(
+            group: $group, industry: $industry, keyword: $keyword,
+            sort: $sort, page: $page, pageSize: $pageSize
+        ) { ${fields} }
+    }`, {
+        group: input.group ?? null,
+        industry: input.industry ?? null,
+        keyword: input.keyword ?? null,
+        sort: input.sort ?? null,
+        page: input.page ?? null,
+        pageSize: input.pageSize ?? null,
+    });
 }
 
 export async function getShopTemplate(app: string) {

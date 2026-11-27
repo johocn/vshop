@@ -1,0 +1,583 @@
+<template>
+  <view class="pf">
+    <!-- 顶部：定位 + 搜索（仿美团） -->
+    <view class="pf-head">
+      <view class="pf-head__top">
+        <view class="pf-loc" @click="onLocate">
+          <text class="pf-loc__pin">◎</text>
+          <text class="pf-loc__city">{{ city }}</text>
+          <text class="pf-loc__arrow">⌄</text>
+        </view>
+        <text class="pf-head__title">同城精选</text>
+      </view>
+      <view class="pf-search">
+        <text class="pf-search__icon">⌕</text>
+        <input
+          v-model="keyword"
+          class="pf-search__input"
+          type="text"
+          confirm-type="search"
+          placeholder="搜索店铺、行业"
+          placeholder-class="pf-search__ph"
+          @confirm="onSearch"
+        />
+        <text v-if="keyword" class="pf-search__clear" @click="keyword = ''">×</text>
+        <text class="pf-search__btn" @click="onSearch">搜索</text>
+      </view>
+    </view>
+
+    <!-- 金刚区（L0 内建 ← L1 ← L2 ← L3 合并） -->
+    <view v-if="navItems.length" class="pf-nav">
+      <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openLink(it.link)">
+        <view class="pf-nav__icon" :style="iconStyle(i)">
+          <image v-if="it.image" :src="it.image" class="pf-nav__img" mode="aspectFill" />
+          <text v-else class="pf-nav__char">{{ it.short || it.label.slice(0, 1) }}</text>
+        </view>
+        <text class="pf-nav__label">{{ it.label }}</text>
+      </view>
+    </view>
+
+    <!-- Banner -->
+    <swiper
+      v-if="slides.length"
+      class="pf-banner"
+      autoplay
+      circular
+      :interval="4000"
+      :indicator-dots="slides.length > 1"
+      indicator-color="rgba(255,255,255,.4)"
+      indicator-active-color="#ffffff"
+    >
+      <swiper-item v-for="(s, i) in slides" :key="i">
+        <view class="pf-banner__slide" :style="{ background: s.image ? undefined : (s.background || defaultBannerBg) }" @click="openLink(s.link)">
+          <image v-if="s.image" :src="s.image" class="pf-banner__img" mode="aspectFill" />
+          <view v-else class="pf-banner__text">
+            <text class="pf-banner__title">{{ s.title }}</text>
+            <text v-if="s.subtitle" class="pf-banner__sub">{{ s.subtitle }}</text>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
+
+    <!-- 神券 -->
+    <view v-if="coupons.length" class="pf-coupon">
+      <view v-for="(c, i) in coupons" :key="i" class="pf-coupon__item">
+        <text class="pf-coupon__amount">{{ c.amount }}</text>
+        <view class="pf-coupon__meta">
+          <text class="pf-coupon__title">{{ c.title }}</text>
+          <text v-if="c.desc" class="pf-coupon__desc">{{ c.desc }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 三行业频道卡（餐饮不建卡，统一走外卖入口；空分组自动隐藏） -->
+    <view v-if="channelCards.length" class="pf-channels">
+      <view
+        v-for="c in channelCards"
+        :key="c.group"
+        class="pf-channels__card"
+        :class="'is-' + c.group"
+        @click="openLink(c.link)"
+      >
+        <view class="pf-channels__info">
+          <text class="pf-channels__label">{{ c.label }}</text>
+          <text v-if="c.sub" class="pf-channels__sub">{{ c.sub }}</text>
+          <text class="pf-channels__count">{{ groupCounts[c.group] || 0 }} 家店铺</text>
+        </view>
+        <view class="pf-channels__badge">{{ c.label.slice(0, 1) }}</view>
+      </view>
+    </view>
+
+    <!-- 附近店铺 -->
+    <view class="pf-section">
+      <view class="pf-section__head">
+        <text class="pf-section__title">附近店铺</text>
+        <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
+      </view>
+      <view v-if="loading" class="pf-empty">正在加载…</view>
+      <view v-else-if="!nearby.length" class="pf-empty">附近暂无店铺，去外卖频道看看</view>
+      <view v-else class="pf-shops">
+        <view v-for="s in nearby" :key="s.code" class="pf-shop" @click="openShop(s)">
+          <view class="pf-shop__logo" :class="'is-' + s.industryGroup">
+            <image v-if="s.logo" :src="s.logo" class="pf-shop__img" mode="aspectFill" />
+            <text v-else class="pf-shop__char">{{ s.displayName.slice(0, 1) }}</text>
+          </view>
+          <view class="pf-shop__info">
+            <text class="pf-shop__name">{{ s.displayName }}</text>
+            <view class="pf-shop__meta">
+              <text class="pf-shop__tag">{{ industryLabel(s.industryType) }}</text>
+              <text class="pf-shop__dot">·</text>
+              <text class="pf-shop__status" :class="{ closed: s.businessStatus === 'closed' }">
+                {{ s.businessStatus === 'closed' ? '休息中' : '营业中' }}
+              </text>
+            </view>
+          </view>
+          <text class="pf-shop__go">{{ s.industryGroup === 'food' ? '去点单' : '进店' }} ›</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 猜你喜欢 -->
+    <view class="pf-section">
+      <view class="pf-section__head">
+        <text class="pf-section__title">猜你喜欢</text>
+      </view>
+      <view v-if="recommend.length" class="pf-grid">
+        <view v-for="s in recommend" :key="s.code" class="pf-card" @click="openShop(s)">
+          <view class="pf-card__cover" :class="'is-' + s.industryGroup">
+            <image v-if="s.logo" :src="s.logo" class="pf-card__img" mode="aspectFill" />
+            <text v-else class="pf-card__char">{{ s.displayName.slice(0, 1) }}</text>
+            <text class="pf-card__badge">{{ industryLabel(s.industryType) }}</text>
+          </view>
+          <view class="pf-card__body">
+            <text class="pf-card__name">{{ s.displayName }}</text>
+            <text class="pf-card__sub">{{ groupLabel(s.industryGroup) }} · 同城好店</text>
+          </view>
+        </view>
+      </view>
+      <view v-else-if="!loading" class="pf-empty">暂无推荐店铺</view>
+    </view>
+
+    <view class="pf-footer">— 已经到底啦 —</view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue';
+import { useTenantStore } from '../../../stores/tenant';
+import { shopDiscovery } from '../../../api/queries/channel';
+import type {
+  PlatformPageConfig,
+  PlatformBannerSlide,
+  PlatformNavItem,
+  PlatformCouponItem,
+  PlatformChannelCard,
+  PlatformGroup,
+} from '../../../utils/merge-config';
+
+const store = useTenantStore();
+const keyword = ref('');
+const loading = ref(true);
+const shops = ref<any[]>([]);
+const city = ref('同城');
+
+const defaultBannerBg = 'linear-gradient(135deg, var(--brand-color, #ff7a45) 0%, #ff4d4f 100%)';
+const ICON_BACKGROUNDS = [
+  'linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%)',
+  'linear-gradient(135deg, #7b61ff 0%, #b44dff 100%)',
+  'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)',
+  'linear-gradient(135deg, #ffb347 0%, #ffcc33 100%)',
+  'linear-gradient(135deg, #6fcf97 0%, #27ae60 100%)',
+  'linear-gradient(135deg, #56ccf2 0%, #2f80ed 100%)',
+  'linear-gradient(135deg, #f78ca0 0%, #f9748f 100%)',
+  'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)',
+];
+
+const cfg = computed<PlatformPageConfig>(() => store.platformConfig || {});
+const slides = computed<PlatformBannerSlide[]>(() => cfg.value.banner?.slides ?? []);
+const navItems = computed<PlatformNavItem[]>(() => cfg.value.nav?.items ?? []);
+const coupons = computed<PlatformCouponItem[]>(() => cfg.value.coupon?.items ?? []);
+
+const groupCounts = computed<Record<PlatformGroup, number>>(() => {
+  const counts: Record<PlatformGroup, number> = { food: 0, leisure: 0, life: 0, other: 0 };
+  for (const t of store.shopChannels ?? []) {
+    const g = (t.industryGroup || 'other') as PlatformGroup;
+    counts[g] = (counts[g] || 0) + 1;
+  }
+  return counts;
+});
+
+/** 行业频道卡：food 不建卡（走外卖入口），店铺数为 0 的分组自动隐藏 */
+const channelCards = computed<PlatformChannelCard[]>(() =>
+  (cfg.value.channelCards?.items ?? []).filter(c => (groupCounts.value[c.group] || 0) > 0),
+);
+
+const nearbyLimit = computed(() => cfg.value.shop?.nearbyLimit ?? 6);
+const nearby = computed(() => shops.value.slice(0, nearbyLimit.value));
+const recommend = computed(() =>
+  shops.value.slice(nearbyLimit.value, nearbyLimit.value + (cfg.value.shop?.recommendLimit ?? 12)),
+);
+
+const INDUSTRY_LABEL: Record<string, string> = {
+  catering: '外卖',
+  entertainment: '休闲娱乐',
+  beauty: '美容美发',
+  hotel: '酒店民宿',
+  service: '生活服务',
+  education: '教育培训',
+  retail: '商超零售',
+  fresh: '生鲜果蔬',
+  other: '其他',
+};
+const GROUP_LABEL: Record<string, string> = {
+  food: '外卖',
+  leisure: '休闲娱乐',
+  life: '生活服务',
+  other: '商超购物',
+};
+
+function industryLabel(industryType?: string | null): string {
+  if (!industryType) return '外卖';
+  return INDUSTRY_LABEL[industryType] || '好店';
+}
+function groupLabel(group?: string | null): string {
+  return (group && GROUP_LABEL[group]) || '同城';
+}
+function iconStyle(index: number) {
+  const bg = ICON_BACKGROUNDS[index % ICON_BACKGROUNDS.length];
+  return { background: bg };
+}
+
+async function loadShops() {
+  loading.value = true;
+  try {
+    const res: any = await shopDiscovery({ page: 1, pageSize: 30, sort: 'recommend' });
+    const items = res?.shopDiscovery?.items ?? [];
+    shops.value = items.map((s: any) => ({
+      ...s,
+      displayName: s.name || (s.isDefault ? '平台自营店' : s.code),
+    }));
+  } catch (e) {
+    shops.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+function onSearch() {
+  const q = keyword.value.trim();
+  const suffix = q ? `&keyword=${encodeURIComponent(q)}` : '';
+  uni.navigateTo({ url: `/pages/category-group/index?group=all${suffix}` });
+}
+
+function openLink(link?: string) {
+  if (!link) return;
+  // #ifdef H5
+  // 外卖子应用 / 外部地址整页跳转（重置租户上下文）；站内页走 uni 路由
+  if (link.startsWith('http') || link.startsWith('/waimai')) {
+    window.location.href = link;
+    return;
+  }
+  // #endif
+  if (link.startsWith('/pages/')) {
+    uni.navigateTo({ url: link });
+  }
+}
+
+function openShop(shop: any) {
+  // #ifdef H5
+  // 餐饮下单统一走外卖子应用；非餐饮进入该店铺首页（显式 ?tenant=）
+  if (shop.industryGroup === 'food') {
+    window.location.href = '/waimai/';
+  } else {
+    window.location.href = `/?tenant=${encodeURIComponent(shop.code)}`;
+  }
+  // #endif
+}
+
+function onLocate() {
+  uni.showToast({ title: '当前展示同城推荐', icon: 'none' });
+}
+
+onMounted(loadShops);
+</script>
+
+<style lang="scss" scoped>
+.pf {
+  min-height: 100vh;
+  background: $bg-color;
+  padding-bottom: 40rpx;
+}
+
+.pf-head {
+  padding: 20rpx 24rpx 28rpx;
+  background: linear-gradient(135deg, var(--brand-color, #ff7a45) 0%, #ff4d4f 100%);
+  border-radius: 0 0 32rpx 32rpx;
+
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20rpx;
+  }
+  &__title {
+    color: #fff;
+    font-size: 34rpx;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+  }
+}
+
+.pf-loc {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  color: #fff;
+
+  &__pin { font-size: 26rpx; }
+  &__city { font-size: 28rpx; font-weight: 600; max-width: 220rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__arrow { font-size: 24rpx; opacity: .85; }
+}
+
+.pf-search {
+  display: flex;
+  align-items: center;
+  height: 76rpx;
+  padding: 0 8rpx 0 24rpx;
+  background: #fff;
+  border-radius: 999rpx;
+
+  &__icon { font-size: 32rpx; color: #999; margin-right: 10rpx; }
+  &__input { flex: 1; font-size: 28rpx; color: #333; }
+  &__ph { color: #bbb; }
+  &__clear { padding: 0 12rpx; color: #bbb; font-size: 34rpx; }
+  &__btn {
+    flex: 0 0 auto;
+    padding: 12rpx 28rpx;
+    border-radius: 999rpx;
+    background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%);
+    color: #fff;
+    font-size: 26rpx;
+    font-weight: 600;
+  }
+}
+
+.pf-nav {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 28rpx 12rpx 8rpx;
+  background: #fff;
+  margin: 20rpx 24rpx 0;
+  border-radius: 24rpx;
+
+  &__item {
+    width: 25%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 24rpx;
+  }
+  &__icon {
+    width: 84rpx;
+    height: 84rpx;
+    border-radius: 26rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, .08);
+  }
+  &__img { width: 100%; height: 100%; }
+  &__char { color: #fff; font-size: 34rpx; font-weight: 700; }
+  &__label { margin-top: 12rpx; font-size: 24rpx; color: #333; }
+}
+
+.pf-banner {
+  height: 300rpx;
+  margin: 20rpx 24rpx 0;
+  border-radius: 24rpx;
+  overflow: hidden;
+
+  &__slide {
+    height: 300rpx;
+    display: flex;
+    align-items: center;
+    padding: 0 40rpx;
+    border-radius: 24rpx;
+    overflow: hidden;
+  }
+  &__img { width: 100%; height: 100%; }
+  &__text { display: flex; flex-direction: column; }
+  &__title { color: #fff; font-size: 40rpx; font-weight: 700; letter-spacing: 2rpx; }
+  &__sub { color: rgba(255, 255, 255, .9); font-size: 26rpx; margin-top: 12rpx; }
+}
+
+.pf-coupon {
+  display: flex;
+  gap: 16rpx;
+  margin: 20rpx 24rpx 0;
+
+  &__item {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    padding: 20rpx 18rpx;
+    background: #fff;
+    border-radius: 20rpx;
+    border: 1rpx solid #ffe0d2;
+  }
+  &__amount { color: #ff4d4f; font-size: 34rpx; font-weight: 700; }
+  &__meta { display: flex; flex-direction: column; overflow: hidden; }
+  &__title { font-size: 24rpx; color: #333; font-weight: 600; white-space: nowrap; }
+  &__desc { font-size: 20rpx; color: #999; margin-top: 4rpx; white-space: nowrap; }
+}
+
+.pf-channels {
+  display: flex;
+  gap: 16rpx;
+  margin: 20rpx 24rpx 0;
+
+  &__card {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24rpx 20rpx;
+    border-radius: 24rpx;
+    color: #fff;
+    overflow: hidden;
+
+    &.is-leisure { background: linear-gradient(135deg, #7b61ff 0%, #b44dff 100%); }
+    &.is-life { background: linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%); }
+    &.is-other { background: linear-gradient(135deg, #ff9a44 0%, #ff6a3c 100%); }
+  }
+  &__info { display: flex; flex-direction: column; min-width: 0; }
+  &__label { font-size: 30rpx; font-weight: 700; }
+  &__sub { font-size: 20rpx; opacity: .9; margin-top: 8rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &__count { font-size: 20rpx; opacity: .8; margin-top: 10rpx; }
+  &__badge {
+    flex: 0 0 auto;
+    width: 64rpx;
+    height: 64rpx;
+    margin-left: 10rpx;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30rpx;
+    font-weight: 700;
+  }
+}
+
+.pf-section {
+  margin: 20rpx 24rpx 0;
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 24rpx;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16rpx;
+  }
+  &__title { font-size: 32rpx; font-weight: 700; color: #222; }
+  &__more { font-size: 24rpx; color: #ff5a3c; }
+}
+
+.pf-shops { display: flex; flex-direction: column; }
+
+.pf-shop {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
+
+  &:last-child { border-bottom: none; }
+
+  &__logo {
+    flex: 0 0 auto;
+    width: 96rpx;
+    height: 96rpx;
+    border-radius: 20rpx;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &.is-food { background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%); }
+    &.is-leisure { background: linear-gradient(135deg, #7b61ff 0%, #b44dff 100%); }
+    &.is-life { background: linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%); }
+    &.is-other { background: linear-gradient(135deg, #ffb347 0%, #ffcc33 100%); }
+  }
+  &__img { width: 100%; height: 100%; }
+  &__char { color: #fff; font-size: 36rpx; font-weight: 700; }
+  &__info { flex: 1; min-width: 0; }
+  &__name {
+    display: block;
+    font-size: 28rpx;
+    font-weight: 600;
+    color: #222;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__meta { display: flex; align-items: center; margin-top: 10rpx; }
+  &__tag {
+    font-size: 20rpx;
+    color: #ff5a3c;
+    background: #fff1ec;
+    padding: 2rpx 12rpx;
+    border-radius: 6rpx;
+  }
+  &__dot { color: #ccc; margin: 0 8rpx; font-size: 20rpx; }
+  &__status { font-size: 22rpx; color: #52c41a; &.closed { color: #999; } }
+  &__go { flex: 0 0 auto; font-size: 24rpx; color: #ff5a3c; }
+}
+
+.pf-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.pf-card {
+  width: calc(50% - 8rpx);
+  background: #fafafa;
+  border-radius: 20rpx;
+  overflow: hidden;
+
+  &__cover {
+    position: relative;
+    height: 180rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &.is-food { background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%); }
+    &.is-leisure { background: linear-gradient(135deg, #7b61ff 0%, #b44dff 100%); }
+    &.is-life { background: linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%); }
+    &.is-other { background: linear-gradient(135deg, #ffb347 0%, #ffcc33 100%); }
+  }
+  &__img { width: 100%; height: 100%; }
+  &__char { color: #fff; font-size: 56rpx; font-weight: 700; }
+  &__badge {
+    position: absolute;
+    left: 12rpx;
+    top: 12rpx;
+    padding: 2rpx 12rpx;
+    border-radius: 999rpx;
+    background: rgba(0, 0, 0, .35);
+    color: #fff;
+    font-size: 20rpx;
+  }
+  &__body { padding: 14rpx 16rpx 18rpx; }
+  &__name {
+    display: block;
+    font-size: 26rpx;
+    font-weight: 600;
+    color: #222;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__sub { display: block; font-size: 20rpx; color: #999; margin-top: 8rpx; }
+}
+
+.pf-empty {
+  text-align: center;
+  color: #aaa;
+  font-size: 24rpx;
+  padding: 40rpx 0;
+}
+
+.pf-footer {
+  text-align: center;
+  color: #ccc;
+  font-size: 22rpx;
+  padding: 36rpx 0 10rpx;
+}
+</style>

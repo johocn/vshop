@@ -134,8 +134,113 @@ export function mergePageConfig(
 }
 
 /** 版式注册白名单（与 src/templates/layouts.ts LAYOUT_COMPONENTS 同步；'dynamic' = 积木装修渲染器） */
-export const KNOWN_LAYOUTS = ['default', 'fresh', 'marketplace', 'dynamic', 'usemall'] as const;
+export const KNOWN_LAYOUTS = ['default', 'fresh', 'marketplace', 'dynamic', 'usemall', 'platform'] as const;
 export type HomeLayout = (typeof KNOWN_LAYOUTS)[number];
+
+// ===== 平台聚合首页（仿美团）· 五级可回退配置 =====
+// L0 代码内建默认（本文件 PLATFORM_DEFAULT_CONFIG）
+// ← L1 全局配置 ShopGlobalConfig.defaults.platform
+// ← L2 风格模板 ShopTemplate.pages.platform
+// ← L3 店铺覆盖 channel.customFields.platformContent（JSON 文本）
+// ← L4 模板组件内各字段兜底
+// 合并规则与店铺首页一致：逐级深合并，数组/标量直接覆盖，null/undefined 跳过。
+
+/** 平台首页行业大类（food 不生成频道卡，统一从外卖入口进入） */
+export const PLATFORM_GROUPS = ['food', 'leisure', 'life', 'other'] as const;
+export type PlatformGroup = (typeof PLATFORM_GROUPS)[number];
+
+export interface PlatformBannerSlide {
+  title: string;
+  subtitle?: string;
+  /** 有图用图，无图回退 CSS 渐变 */
+  image?: string;
+  link?: string;
+  /** 渐变背景（CSS 值），未配置用主题色 */
+  background?: string;
+}
+
+export interface PlatformNavItem {
+  label: string;
+  /** 首字图标（无 image 时展示） */
+  short?: string;
+  image?: string;
+  /** 站内路由（/pages/...）或外部地址；/waimai/ 表示外卖子应用 */
+  link: string;
+}
+
+export interface PlatformCouponItem {
+  amount: string;
+  title: string;
+  desc?: string;
+}
+
+export interface PlatformChannelCard {
+  group: Exclude<PlatformGroup, 'food'>;
+  label: string;
+  sub?: string;
+  link: string;
+}
+
+export interface PlatformPageConfig {
+  banner?: { slides?: PlatformBannerSlide[] };
+  nav?: { items?: PlatformNavItem[] };
+  coupon?: { items?: PlatformCouponItem[] };
+  channelCards?: { items?: PlatformChannelCard[] };
+  shop?: { nearbyLimit?: number; recommendLimit?: number };
+}
+
+/** L0：平台首页内建默认（无任何后台配置时即按此渲染） */
+export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
+  banner: {
+    slides: [
+      { title: '同城好店 · 一站直达', subtitle: '外卖 / 休闲 / 生活服务', background: 'linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%)' },
+      { title: '休闲娱乐 到店即享', subtitle: 'KTV · 洗浴 · 酒店民宿', background: 'linear-gradient(135deg, #7b61ff 0%, #b44dff 100%)' },
+      { title: '生活服务 上门到家', subtitle: '维修 · 家政 · 教育培训', background: 'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)' },
+    ],
+  },
+  nav: {
+    items: [
+      { label: '外卖', short: '外', link: '/waimai/' },
+      { label: '休闲娱乐', short: '娱', link: '/pages/category-group/index?group=leisure' },
+      { label: '生活服务', short: '生', link: '/pages/category-group/index?group=life' },
+      { label: '商超零售', short: '超', link: '/pages/category-group/index?group=other&industry=retail' },
+      { label: '生鲜果蔬', short: '鲜', link: '/pages/category-group/index?group=other&industry=fresh' },
+      { label: '酒店民宿', short: '酒', link: '/pages/category-group/index?group=leisure&industry=hotel' },
+      { label: '美容美发', short: '美', link: '/pages/category-group/index?group=leisure&industry=beauty' },
+      { label: '教育培训', short: '教', link: '/pages/category-group/index?group=life&industry=education' },
+    ],
+  },
+  coupon: {
+    items: [
+      { amount: '¥10', title: '新客立减', desc: '满 30 可用' },
+      { amount: '¥20', title: '店铺专享', desc: '满 100 可用' },
+      { amount: '免配送', title: '外卖神券', desc: '限外卖订单' },
+    ],
+  },
+  channelCards: {
+    items: [
+      { group: 'leisure', label: '休闲娱乐', sub: 'KTV · 洗浴 · 酒店民宿', link: '/pages/category-group/index?group=leisure' },
+      { group: 'life', label: '生活服务', sub: '维修 · 家政 · 教育培训', link: '/pages/category-group/index?group=life' },
+      { group: 'other', label: '商超购物', sub: '零售 · 生鲜 · 其他', link: '/pages/category-group/index?group=other' },
+    ],
+  },
+  shop: { nearbyLimit: 6, recommendLimit: 12 },
+};
+
+/** 平台首页五级合并：L0 内建 ← L1 defaults.platform ← L2 pages.platform ← L3 platformContent */
+export function mergePlatformConfig(
+  globalConfig: ShopGlobalConfigData | null,
+  template: ShopTemplateData | null,
+  channelCfs: Record<string, any> | null,
+): PlatformPageConfig {
+  return deepMerge<PlatformPageConfig>(
+    {},
+    PLATFORM_DEFAULT_CONFIG,
+    (globalConfig?.defaults as any)?.platform ?? null,
+    template?.pages?.platform ?? null,
+    parseJsonText(channelCfs?.platformContent),
+  );
+}
 
 /** layout 五级解析：L0 'default' ← L1 defaults.home.layout ← L2 pages.home.layout ← L3 displayTemplate；
  *  坏值/未知值回 'default'（纯函数，SSR/双端安全） */

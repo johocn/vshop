@@ -5083,7 +5083,8 @@
     "opFailed": "操作失败",
     "requireName": "请填写店铺名",
     "created": "已创建（编号自动生成）",
-    "createFailed": "创建失败"
+    "createFailed": "创建失败",
+    "filterAll": "全部"
   },
   "platformTenantsDetail": {
     "clearTitle": "清空商品（从头开始）",
@@ -5106,9 +5107,14 @@
     "industry_fresh": "生鲜果蔬",
     "industry_service": "生活服务",
     "industry_hotel": "酒店民宿",
+    "industry_entertainment": "休闲娱乐",
     "industry_beauty": "美容美发",
     "industry_education": "教培",
     "industry_other": "其他",
+    "industryGroup_food": "餐饮外卖",
+    "industryGroup_leisure": "休闲娱乐",
+    "industryGroup_life": "生活服务",
+    "industryGroup_other": "商超零售",
     "storefrontLabel": "店面模式",
     "storefrontTip": "券店模式下 C 端整店只卖买单券：首页为券楼层、商品/分类/搜索/结算入口拦截；切回普通商城立即恢复。",
     "floorGroupsLabel": "券店楼层分组",

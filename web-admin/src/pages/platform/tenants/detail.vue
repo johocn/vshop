@@ -348,13 +348,28 @@ const tenantCode = ref('');
 const tenantNo = ref<number | null>(null);
 
 // 行业类型（仅平台管理员可改；catering 为外卖准入，见设计文档 2026-10-09）
-const INDUSTRY_OPTIONS = ['catering', 'retail', 'fresh', 'service', 'hotel', 'beauty', 'education', 'other'] as const;
+// 按平台首页四大类分组：餐饮外卖 / 休闲娱乐 / 生活服务 / 商超零售；选择器内以「大类 · 细类」展示。
+const INDUSTRY_GROUPS: Array<{ key: string; options: string[] }> = [
+  { key: 'food', options: ['catering'] },
+  { key: 'leisure', options: ['entertainment', 'beauty', 'hotel'] },
+  { key: 'life', options: ['service', 'education'] },
+  { key: 'other', options: ['retail', 'fresh', 'other'] },
+];
+const INDUSTRY_OPTIONS = INDUSTRY_GROUPS.flatMap(g => g.options);
 const tenantIndustry = ref<string | null>(null);
-const industryLabels = computed(() => INDUSTRY_OPTIONS.map(v => locale.t(`platformTenantsDetail.industry_${v}`)));
+function industryGroupLabel(key: string): string {
+  return locale.t(`platformTenantsDetail.industryGroup_${key}`);
+}
+function industryOptionLabel(key: string, option: string): string {
+  return `${industryGroupLabel(key)} · ${locale.t(`platformTenantsDetail.industry_${option}`)}`;
+}
+const industryLabels = computed(() =>
+  INDUSTRY_GROUPS.flatMap(g => g.options.map(v => industryOptionLabel(g.key, v))),
+);
 const industryIndex = computed(() => Math.max(0, INDUSTRY_OPTIONS.indexOf((tenantIndustry.value || '') as any)));
 const industryLabel = computed(() => {
-  const i = INDUSTRY_OPTIONS.indexOf((tenantIndustry.value || '') as any);
-  return i >= 0 ? locale.t(`platformTenantsDetail.industry_${INDUSTRY_OPTIONS[i]}`) : '';
+  const g = INDUSTRY_GROUPS.find(group => group.options.includes(tenantIndustry.value || ''));
+  return g ? industryOptionLabel(g.key, tenantIndustry.value as string) : '';
 });
 function onIndustryChange(e: any) {
   tenantIndustry.value = INDUSTRY_OPTIONS[Number(e.detail.value)];
