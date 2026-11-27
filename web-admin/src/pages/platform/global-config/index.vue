@@ -100,6 +100,105 @@
       <text class="muted">{{ $t('platformGlobalConfig.kingKongLinkHint') }}</text>
     </view>
 
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.bannerSection') }}</text>
+        <text class="kk-add" @tap="addBannerSlide">{{ $t('platformGlobalConfig.bannerAdd') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.bannerHint') }}</text>
+      <text v-if="!bannerSlides.length" class="muted">{{ $t('platformGlobalConfig.bannerEmpty') }}</text>
+      <view v-for="(s, i) in bannerSlides" :key="i" class="kk-row">
+        <view class="kk-line">
+          <view class="os-pv">
+            <image v-if="s.image" :src="s.image" class="kk-img" mode="aspectFill" />
+            <text v-else class="os-pv-bg" :style="{ background: s.background || DEFAULT_BANNER_BG }">{{ s.title.slice(0, 1) || 'B' }}</text>
+          </view>
+          <view class="kk-main">
+            <input class="in" type="text" :value="s.title" :placeholder="$t('platformGlobalConfig.bannerTitle')" @input="s.title = ($event as any).detail.value" />
+            <input class="in" type="text" :value="s.subtitle" :placeholder="$t('platformGlobalConfig.bannerSubtitle')" @input="s.subtitle = ($event as any).detail.value" />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="moveBannerSlide(i, -1)">↑</text>
+            <text class="kk-op" @tap="moveBannerSlide(i, 1)">↓</text>
+            <text class="kk-op" @tap="removeBannerSlide(i)">✕</text>
+          </view>
+        </view>
+        <view class="kk-sub">
+          <input class="in kk-url" type="text" :value="s.image" :placeholder="$t('platformGlobalConfig.bannerImage')" @input="s.image = ($event as any).detail.value" />
+          <view class="kk-up" :class="{ off: !!slideUploading[i] }" @tap="pickSlideImage(i)">
+            {{ slideUploading[i] ? $t('platformGlobalConfig.imgUploading') : $t('platformGlobalConfig.imgUpload') }}
+          </view>
+          <text v-if="s.image" class="kk-clear" @tap="s.image = ''">{{ $t('platformGlobalConfig.kingKongClear') }}</text>
+        </view>
+        <view class="kk-sub">
+          <input class="in" type="text" :value="s.background" :placeholder="$t('platformGlobalConfig.bannerBg')" @input="s.background = ($event as any).detail.value" />
+        </view>
+        <view class="kk-sub2">
+          <input class="in" type="text" :value="s.link" :placeholder="$t('platformGlobalConfig.bannerLink')" @input="s.link = ($event as any).detail.value" />
+        </view>
+      </view>
+    </view>
+
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.couponSection') }}</text>
+        <text class="kk-add" @tap="addCouponItem">{{ $t('platformGlobalConfig.couponAdd') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.couponHint') }}</text>
+      <text v-if="!couponItems.length" class="muted">{{ $t('platformGlobalConfig.couponEmpty') }}</text>
+      <view v-for="(c, i) in couponItems" :key="i" class="kk-row">
+        <view class="kk-line">
+          <view class="kk-pv os-coupon-pv">
+            <text class="os-coupon-amt">{{ c.amount || '券' }}</text>
+          </view>
+          <view class="kk-main">
+            <input class="in" type="text" :value="c.amount" :placeholder="$t('platformGlobalConfig.couponAmount')" @input="c.amount = ($event as any).detail.value" />
+            <input class="in" type="text" :value="c.title" :placeholder="$t('platformGlobalConfig.couponTitle')" @input="c.title = ($event as any).detail.value" />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="moveCouponItem(i, -1)">↑</text>
+            <text class="kk-op" @tap="moveCouponItem(i, 1)">↓</text>
+            <text class="kk-op" @tap="removeCouponItem(i)">✕</text>
+          </view>
+        </view>
+        <view class="kk-sub2">
+          <input class="in" type="text" :value="c.desc" :placeholder="$t('platformGlobalConfig.couponDesc')" @input="c.desc = ($event as any).detail.value" />
+        </view>
+      </view>
+    </view>
+
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.channelCardSection') }}</text>
+        <text class="kk-add" @tap="addChannelCard">{{ $t('platformGlobalConfig.channelCardAdd') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.channelCardHint') }}</text>
+      <text v-if="!channelCards.length" class="muted">{{ $t('platformGlobalConfig.channelCardEmpty') }}</text>
+      <view v-for="(c, i) in channelCards" :key="i" class="kk-row">
+        <view class="kk-line">
+          <view class="kk-main">
+            <input class="in" type="text" :value="c.label" :placeholder="$t('platformGlobalConfig.channelCardLabel')" @input="c.label = ($event as any).detail.value" />
+            <input class="in" type="text" :value="c.link" :placeholder="$t('platformGlobalConfig.channelCardLink')" @input="c.link = ($event as any).detail.value" />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="moveChannelCard(i, -1)">↑</text>
+            <text class="kk-op" @tap="moveChannelCard(i, 1)">↓</text>
+            <text class="kk-op" @tap="removeChannelCard(i)">✕</text>
+          </view>
+        </view>
+        <view class="kk-sub">
+          <view class="chips" style="margin: 0;">
+            <text v-for="g in PLATFORM_GROUP_OPTS" :key="g.key" class="chip" :class="{ on: c.group === g.key }" @tap="c.group = g.key">
+              {{ $t('platformGlobalConfig.' + g.labelKey) }}
+            </text>
+          </view>
+        </view>
+        <view class="kk-sub2">
+          <input class="in" type="text" :value="c.sub" :placeholder="$t('platformGlobalConfig.channelCardSub')" @input="c.sub = ($event as any).detail.value" />
+        </view>
+      </view>
+    </view>
+
     <view class="card">
       <view class="row head">
         <text class="sec hot-sec">{{ $t('platformGlobalConfig.hotCitySection') }}</text>
@@ -225,6 +324,36 @@ const DEFAULT_NAV_ITEMS: NavItemForm[] = [
   { label: '教育培训', short: '教', image: '', link: '/pages/category-group/index?group=life&industry=education' },
 ];
 
+/** 运营 Banner（defaults.platform.banner.slides）；与 vshop L0 内建默认保持一致 */
+type BannerSlideForm = { title: string; subtitle: string; image: string; background: string; link: string };
+const DEFAULT_BANNER_SLIDES: BannerSlideForm[] = [
+  { title: '同城好店 · 一站直达', subtitle: '外卖 / 休闲 / 生活服务', image: '', background: 'linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%)', link: '' },
+  { title: '休闲娱乐 到店即享', subtitle: 'KTV · 洗浴 · 酒店民宿', image: '', background: 'linear-gradient(135deg, #7b61ff 0%, #b44dff 100%)', link: '' },
+  { title: '生活服务 上门到家', subtitle: '维修 · 家政 · 教育培训', image: '', background: 'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)', link: '' },
+];
+
+/** 神券（defaults.platform.coupon.items）；与 vshop L0 内建默认保持一致 */
+type CouponForm = { amount: string; title: string; desc: string };
+const DEFAULT_COUPONS: CouponForm[] = [
+  { amount: '¥10', title: '新客立减', desc: '满 30 可用' },
+  { amount: '¥20', title: '店铺专享', desc: '满 100 可用' },
+  { amount: '免配送', title: '外卖神券', desc: '限外卖订单' },
+];
+
+/** 行业频道卡（defaults.platform.channelCards.items）；food 不建卡 */
+type ChannelCardForm = { group: 'leisure' | 'life' | 'other'; label: string; sub: string; link: string };
+const DEFAULT_CHANNEL_CARDS: ChannelCardForm[] = [
+  { group: 'leisure', label: '休闲娱乐', sub: 'KTV · 洗浴 · 酒店民宿', link: '/pages/category-group/index?group=leisure' },
+  { group: 'life', label: '生活服务', sub: '维修 · 家政 · 教育培训', link: '/pages/category-group/index?group=life' },
+  { group: 'other', label: '商超购物', sub: '零售 · 生鲜 · 其他', link: '/pages/category-group/index?group=other' },
+];
+const PLATFORM_GROUP_OPTS = [
+  { key: 'leisure', labelKey: 'groupLeisure' },
+  { key: 'life', labelKey: 'groupLife' },
+  { key: 'other', labelKey: 'groupOther' },
+] as const;
+const DEFAULT_BANNER_BG = 'linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%)';
+
 const APP_OPTS = computed(() => [
   { key: 'nshop', label: locale.t('platformTemplates.appNshop') },
   { key: 'vshop', label: locale.t('platformTemplates.appVshop') },
@@ -255,8 +384,12 @@ const hotLibraryLeft = computed(() => HOT_CITY_LIBRARY.filter((c) => !hotCities.
 const hotPreview = computed(() => hotCities.value.slice(0, 5));
 const hotMore = computed(() => hotCities.value.length - hotPreview.value.length);
 
-/* ---------------- 首页金刚区（defaults.platform.nav.items，独立编辑态，保存时并入 defaults） ---------------- */
+/* ---------------- 平台首页运营位（defaults.platform 下的 nav/banner/coupon/channelCards，
+   均走结构化编辑，保存时并入 defaults；不进入 JSON 高级框） ---------------- */
 const navItems = ref<NavItemForm[]>([]);
+const bannerSlides = ref<BannerSlideForm[]>([]);
+const couponItems = ref<CouponForm[]>([]);
+const channelCards = ref<ChannelCardForm[]>([]);
 
 function normalizeNavItems(raw: any): NavItemForm[] {
   if (raw === undefined) return DEFAULT_NAV_ITEMS.map((x) => ({ ...x }));
@@ -266,27 +399,70 @@ function normalizeNavItems(raw: any): NavItemForm[] {
     .map((x) => ({ label: x.label, short: x.short || '', image: x.image || '', link: x.link }));
 }
 
-/** 从 defs.platform 中剥离 nav（金刚区走结构化编辑，不进入 JSON 高级框） */
-function extractNavFromDefs() {
+function normalizeBannerSlides(raw: any): BannerSlideForm[] {
+  if (raw === undefined) return DEFAULT_BANNER_SLIDES.map((x) => ({ ...x }));
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => x && typeof x === 'object' && typeof x.title === 'string')
+    .map((x) => ({
+      title: x.title,
+      subtitle: x.subtitle || '',
+      image: x.image || '',
+      background: x.background || '',
+      link: x.link || '',
+    }));
+}
+
+function normalizeCoupons(raw: any): CouponForm[] {
+  if (raw === undefined) return DEFAULT_COUPONS.map((x) => ({ ...x }));
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => x && typeof x === 'object' && typeof x.amount === 'string' && typeof x.title === 'string')
+    .map((x) => ({ amount: x.amount, title: x.title, desc: x.desc || '' }));
+}
+
+const CHANNEL_CARD_GROUPS = ['leisure', 'life', 'other'];
+function normalizeChannelCards(raw: any): ChannelCardForm[] {
+  if (raw === undefined) return DEFAULT_CHANNEL_CARDS.map((x) => ({ ...x }));
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => x && typeof x === 'object' && CHANNEL_CARD_GROUPS.includes(x.group) && typeof x.label === 'string' && typeof x.link === 'string')
+    .map((x) => ({ group: x.group, label: x.label, sub: x.sub || '', link: x.link }));
+}
+
+/** 从 defs.platform 中剥离结构化编辑的四个运营位（避免重复出现在 JSON 高级框，防止两处编辑分叉） */
+function extractPlatformFromDefs() {
   const p = defs.value.platform;
   if (!p || typeof p !== 'object' || Array.isArray(p)) {
     navItems.value = normalizeNavItems(undefined);
+    bannerSlides.value = normalizeBannerSlides(undefined);
+    couponItems.value = normalizeCoupons(undefined);
+    channelCards.value = normalizeChannelCards(undefined);
     return;
   }
-  const nav = (p as Record<string, any>).nav;
-  if (nav && Object.prototype.hasOwnProperty.call(nav, 'items')) {
-    navItems.value = normalizeNavItems(nav.items);
-    const nextPlatform = { ...(p as Record<string, any>) };
-    delete nextPlatform.nav;
-    if (Object.keys(nextPlatform).length) {
-      defs.value = { ...defs.value, platform: nextPlatform };
-    } else {
-      const nextDefs = { ...defs.value };
-      delete nextDefs.platform;
-      defs.value = nextDefs;
-    }
+  const src = p as Record<string, any>;
+  const itemsOf = (key: string): any =>
+    src[key] && typeof src[key] === 'object' && Object.prototype.hasOwnProperty.call(src[key], 'items')
+      ? src[key].items
+      : undefined;
+  navItems.value = normalizeNavItems(itemsOf('nav'));
+  bannerSlides.value = normalizeBannerSlides(
+    src.banner && typeof src.banner === 'object' && Array.isArray(src.banner.slides) ? src.banner.slides : undefined,
+  );
+  couponItems.value = normalizeCoupons(itemsOf('coupon'));
+  channelCards.value = normalizeChannelCards(itemsOf('channelCards'));
+
+  const nextPlatform = { ...src };
+  delete nextPlatform.nav;
+  delete nextPlatform.banner;
+  delete nextPlatform.coupon;
+  delete nextPlatform.channelCards;
+  if (Object.keys(nextPlatform).length) {
+    defs.value = { ...defs.value, platform: nextPlatform };
   } else {
-    navItems.value = normalizeNavItems(undefined);
+    const nextDefs = { ...defs.value };
+    delete nextDefs.platform;
+    defs.value = nextDefs;
   }
 }
 
@@ -295,6 +471,23 @@ function navError(): string | null {
     if (!it.label.trim() || !it.link.trim()) return 'kingKongInvalid';
     if (!/^(https?:\/\/|\/)/.test(it.link.trim())) return 'kingKongBadLink';
     if (it.image.trim() && !/^(https?:\/\/|\/)/.test(it.image.trim())) return 'kingKongBadImage';
+  }
+  return null;
+}
+
+/** 运营位校验：只校验必填项与 URL 前缀；文本型（渐变背景）不校验 */
+function platformSlotsError(): string | null {
+  for (const s of bannerSlides.value) {
+    if (!s.title.trim()) return 'bannerTitleRequired';
+    if (s.link.trim() && !/^(https?:\/\/|\/)/.test(s.link.trim())) return 'slotBadLink';
+    if (s.image.trim() && !/^(https?:\/\/|\/)/.test(s.image.trim())) return 'slotBadImage';
+  }
+  for (const c of couponItems.value) {
+    if (!c.amount.trim() || !c.title.trim()) return 'couponRequired';
+  }
+  for (const c of channelCards.value) {
+    if (!c.label.trim() || !c.link.trim()) return 'channelCardRequired';
+    if (!/^(https?:\/\/|\/)/.test(c.link.trim())) return 'slotBadLink';
   }
   return null;
 }
@@ -316,6 +509,60 @@ function moveNavItem(i: number, dir: -1 | 1) {
   const next = [...navItems.value];
   [next[i], next[j]] = [next[j], next[i]];
   navItems.value = next;
+}
+
+function addBannerSlide() {
+  bannerSlides.value = [
+    ...bannerSlides.value,
+    { title: '新 Banner', subtitle: '', image: '', background: DEFAULT_BANNER_BG, link: '' },
+  ];
+}
+
+function removeBannerSlide(i: number) {
+  bannerSlides.value = bannerSlides.value.filter((_, idx) => idx !== i);
+}
+
+function moveBannerSlide(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= bannerSlides.value.length) return;
+  const next = [...bannerSlides.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  bannerSlides.value = next;
+}
+
+function addCouponItem() {
+  couponItems.value = [...couponItems.value, { amount: '¥5', title: '新神券', desc: '' }];
+}
+
+function removeCouponItem(i: number) {
+  couponItems.value = couponItems.value.filter((_, idx) => idx !== i);
+}
+
+function moveCouponItem(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= couponItems.value.length) return;
+  const next = [...couponItems.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  couponItems.value = next;
+}
+
+function addChannelCard() {
+  channelCards.value = [
+    ...channelCards.value,
+    { group: 'leisure', label: '新频道', sub: '', link: '/pages/category-group/index?group=leisure' },
+  ];
+}
+
+function removeChannelCard(i: number) {
+  channelCards.value = channelCards.value.filter((_, idx) => idx !== i);
+}
+
+function moveChannelCard(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= channelCards.value.length) return;
+  const next = [...channelCards.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  channelCards.value = next;
 }
 
 /* ---- 金刚区图标上传（复用 Vendure 资产库 createAssets） ---- */
@@ -349,25 +596,25 @@ async function toNavFile(tf: any): Promise<{ file: File; name: string }> {
   return { file: new File([buf], name, { type: mime }), name };
 }
 
+/** chooseImage 结果校验并上传，返回资产 URL；失败抛错（调用方统一 toast） */
+async function uploadPicked(tf: any): Promise<string> {
+  const { file, name } = await toNavFile(tf);
+  if (file.type && !NAV_ICON_MIME.test(file.type)) throw new Error(locale.t('platformGlobalConfig.kingKongBadType'));
+  if (file.size > NAV_ICON_MAX) throw new Error(locale.t('platformGlobalConfig.kingKongTooLarge'));
+  const asset = await uploadAsset(file, name);
+  const url = asset.source || asset.preview;
+  if (!url) throw new Error(locale.t('platformGlobalConfig.imgUploadFailed'));
+  return url;
+}
+
 async function uploadNavIcon(i: number, tf: any) {
   navUploading.value = { ...navUploading.value, [i]: true };
   try {
-    const { file, name } = await toNavFile(tf);
-    if (file.type && !NAV_ICON_MIME.test(file.type)) {
-      uni.showToast({ title: locale.t('platformGlobalConfig.kingKongBadType'), icon: 'none' });
-      return;
-    }
-    if (file.size > NAV_ICON_MAX) {
-      uni.showToast({ title: locale.t('platformGlobalConfig.kingKongTooLarge'), icon: 'none' });
-      return;
-    }
-    const asset = await uploadAsset(file, name);
-    const url = asset.source || asset.preview;
-    if (!url) throw new Error(locale.t('platformGlobalConfig.kingKongUploadFailed'));
+    const url = await uploadPicked(tf);
     if (navItems.value[i]) navItems.value[i].image = url;
     uni.showToast({ title: locale.t('platformGlobalConfig.kingKongUploaded'), icon: 'success' });
   } catch (e: any) {
-    uni.showToast({ title: e?.message || locale.t('platformGlobalConfig.kingKongUploadFailed'), icon: 'none' });
+    uni.showToast({ title: e?.message || locale.t('platformGlobalConfig.imgUploadFailed'), icon: 'none' });
   } finally {
     const next = { ...navUploading.value };
     delete next[i];
@@ -375,7 +622,38 @@ async function uploadNavIcon(i: number, tf: any) {
   }
 }
 
-/** 汇总 defaults：热门城市 + 金刚区（仅 vshop 写入 platform.nav） */
+/* ---- Banner 图片上传（复用同一资产库上传链路） ---- */
+const slideUploading = ref<Record<number, boolean>>({});
+
+function pickSlideImage(i: number) {
+  if (slideUploading.value[i]) return;
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['album', 'camera'],
+    success: (r: any) => {
+      const tf = (r.tempFiles && r.tempFiles[0]) || r.tempFilePaths?.[0];
+      if (tf) uploadSlideImage(i, tf);
+    },
+  });
+}
+
+async function uploadSlideImage(i: number, tf: any) {
+  slideUploading.value = { ...slideUploading.value, [i]: true };
+  try {
+    const url = await uploadPicked(tf);
+    if (bannerSlides.value[i]) bannerSlides.value[i].image = url;
+    uni.showToast({ title: locale.t('platformGlobalConfig.imgUploaded'), icon: 'success' });
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || locale.t('platformGlobalConfig.imgUploadFailed'), icon: 'none' });
+  } finally {
+    const next = { ...slideUploading.value };
+    delete next[i];
+    slideUploading.value = next;
+  }
+}
+
+/** 汇总 defaults：热门城市 + 平台首页运营位（仅 vshop 写入 platform.nav/banner/coupon/channelCards） */
 function collectDefaults(): Record<string, any> {
   const defaults: Record<string, any> = { ...defs.value, hotCities: hotCities.value };
   const base = defaults.platform && typeof defaults.platform === 'object' && !Array.isArray(defaults.platform)
@@ -391,6 +669,38 @@ function collectDefaults(): Record<string, any> {
       }))
       .filter((x) => x.label || x.short || x.image || x.link);
     base.nav = { items };
+
+    const slides = bannerSlides.value
+      .map((s) => ({
+        title: s.title.trim(),
+        ...(s.subtitle.trim() ? { subtitle: s.subtitle.trim() } : {}),
+        ...(s.image.trim() ? { image: s.image.trim() } : {}),
+        ...(s.background.trim() ? { background: s.background.trim() } : {}),
+        ...(s.link.trim() ? { link: s.link.trim() } : {}),
+      }))
+      .filter((s) => s.title);
+    base.banner = { slides };
+
+    base.coupon = {
+      items: couponItems.value
+        .map((c) => ({
+          amount: c.amount.trim(),
+          title: c.title.trim(),
+          ...(c.desc.trim() ? { desc: c.desc.trim() } : {}),
+        }))
+        .filter((c) => c.amount && c.title),
+    };
+
+    base.channelCards = {
+      items: channelCards.value
+        .map((c) => ({
+          group: c.group,
+          label: c.label.trim(),
+          ...(c.sub.trim() ? { sub: c.sub.trim() } : {}),
+          link: c.link.trim(),
+        }))
+        .filter((c) => c.label && c.link),
+    };
   }
   if (Object.keys(base).length) defaults.platform = base;
   else delete defaults.platform;
@@ -470,7 +780,7 @@ function syncFromJson() {
   mergeTokensFromJson(root.themeTokens);
   if (root.defaults && typeof root.defaults === 'object' && !Array.isArray(root.defaults)) {
     defs.value = root.defaults as Record<string, any>;
-    extractNavFromDefs();
+    extractPlatformFromDefs();
   }
   syncToJson();
   fieldErrors.value = {};
@@ -541,7 +851,7 @@ async function load() {
     hotCities.value = normalizeHotCities(defs.value.hotCities);
     if (defs.value.hotCities !== undefined) delete defs.value.hotCities;
     // 金刚区同样走独立编辑态（vshop 生效）
-    extractNavFromDefs();
+    extractPlatformFromDefs();
     const ag = (defs.value.agreement && typeof defs.value.agreement === 'object' ? defs.value.agreement : null) as Record<string, any> | null;
     agreementService.value = cleanLocaleMap(ag?.service as LocaleMap | null);
     agreementPrivacy.value = cleanLocaleMap(ag?.privacy as LocaleMap | null);
@@ -574,7 +884,7 @@ async function save() {
       defs.value = root.defaults && typeof root.defaults === 'object' && !Array.isArray(root.defaults)
         ? (root.defaults as Record<string, any>)
         : {};
-      extractNavFromDefs();
+      extractPlatformFromDefs();
       syncToJson();
     }
   }
@@ -591,11 +901,11 @@ async function save() {
     });
     return;
   }
-  // 3) 金刚区校验（仅 vshop）
+  // 3) 金刚区 / 运营位校验（仅 vshop）
   if (app.value === 'vshop') {
-    const navErr = navError();
-    if (navErr) {
-      uni.showToast({ title: locale.t('platformGlobalConfig.' + navErr), icon: 'none' });
+    const slotErr = navError() || platformSlotsError();
+    if (slotErr) {
+      uni.showToast({ title: locale.t('platformGlobalConfig.' + slotErr), icon: 'none' });
       return;
     }
   }
@@ -831,6 +1141,12 @@ async function genPreview() {
 .kk-clear { flex: 0 0 auto; color: #e64340; font-size: 24rpx; padding: 0 8rpx; }
 .kk-sub2 { margin-top: 8rpx; }
 .kk-short { width: 260rpx; }
+
+/* 运营位（Banner / 神券 / 频道卡）预览 */
+.os-pv { flex: 0 0 auto; width: 120rpx; height: 68rpx; border-radius: 12rpx; overflow: hidden; background: #f5f6f8; display: flex; align-items: center; justify-content: center; }
+.os-pv-bg { width: 100%; height: 100%; color: #fff; font-size: 26rpx; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.os-coupon-pv { width: 92rpx; height: 92rpx; border-radius: 16rpx; background: #fff1f0; }
+.os-coupon-amt { color: #e64340; font-size: 26rpx; font-weight: 700; padding: 0 6rpx; text-align: center; }
 
 /* 热门城市（摘要卡 + 底部弹层） */
 .hot-sec { margin-bottom: 0; }

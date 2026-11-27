@@ -31,7 +31,7 @@
       </view>
     </scroll-view>
 
-    <!-- 排序 + 结果数 + 细类过滤 -->
+    <!-- 排序 + 结果数 -->
     <view class="cg-bar">
       <view class="cg-bar__sorts">
         <text
@@ -46,12 +46,31 @@
       </view>
       <text class="cg-total">共 {{ total }} 家</text>
     </view>
-    <view v-if="industry" class="cg-filter">
-      <text class="cg-filter__text">已筛选：{{ industryLabel(industry) }}</text>
-      <text class="cg-filter__clear" @click="clearIndustry">清除</text>
+
+    <!-- 细类筛选 -->
+    <scroll-view class="cg-chips" scroll-x :show-scrollbar="false">
+      <view class="cg-chip" :class="{ on: !industry }" @click="selectIndustry('')">全部细类</view>
+      <view
+        v-for="o in industryOptions"
+        :key="o.key"
+        class="cg-chip"
+        :class="{ on: industry === o.key }"
+        @click="selectIndustry(o.key)"
+      >{{ o.label }}</view>
+    </scroll-view>
+
+    <!-- 营业状态筛选 -->
+    <view class="cg-status">
+      <text
+        v-for="o in STATUS_OPTS"
+        :key="o.key"
+        class="cg-status__item"
+        :class="{ on: statusFilter === o.key }"
+        @click="selectStatus(o.key)"
+      >{{ o.label }}</text>
     </view>
 
-    <!-- 列表 -->
+    <!-- 列表（定位可用时展示距离；评分/起送价有数据才展示） -->
     <view v-if="items.length" class="cg-list">
       <view v-for="s in items" :key="s.code" class="cg-shop" @click="openShop(s)">
         <view class="cg-shop__logo" :class="'is-' + s.industryGroup">
@@ -69,6 +88,12 @@
             <text class="cg-shop__status" :class="{ closed: s.businessStatus === 'closed' }">
               {{ s.businessStatus === 'closed' ? '休息中' : '营业中' }}
             </text>
+            <text v-if="distanceText(s)" class="cg-shop__dot">·</text>
+            <text v-if="distanceText(s)" class="cg-shop__dist">{{ distanceText(s) }}</text>
+          </view>
+          <view v-if="s.rating != null || s.minPrice != null" class="cg-shop__extra">
+            <text v-if="s.rating != null" class="cg-shop__rating">★ {{ s.rating.toFixed(1) }}</text>
+            <text v-if="s.minPrice != null" class="cg-shop__minprice">起送 ¥{{ s.minPrice }}</text>
           </view>
         </view>
         <text class="cg-shop__go">{{ s.industryGroup === 'food' ? '去点单' : '进店' }} ›</text>
@@ -76,13 +101,13 @@
     </view>
 
     <view v-if="loading" class="cg-empty">正在加载…</view>
-    <view v-else-if="!items.length" class="cg-empty">该分类下暂无店铺</view>
+    <view v-else-if="!items.length" class="cg-empty">该筛选下暂无店铺</view>
     <view v-else-if="finished" class="cg-end">— 已经到底啦 —</view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { onLoad, onReachBottom } from '@dcloudio/uni-app';
 import { shopDiscovery } from '../../api/queries/channel';
 
@@ -94,7 +119,13 @@ const TABS = [
 ];
 const SORTS = [
   { key: 'recommend', label: '综合推荐' },
+  { key: 'distance', label: '距离最近' },
   { key: 'name', label: '店铺名称' },
+];
+const STATUS_OPTS = [
+  { key: 'all', label: '全部状态' },
+  { key: 'open', label: '营业中' },
+  { key: 'closed', label: '休息中' },
 ];
 const INDUSTRY_LABEL: Record<string, string> = {
   catering: '外卖',
@@ -107,6 +138,13 @@ const INDUSTRY_LABEL: Record<string, string> = {
   fresh: '生鲜果蔬',
   other: '其他',
 };
+/** 细类筛选：仅展示当前大类下的细类（餐饮统一走外卖，不在此列） */
+const INDUSTRY_BY_GROUP: Record<string, string[]> = {
+  all: ['entertainment', 'beauty', 'hotel', 'service', 'education', 'retail', 'fresh'],
+  leisure: ['entertainment', 'beauty', 'hotel'],
+  life: ['service', 'education'],
+  other: ['retail', 'fresh'],
+};
 
 const tabs = TABS;
 const sorts = SORTS;
@@ -114,77 +152,149 @@ const group = ref('all');
 const industry = ref('');
 const keyword = ref('');
 const sort = ref('recommend');
-const items = ref<any[]>([]);
-const page = ref(1);
-const total = ref(0);
+const statusFilter = ref('all');
+const allItems = ref<any[]>([]);
 const loading = ref(false);
-const finished = ref(false);
+const visibleCount = ref(12);
 const PAGE_SIZE = 12;
+/** 客户端定位（距离排序用）；失败则排序回退，不影响列表 */
+const userLoc = ref<{ lat: number; lng: number } | null>(null);
+
+const industryOptions = computed(() =>
+  (INDUSTRY_BY_GROUP[group.value] ?? []).map((k) => ({ key: k, label: INDUSTRY_LABEL[k] || k })),
+);
 
 function industryLabel(code?: string | null): string {
   if (!code) return '';
   return INDUSTRY_LABEL[code] || code;
 }
 
-async function load(reset = false) {
-  if (loading.value) return;
-  if (reset) {
-    page.value = 1;
-    finished.value = false;
-    total.value = 0;
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6371;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const s =
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+function distanceOf(s: any): number | null {
+  if (!userLoc.value || !s?.geo) return null;
+  return haversineKm(userLoc.value, s.geo);
+}
+
+function distanceText(s: any): string {
+  const d = distanceOf(s);
+  if (d == null) return '';
+  return d < 1 ? `${Math.max(1, Math.round(d * 1000))}m` : `${d.toFixed(1)}km`;
+}
+
+/** 客户端筛选/排序：细类与关键词走服务端，营业状态与距离排序在本地完成 */
+const filtered = computed(() => {
+  let list = allItems.value;
+  if (statusFilter.value !== 'all') {
+    list = list.filter((s) =>
+      statusFilter.value === 'closed' ? s.businessStatus === 'closed' : s.businessStatus !== 'closed',
+    );
   }
-  if (finished.value) return;
+  if (sort.value === 'name') {
+    list = [...list].sort((a, b) => String(a.displayName || a.code).localeCompare(String(b.displayName || b.code)));
+  } else if (sort.value === 'distance' && userLoc.value) {
+    list = [...list].sort((a, b) => {
+      const da = distanceOf(a);
+      const db = distanceOf(b);
+      if (da == null && db == null) return 0;
+      if (da == null) return 1;
+      if (db == null) return -1;
+      return da - db;
+    });
+  }
+  return list;
+});
+
+const items = computed(() => filtered.value.slice(0, visibleCount.value));
+const total = computed(() => filtered.value.length);
+const finished = computed(() => visibleCount.value >= filtered.value.length);
+
+async function load() {
+  if (loading.value) return;
   loading.value = true;
   try {
     const res: any = await shopDiscovery({
       group: group.value,
       industry: industry.value || undefined,
       keyword: keyword.value.trim() || undefined,
-      sort: sort.value,
-      page: page.value,
-      pageSize: PAGE_SIZE,
+      // 距离排序在客户端完成，服务端按 recommend 拉取全量候选
+      sort: sort.value === 'name' ? 'name' : 'recommend',
+      page: 1,
+      pageSize: 50,
     });
     const data = res?.shopDiscovery;
-    const mapped = (data?.items ?? []).map((s: any) => ({
+    allItems.value = (data?.items ?? []).map((s: any) => ({
       ...s,
       displayName: s.name || (s.isDefault ? '平台自营店' : s.code),
     }));
-    items.value = reset ? mapped : [...items.value, ...mapped];
-    total.value = data?.totalItems ?? items.value.length;
-    finished.value = items.value.length >= total.value;
-    page.value += 1;
+    visibleCount.value = PAGE_SIZE;
   } catch (e) {
-    finished.value = true;
+    allItems.value = [];
   } finally {
     loading.value = false;
   }
 }
 
 function applyFilters() {
-  load(true);
+  load();
 }
 
 function switchGroup(key: string) {
   if (group.value === key) return;
   group.value = key;
   industry.value = '';
-  load(true);
+  load();
 }
 
-function switchSort(key: string) {
+function ensureLocation(): Promise<boolean> {
+  return new Promise((resolve) => {
+    uni.getLocation({
+      type: 'gcj02',
+      success: (r: any) => {
+        userLoc.value = { lat: r.latitude, lng: r.longitude };
+        resolve(true);
+      },
+      fail: () => resolve(false),
+    });
+  });
+}
+
+async function switchSort(key: string) {
   if (sort.value === key) return;
+  if (key === 'distance' && !userLoc.value) {
+    const ok = await ensureLocation();
+    if (!ok) {
+      uni.showToast({ title: '无法获取定位，已保留当前排序', icon: 'none' });
+      return;
+    }
+  }
   sort.value = key;
-  load(true);
+  visibleCount.value = PAGE_SIZE;
+}
+
+function selectIndustry(key: string) {
+  if (industry.value === key) return;
+  industry.value = key;
+  load();
+}
+
+function selectStatus(key: string) {
+  if (statusFilter.value === key) return;
+  statusFilter.value = key;
+  visibleCount.value = PAGE_SIZE;
 }
 
 function clearKeyword() {
   keyword.value = '';
-  load(true);
-}
-
-function clearIndustry() {
-  industry.value = '';
-  load(true);
+  load();
 }
 
 function goBack() {
@@ -218,10 +328,12 @@ onLoad((options: any) => {
   if (g && TABS.some(t => t.key === g)) group.value = g;
   industry.value = options?.industry || '';
   keyword.value = options?.keyword || '';
-  load(true);
+  load();
 });
 
-onReachBottom(() => load(false));
+onReachBottom(() => {
+  if (visibleCount.value < filtered.value.length) visibleCount.value += PAGE_SIZE;
+});
 </script>
 
 <style lang="scss" scoped>
@@ -305,17 +417,40 @@ onReachBottom(() => load(false));
 
 .cg-total { font-size: 22rpx; color: #999; }
 
-.cg-filter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 16rpx 24rpx 0;
-  padding: 14rpx 20rpx;
-  background: #fff1ec;
-  border-radius: 12rpx;
+.cg-chips {
+  white-space: nowrap;
+  background: #fff;
+  padding: 8rpx 12rpx 12rpx;
+  border-top: 1rpx solid #f5f5f5;
+}
 
-  &__text { font-size: 24rpx; color: #ff5a3c; }
-  &__clear { font-size: 24rpx; color: #999; }
+.cg-chip {
+  display: inline-block;
+  padding: 8rpx 24rpx;
+  margin: 0 8rpx;
+  font-size: 24rpx;
+  color: #666;
+  background: #f5f6f8;
+  border-radius: 999rpx;
+
+  &.on { color: #ff5a3c; background: #fff1ec; font-weight: 600; }
+}
+
+.cg-status {
+  display: flex;
+  gap: 16rpx;
+  padding: 0 24rpx 16rpx;
+  background: #fff;
+
+  &__item {
+    padding: 8rpx 24rpx;
+    font-size: 24rpx;
+    color: #666;
+    background: #f5f6f8;
+    border-radius: 999rpx;
+
+    &.on { color: #fff; background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%); font-weight: 600; }
+  }
 }
 
 .cg-list {
@@ -379,6 +514,10 @@ onReachBottom(() => load(false));
   }
   &__dot { color: #ccc; margin: 0 8rpx; font-size: 20rpx; }
   &__status { font-size: 22rpx; color: #52c41a; &.closed { color: #999; } }
+  &__dist { font-size: 22rpx; color: #999; }
+  &__extra { display: flex; align-items: center; gap: 16rpx; margin-top: 8rpx; }
+  &__rating { font-size: 22rpx; color: #ff9f1c; }
+  &__minprice { font-size: 22rpx; color: #999; }
   &__go { flex: 0 0 auto; font-size: 24rpx; color: #ff5a3c; }
 }
 
