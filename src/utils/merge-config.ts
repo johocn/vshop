@@ -293,6 +293,8 @@ export interface PlatformPageConfig {
     showDistance?: boolean;
     /** 店铺卡片右下入口文案：food（外卖）默认「去点单」，其他默认「进店」 */
     actionText?: { food?: string; other?: string };
+    /** 店铺卡片营业状态文案：open 默认「营业中」，closed 默认「休息中」 */
+    statusText?: { open?: string; closed?: string };
     /** 运营置顶店铺 code 列表：按顺序排在「附近店铺」「猜你喜欢」最前，不在列表中的忽略 */
     pinned?: string[];
     /** 运营屏蔽店铺 code 列表：从「附近店铺」「猜你喜欢」中过滤掉 */
@@ -341,7 +343,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
       { group: 'other', label: '商超购物', sub: '零售 · 生鲜 · 其他', link: '/pages/category-group/index?group=other' },
     ],
   },
-  shop: { nearbyLimit: 6, recommendLimit: 12, showDistance: true, actionText: { food: '去点单', other: '进店' }, pinned: [], hidden: [] },
+  shop: { nearbyLimit: 6, recommendLimit: 12, showDistance: true, actionText: { food: '去点单', other: '进店' }, statusText: { open: '营业中', closed: '休息中' }, pinned: [], hidden: [] },
   ad: { title: '精选推广', items: [] },
   search: { hotKeywords: [] },
   notice: { enabled: false, text: '' },

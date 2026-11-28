@@ -636,6 +636,17 @@
         </view>
       </view>
 
+      <view class="kk-sub2">
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.shopOpenText') }}</text>
+          <input class="in" type="text" :value="shopOpenText" :placeholder="$t('platformGlobalConfig.shopOpenText')" @input="shopOpenText = ($event as any).detail.value" />
+        </view>
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.shopClosedText') }}</text>
+          <input class="in" type="text" :value="shopClosedText" :placeholder="$t('platformGlobalConfig.shopClosedText')" @input="shopClosedText = ($event as any).detail.value" />
+        </view>
+      </view>
+
       <view class="row head shop-sub-head">
         <text class="sub-sec">{{ $t('platformGlobalConfig.shopPinnedTitle') }}</text>
         <text class="kk-add" @tap="addPinnedShop">{{ $t('platformGlobalConfig.shopPinAdd') }}</text>
@@ -978,6 +989,9 @@ const shopShowDistance = ref(true);
 /** 店铺卡片右下入口文案（defaults.platform.shop.actionText；外卖默认「去点单」，其他默认「进店」） */
 const shopFoodAction = ref('去点单');
 const shopOtherAction = ref('进店');
+/** 店铺卡片营业状态文案（defaults.platform.shop.statusText；默认「营业中」/「休息中」） */
+const shopOpenText = ref('营业中');
+const shopClosedText = ref('休息中');
 const GOODS_PER_SHOP_DEFAULT = 3;
 /** 正整数收敛：非法/<=0 回默认值，超出区间夹紧 */
 function clampInt(raw: string, fallback: number, min: number, max: number): number {
@@ -1209,6 +1223,8 @@ function extractPlatformFromDefs() {
     shopShowDistance.value = true;
     shopFoodAction.value = '去点单';
     shopOtherAction.value = '进店';
+    shopOpenText.value = '营业中';
+    shopClosedText.value = '休息中';
     platformModules.value = normalizeModules(undefined);
     platformModuleOrder.value = normalizeModuleOrder(undefined);
     return;
@@ -1277,6 +1293,12 @@ function extractPlatformFromDefs() {
     typeof src.shop?.actionText?.food === 'string' && src.shop.actionText.food ? src.shop.actionText.food : '去点单';
   shopOtherAction.value =
     typeof src.shop?.actionText?.other === 'string' && src.shop.actionText.other ? src.shop.actionText.other : '进店';
+  shopOpenText.value =
+    typeof src.shop?.statusText?.open === 'string' && src.shop.statusText.open ? src.shop.statusText.open : '营业中';
+  shopClosedText.value =
+    typeof src.shop?.statusText?.closed === 'string' && src.shop.statusText.closed
+      ? src.shop.statusText.closed
+      : '休息中';
   platformModules.value = normalizeModules(src.modules);
   platformModuleOrder.value = normalizeModuleOrder(src.modulesOrder);
 
@@ -1942,6 +1964,10 @@ function collectDefaults(): Record<string, any> {
       actionText: {
         food: shopFoodAction.value.trim() || '去点单',
         other: shopOtherAction.value.trim() || '进店',
+      },
+      statusText: {
+        open: shopOpenText.value.trim() || '营业中',
+        closed: shopClosedText.value.trim() || '休息中',
       },
     };
   }

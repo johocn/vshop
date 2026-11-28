@@ -5838,6 +5838,8 @@
     "footerTextPh": "Empty falls back to \"You've reached the end\"",
     "searchButtonLabel": "Search button text",
     "searchButtonPh": "Empty falls back to \"Search\"",
+    "shopOpenText": "Open status text",
+    "shopClosedText": "Closed status text",
     "channelCardRequired": "Please fill in the card name and link",
     "groupLeisure": "Leisure",
     "groupLife": "Life services",

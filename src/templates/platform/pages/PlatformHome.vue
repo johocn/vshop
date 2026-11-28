@@ -177,7 +177,7 @@
               <text class="pf-shop__tag">{{ industryLabel(s.industryType) }}</text>
               <text class="pf-shop__dot">·</text>
               <text class="pf-shop__status" :class="{ closed: s.businessStatus === 'closed' }">
-                {{ s.businessStatus === 'closed' ? '休息中' : '营业中' }}
+                {{ shopStatusText(s) }}
               </text>
               <template v-if="showShopDistance && distanceText(s)">
                 <text class="pf-shop__dot">·</text>
@@ -515,6 +515,14 @@ function shopActionText(s: any): string {
   const t = cfg.value.shop?.actionText;
   const custom = s.industryGroup === 'food' ? t?.food : t?.other;
   return custom && custom.trim() ? custom.trim() : (s.industryGroup === 'food' ? '去点单' : '进店');
+}
+
+/** 店铺卡片营业状态文案（默认「营业中」/「休息中」；后台可配） */
+function shopStatusText(s: any): string {
+  const closed = s.businessStatus === 'closed';
+  const t = cfg.value.shop?.statusText;
+  const custom = closed ? t?.closed : t?.open;
+  return custom && custom.trim() ? custom.trim() : (closed ? '休息中' : '营业中');
 }
 
 const channelCards = computed<PlatformChannelCard[]>(() =>

@@ -5835,6 +5835,8 @@
     "footerTextPh": "留空回退「已经到底啦」",
     "searchButtonLabel": "搜索按钮文案",
     "searchButtonPh": "留空回退「搜索」",
+    "shopOpenText": "营业中状态文案",
+    "shopClosedText": "休息中状态文案",
     "channelCardRequired": "请补全频道卡的名称与跳转链接",
     "groupLeisure": "休闲娱乐",
     "groupLife": "生活服务",
