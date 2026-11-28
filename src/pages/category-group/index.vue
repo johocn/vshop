@@ -154,6 +154,7 @@ import { onLoad, onReachBottom } from '@dcloudio/uni-app';
 import { shopDiscovery } from '../../api/queries/channel';
 import { useTenantStore } from '../../stores/tenant';
 import { useSearchHistory } from '../../composables/useSearchHistory';
+import { reportError } from '../../utils/telemetry';
 import SearchSuggest from '../../components/SearchSuggest.vue';
 
 const TABS = [
@@ -329,6 +330,8 @@ async function load() {
     visibleCount.value = PAGE_SIZE;
   } catch (e) {
     allItems.value = [];
+    // 分类页加载失败纳入错误监控（此前静默吞掉）
+    reportError(e);
   } finally {
     loading.value = false;
   }
@@ -452,6 +455,13 @@ onLoad((options: any) => {
   industry.value = options?.industry || '';
   keyword.value = options?.keyword || '';
   load();
+  // 默认按距离优先：定位成功切「距离最近」，定位失败/拒绝保持综合推荐
+  void ensureLocation().then((ok) => {
+    if (ok) {
+      sort.value = 'distance';
+      visibleCount.value = PAGE_SIZE;
+    }
+  });
 });
 
 onReachBottom(() => {

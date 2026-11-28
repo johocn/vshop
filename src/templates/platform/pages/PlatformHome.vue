@@ -50,7 +50,7 @@
           <view v-if="isNavLoading(it)" class="pf-nav__skeleton" />
           <image
             v-if="it.image && !failedIcons[iconKey(it)]"
-            :src="it.image"
+            :src="cdnImage(it.image, { width: 96 })"
             class="pf-nav__img"
             :class="{ 'is-loaded': loadedIcons[iconKey(it)] }"
             mode="aspectFill"
@@ -75,7 +75,7 @@
     >
       <swiper-item v-for="(s, i) in slides" :key="i">
         <view class="pf-banner__slide" :style="{ background: s.image ? undefined : (s.background || defaultBannerBg) }" @click="openBanner(s, i)">
-          <image v-if="s.image" :src="s.image" class="pf-banner__img" mode="aspectFill" />
+          <image v-if="s.image" :src="cdnImage(s.image, { width: 750 })" class="pf-banner__img" mode="aspectFill" />
           <view v-else class="pf-banner__text">
             <text class="pf-banner__title">{{ s.title }}</text>
             <text v-if="s.subtitle" class="pf-banner__sub">{{ s.subtitle }}</text>
@@ -124,7 +124,7 @@
       <view v-else class="pf-shops">
         <view v-for="s in nearby" :key="s.code" class="pf-shop" @click="openShop(s)">
           <view class="pf-shop__logo" :class="'is-' + s.industryGroup">
-            <image v-if="s.logo" :src="s.logo" class="pf-shop__img" mode="aspectFill" />
+            <image v-if="s.logo" :src="cdnImage(s.logo, { width: 160 })" class="pf-shop__img" mode="aspectFill" />
             <text v-else class="pf-shop__char">{{ s.displayName.slice(0, 1) }}</text>
           </view>
           <view class="pf-shop__info">
@@ -135,6 +135,14 @@
               <text class="pf-shop__status" :class="{ closed: s.businessStatus === 'closed' }">
                 {{ s.businessStatus === 'closed' ? '休息中' : '营业中' }}
               </text>
+              <template v-if="distanceText(s)">
+                <text class="pf-shop__dot">·</text>
+                <text class="pf-shop__dist">{{ distanceText(s) }}</text>
+              </template>
+              <template v-if="s.businessHours">
+                <text class="pf-shop__dot">·</text>
+                <text class="pf-shop__hours">{{ s.businessHours }}</text>
+              </template>
             </view>
           </view>
           <text class="pf-shop__go">{{ s.industryGroup === 'food' ? '去点单' : '进店' }} ›</text>
@@ -150,7 +158,7 @@
       <view v-if="recommend.length" class="pf-grid">
         <view v-for="s in recommend" :key="s.code" class="pf-card" @click="openShop(s)">
           <view class="pf-card__cover" :class="'is-' + s.industryGroup">
-            <image v-if="s.logo" :src="s.logo" class="pf-card__img" mode="aspectFill" />
+            <image v-if="s.logo" :src="cdnImage(s.logo, { width: 360 })" class="pf-card__img" mode="aspectFill" />
             <text v-else class="pf-card__char">{{ s.displayName.slice(0, 1) }}</text>
             <text class="pf-card__badge">{{ industryLabel(s.industryType) }}</text>
           </view>
@@ -171,7 +179,8 @@
 import { ref, computed, onMounted } from 'vue';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery } from '../../../api/queries/channel';
-import { track } from '../../../utils/telemetry';
+import { track, reportError } from '../../../utils/telemetry';
+import { cdnImage } from '../../../utils/image';
 import { useSearchHistory } from '../../../composables/useSearchHistory';
 import SearchSuggest from '../../../components/SearchSuggest.vue';
 import type {
@@ -255,10 +264,82 @@ const channelCards = computed<PlatformChannelCard[]>(() =>
 );
 
 const nearbyLimit = computed(() => cfg.value.shop?.nearbyLimit ?? 6);
-const nearby = computed(() => shops.value.slice(0, nearbyLimit.value));
-const recommend = computed(() =>
-  shops.value.slice(nearbyLimit.value, nearbyLimit.value + (cfg.value.shop?.recommendLimit ?? 12)),
-);
+
+/** 用户定位（附近优先）；定位失败保持综合排序，不影响列表 */
+const userLoc = ref<{ lat: number; lng: number } | null>(null);
+
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6371;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const s =
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+function distanceOf(s: any): number | null {
+  if (!userLoc.value || !s?.geo) return null;
+  return haversineKm(userLoc.value, s.geo);
+}
+
+function distanceText(s: any): string {
+  const d = distanceOf(s);
+  if (d == null) return '';
+  return d < 1 ? `${Math.max(1, Math.round(d * 1000))}m` : `${d.toFixed(1)}km`;
+}
+
+/** 定位（gcj02）带超时：失败/超时返回 null，调用方回退综合排序 */
+function getLocationWithTimeout(ms = 3000): Promise<{ lat: number; lng: number } | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (v: { lat: number; lng: number } | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(v);
+    };
+    const timer = setTimeout(() => finish(null), ms);
+    try {
+      uni.getLocation({
+        type: 'gcj02',
+        success: (r: any) => {
+          clearTimeout(timer);
+          const loc = { lat: r.latitude, lng: r.longitude };
+          userLoc.value = loc;
+          finish(loc);
+        },
+        fail: () => {
+          clearTimeout(timer);
+          finish(null);
+        },
+      });
+    } catch {
+      clearTimeout(timer);
+      finish(null);
+    }
+  });
+}
+
+/** 附近店铺：有定位按距离升序（无坐标的排后），否则保持综合排序 */
+const nearbyOrdered = computed(() => {
+  if (!userLoc.value) return shops.value;
+  return [...shops.value].sort((a, b) => {
+    const da = distanceOf(a);
+    const db = distanceOf(b);
+    if (da == null && db == null) return 0;
+    if (da == null) return 1;
+    if (db == null) return -1;
+    return da - db;
+  });
+});
+const nearby = computed(() => nearbyOrdered.value.slice(0, nearbyLimit.value));
+/** 猜你喜欢：保持综合排序，排除已出现在附近的店铺 */
+const recommend = computed(() => {
+  const nearCodes = new Set(nearby.value.map((s: any) => s.code));
+  return shops.value
+    .filter((s: any) => !nearCodes.has(s.code))
+    .slice(0, cfg.value.shop?.recommendLimit ?? 12);
+});
 
 const INDUSTRY_LABEL: Record<string, string> = {
   catering: '外卖',
@@ -320,6 +401,8 @@ async function loadShops() {
     }));
   } catch (e) {
     shops.value = [];
+    // 平台页数据加载失败纳入错误监控（此前静默吞掉，无法排查线上问题）
+    reportError(e);
   } finally {
     loading.value = false;
   }
@@ -390,12 +473,15 @@ function openChannel(c: PlatformChannelCard) {
   openLink(c.link);
 }
 
-function onLocate() {
-  uni.showToast({ title: '当前展示同城推荐', icon: 'none' });
+async function onLocate() {
+  const loc = await getLocationWithTimeout(3000);
+  uni.showToast({ title: loc ? '已按距离推荐附近店铺' : '定位失败，已展示综合推荐', icon: 'none' });
 }
 
 onMounted(async () => {
   await loadShops();
+  // 附近优先：定位成功则按距离重排「附近店铺」，失败保持综合排序
+  void getLocationWithTimeout(3000);
   // 投放曝光：每次进入平台首页各记一条（拼接串由后台拆开统计 CTR）
   track('platform_channel_impression', { groups: channelCards.value.map(c => c.group).join('|') });
   track('platform_banner_impression', { titles: slides.value.map(s => s.title).join('|') });
@@ -660,6 +746,8 @@ onMounted(async () => {
   }
   &__dot { color: #ccc; margin: 0 8rpx; font-size: 20rpx; }
   &__status { font-size: 22rpx; color: #52c41a; &.closed { color: #999; } }
+  &__dist { font-size: 22rpx; color: #4f8cff; }
+  &__hours { font-size: 22rpx; color: #999; }
   &__go { flex: 0 0 auto; font-size: 24rpx; color: #ff5a3c; }
 }
 

@@ -110,6 +110,7 @@ export async function shopDiscovery(input: {
             industryGroup
             logo
             rating
+            businessHours
             businessStatus
             minPrice
             geo { lat lng }

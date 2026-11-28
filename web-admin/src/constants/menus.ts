@@ -201,6 +201,8 @@ export function buildPlatformGroup(auth: MenuAuthLite): MenuGroup | null {
   }
   if (auth.isSuperAdmin || auth.hasPermission('CampusViewDispatch')) {
     items.push({ label: 'menu.adStats', url: '/pages/platform/ad-stats/index', tier: 3 });
+    // 平台级系统监控：复用 C 端埋点/错误上报看板，补一个平台入口
+    items.push({ label: 'menu.systemMonitor', url: '/pages/campus/monitor', tier: 3 });
   }
   if (auth.isSuperAdmin || auth.hasPermission('UpdateProduct')) {
     items.push({ label: 'menu.productApproval', url: '/pages/platform/product-approval/index', tier: 3 });

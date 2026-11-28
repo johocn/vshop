@@ -20,6 +20,48 @@
       <view class="slots-tip">{{ $t('platformTenants.slotsTip').replace('{capacity}', capacity) }}</view>
     </view>
 
+    <view class="card maint-card">
+      <view class="row head">
+        <text class="title">{{ $t('platformTenants.maintTitle') }}</text>
+        <text class="head-btn" @tap="saveMaintenance">
+          {{ maintSaving ? $t('platformTenants.maintSaving') : $t('platformTenants.maintSave') }}
+        </text>
+      </view>
+      <text class="maint-hint">{{ $t('platformTenants.maintHint') }}</text>
+      <view class="maint-batch">
+        <view class="maint-batch__row">
+          <input class="input maint-in" type="digit" v-model="batch.rating" :placeholder="$t('platformTenants.maintRating')" />
+          <input class="input maint-in" v-model="batch.businessHours" :placeholder="$t('platformTenants.maintHours')" />
+          <input class="input maint-in" type="digit" v-model="batch.minPrice" :placeholder="$t('platformTenants.maintMinPrice')" />
+          <text class="maint-apply" @tap="applyBatch">{{ $t('platformTenants.maintApply') }}</text>
+        </view>
+        <view class="maint-batch__row">
+          <text class="maint-select" @tap="toggleAll">
+            {{ allSelected ? $t('platformTenants.maintUnselectAll') : $t('platformTenants.maintSelectAll') }}
+          </text>
+          <text class="maint-count">{{ $t('platformTenants.maintSelected').replace('{n}', String(selectedIds.length)) }}</text>
+        </view>
+      </view>
+      <view class="maint-list">
+        <view v-for="t in tenants" :key="t.id" class="maint-row">
+          <view class="maint-row__head">
+            <view class="maint-check" :class="{ on: selectedIds.includes(t.id) }" @tap="toggleSelect(t.id)">
+              {{ selectedIds.includes(t.id) ? '✓' : '' }}
+            </view>
+            <text class="maint-name">{{ t.name }}</text>
+            <text class="maint-code">#{{ t.tenantNo ?? '—' }} · {{ t.code }}</text>
+          </view>
+          <view class="maint-row__fields">
+            <input class="input maint-in" type="digit" v-model="draft[t.id].rating" :placeholder="$t('platformTenants.maintRating')" />
+            <input class="input maint-in" v-model="draft[t.id].businessHours" :placeholder="$t('platformTenants.maintHours')" />
+            <input class="input maint-in" type="digit" v-model="draft[t.id].minPrice" :placeholder="$t('platformTenants.maintMinPrice')" />
+          </view>
+        </view>
+        <view v-if="!tenants.length" class="empty">{{ $t('platformTenants.empty') }}</view>
+      </view>
+      <text v-if="maintErr" class="maint-err">{{ maintErr }}</text>
+    </view>
+
     <view class="card">
       <view class="row head">
         <text class="title">{{ $t('platformTenants.listTitle') }}</text>
@@ -128,6 +170,7 @@ function countOf(key: GroupKey): number {
 async function load() {
   const res = await fetchTenants();
   tenants.value = res.items;
+  rebuildDraft();
   try {
     const s = await fetchTenantSlots();
     slots.value = s.slots;
@@ -180,6 +223,147 @@ function merchantLabel(s?: string | null): string {
   if (!s || s === 'active') return locale.t('platformTenants.merchantActive');
   return s === 'pending' ? locale.t('platformTenants.merchantPending') : s === 'disabled' ? locale.t('platformTenants.merchantDisabled') : locale.t('platformTenants.merchantOther').replace('{status}', s);
 }
+// ===== 批量维护：评分 / 营业时间 / 起送价 =====
+type MaintDraft = { rating: string; businessHours: string; minPrice: string };
+const draft = ref<Record<string, MaintDraft>>({});
+const selectedIds = ref<string[]>([]);
+const batch = ref<MaintDraft>({ rating: '', businessHours: '', minPrice: '' });
+const maintSaving = ref(false);
+const maintErr = ref('');
+
+const allSelected = computed(
+  () => tenants.value.length > 0 && selectedIds.value.length === tenants.value.length,
+);
+
+/** 由租户列表回填逐行草稿（评分原值、营业时间、起送价分转元） */
+function rebuildDraft() {
+  const next: Record<string, MaintDraft> = {};
+  for (const t of tenants.value) {
+    next[t.id] = {
+      rating: t.rating != null ? String(t.rating) : '',
+      businessHours: t.businessHours ?? '',
+      minPrice: t.minOrderAmount ? String(t.minOrderAmount / 100) : '',
+    };
+  }
+  draft.value = next;
+  const ids = new Set(tenants.value.map((t) => t.id));
+  selectedIds.value = selectedIds.value.filter((id) => ids.has(id));
+}
+
+function toggleSelect(id: string) {
+  const i = selectedIds.value.indexOf(id);
+  if (i >= 0) selectedIds.value.splice(i, 1);
+  else selectedIds.value.push(id);
+}
+
+function toggleAll() {
+  selectedIds.value = allSelected.value ? [] : tenants.value.map((t) => t.id);
+}
+
+/** 批量套用：只写入「已填写」的列，留空表示不修改该列 */
+function applyBatch() {
+  maintErr.value = '';
+  if (!selectedIds.value.length) {
+    uni.showToast({ title: locale.t('platformTenants.maintSelectFirst'), icon: 'none' });
+    return;
+  }
+  const rating = batch.value.rating.trim();
+  const hours = batch.value.businessHours.trim();
+  const minPrice = batch.value.minPrice.trim();
+  if (!rating && !hours && !minPrice) {
+    uni.showToast({ title: locale.t('platformTenants.maintBatchEmpty'), icon: 'none' });
+    return;
+  }
+  for (const id of selectedIds.value) {
+    const row = draft.value[id];
+    if (!row) continue;
+    if (rating) row.rating = rating;
+    if (hours) row.businessHours = hours;
+    if (minPrice) row.minPrice = minPrice;
+  }
+  uni.showToast({ title: locale.t('platformTenants.maintApplied'), icon: 'none' });
+}
+
+/** 营业时间：HH:MM-HH:MM（允许跨天，如 18:00-02:00） */
+const HOURS_RE = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
+
+type MaintNorm = { rating: number | null; businessHours: string | null; minOrderAmount: number | null };
+
+/** 校验并归一化单行；返回 null 表示该列格式不合法 */
+function normalizeRow(d: MaintDraft): MaintNorm | null {
+  const ratingRaw = d.rating.trim();
+  let rating: number | null = null;
+  if (ratingRaw) {
+    const n = Number(ratingRaw);
+    if (!Number.isFinite(n) || n < 0 || n > 5) return null;
+    rating = n;
+  }
+  const hoursRaw = d.businessHours.trim();
+  let businessHours: string | null = null;
+  if (hoursRaw) {
+    if (!HOURS_RE.test(hoursRaw)) return null;
+    businessHours = hoursRaw;
+  }
+  const priceRaw = d.minPrice.trim();
+  let minOrderAmount: number | null = null;
+  if (priceRaw) {
+    const n = Number(priceRaw);
+    if (!Number.isFinite(n) || n < 0) return null;
+    minOrderAmount = Math.round(n * 100) || null;
+  }
+  return { rating, businessHours, minOrderAmount };
+}
+
+/** 与原值比较，判断该行是否有修改 */
+function isChanged(t: TenantItem, n: MaintNorm): boolean {
+  const origRating = t.rating ?? null;
+  const origHours = t.businessHours ?? null;
+  const origMin = t.minOrderAmount || null;
+  return n.rating !== origRating || n.businessHours !== origHours || n.minOrderAmount !== origMin;
+}
+
+async function saveMaintenance() {
+  if (maintSaving.value) return;
+  maintErr.value = '';
+  const pending: Array<{ t: TenantItem; n: MaintNorm }> = [];
+  for (const t of tenants.value) {
+    const d = draft.value[t.id];
+    if (!d) continue;
+    const n = normalizeRow(d);
+    if (!n) {
+      maintErr.value = locale
+        .t('platformTenants.maintInvalid')
+        .replace('{name}', t.name)
+        .replace('{field}', locale.t('platformTenants.maintFieldHint'));
+      return;
+    }
+    if (isChanged(t, n)) pending.push({ t, n });
+  }
+  if (!pending.length) {
+    uni.showToast({ title: locale.t('platformTenants.maintNoChange'), icon: 'none' });
+    return;
+  }
+  maintSaving.value = true;
+  let done = 0;
+  try {
+    for (const { t, n } of pending) {
+      await updateTenant(t.id, {
+        rating: n.rating,
+        businessHours: n.businessHours,
+        minOrderAmount: n.minOrderAmount,
+      });
+      done += 1;
+    }
+    uni.showToast({ title: locale.t('platformTenants.maintSaved').replace('{n}', String(done)), icon: 'none' });
+    await load();
+  } catch (err: any) {
+    maintErr.value = graphQlErrorMsg(err, locale.t('platformTenants.maintSaveFailed'));
+    if (done) await load();
+  } finally {
+    maintSaving.value = false;
+  }
+}
+
 onMounted(load);
 </script>
 <style lang="scss" scoped>
@@ -215,6 +399,26 @@ onMounted(load);
 .tag.third.disabled { background: #f2f2f2; color: #999; }
 .link { color: $pm-info; font-size: 26rpx; }
 .empty { text-align: center; color: #bbb; padding: 40rpx 0; font-size: 26rpx; }
+/* 批量维护：评分 / 营业时间 / 起送价 */
+.maint-card { margin-bottom: 20rpx; }
+.maint-hint { display: block; font-size: 22rpx; color: #999; line-height: 1.6; margin-bottom: 16rpx; }
+.maint-batch { background: #f7f9ff; border-radius: 14rpx; padding: 16rpx; margin-bottom: 16rpx; }
+.maint-batch__row { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; }
+.maint-batch__row + .maint-batch__row { margin-top: 12rpx; }
+.maint-in { flex: 1; min-width: 160rpx; font-size: 24rpx; padding: 12rpx 16rpx; }
+.maint-apply { flex: 0 0 auto; padding: 12rpx 24rpx; border-radius: 999rpx; background: $pm-info; color: #fff; font-size: 24rpx; }
+.maint-select { font-size: 24rpx; color: $pm-info; }
+.maint-count { font-size: 22rpx; color: #999; }
+.maint-list { max-height: 720rpx; overflow-y: auto; }
+.maint-row { padding: 16rpx 0; border-bottom: 1px solid #f2f2f2; }
+.maint-row:last-child { border-bottom: none; }
+.maint-row__head { display: flex; align-items: center; gap: 12rpx; margin-bottom: 10rpx; }
+.maint-check { width: 36rpx; height: 36rpx; flex: 0 0 auto; border-radius: 50%; border: 1px solid #ddd; color: #fff; font-size: 22rpx; text-align: center; line-height: 36rpx; }
+.maint-check.on { background: $pm-info; border-color: $pm-info; }
+.maint-name { font-size: 26rpx; font-weight: 600; }
+.maint-code { font-size: 22rpx; color: #999; }
+.maint-row__fields { display: flex; gap: 12rpx; }
+.maint-err { display: block; margin-top: 12rpx; font-size: 22rpx; color: #e64340; }
 .mask { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; z-index: 99; }
 .pop { width: 600rpx; background: #fff; border-radius: 20rpx; padding: 40rpx; }
 .pop-title { display: block; font-size: 32rpx; font-weight: 700; text-align: center; margin-bottom: 24rpx; }
