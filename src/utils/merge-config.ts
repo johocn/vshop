@@ -209,6 +209,8 @@ export interface PlatformChannelCard {
   label: string;
   sub?: string;
   link: string;
+  /** 是否启用（默认 true；关闭后首页不展示该频道卡，配置保留便于随时恢复） */
+  enabled?: boolean;
 }
 
 /** 首页广告位投放（运营售卖位）：素材 + 跳转 + 排期 + 启停 */

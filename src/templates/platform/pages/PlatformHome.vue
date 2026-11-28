@@ -429,9 +429,11 @@ const groupCounts = computed<Record<PlatformGroup, number>>(() => {
   return counts;
 });
 
-/** 行业频道卡：food 不建卡（走外卖入口），店铺数为 0 的分组自动隐藏 */
+/** 行业频道卡：food 不建卡（走外卖入口）；停用的卡与店铺数为 0 的分组自动隐藏 */
 const channelCards = computed<PlatformChannelCard[]>(() =>
-  (cfg.value.channelCards?.items ?? []).filter(c => (groupCounts.value[c.group] || 0) > 0),
+  (cfg.value.channelCards?.items ?? []).filter(
+    c => c.enabled !== false && (groupCounts.value[c.group] || 0) > 0,
+  ),
 );
 
 const nearbyLimit = computed(() => cfg.value.shop?.nearbyLimit ?? 6);

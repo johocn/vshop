@@ -236,6 +236,10 @@
         <view class="kk-sub2">
           <input class="in" type="text" :value="c.sub" :placeholder="$t('platformGlobalConfig.channelCardSub')" @input="c.sub = ($event as any).detail.value" />
         </view>
+        <view class="kk-sub ad-enabled">
+          <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.channelCardEnabled') }}</text>
+          <switch :checked="c.enabled" color="#4f8cff" @change="c.enabled = !!($event as any).detail.value" />
+        </view>
       </view>
     </view>
 
@@ -601,11 +605,11 @@ const DEFAULT_COUPONS: CouponForm[] = [
 ];
 
 /** 行业频道卡（defaults.platform.channelCards.items）；food 不建卡 */
-type ChannelCardForm = { group: 'leisure' | 'life' | 'other'; label: string; sub: string; link: string };
+type ChannelCardForm = { group: 'leisure' | 'life' | 'other'; label: string; sub: string; link: string; enabled: boolean };
 const DEFAULT_CHANNEL_CARDS: ChannelCardForm[] = [
-  { group: 'leisure', label: '休闲娱乐', sub: 'KTV · 洗浴 · 酒店民宿', link: '/pages/category-group/index?group=leisure' },
-  { group: 'life', label: '生活服务', sub: '维修 · 家政 · 教育培训', link: '/pages/category-group/index?group=life' },
-  { group: 'other', label: '商超购物', sub: '零售 · 生鲜 · 其他', link: '/pages/category-group/index?group=other' },
+  { group: 'leisure', label: '休闲娱乐', sub: 'KTV · 洗浴 · 酒店民宿', link: '/pages/category-group/index?group=leisure', enabled: true },
+  { group: 'life', label: '生活服务', sub: '维修 · 家政 · 教育培训', link: '/pages/category-group/index?group=life', enabled: true },
+  { group: 'other', label: '商超购物', sub: '零售 · 生鲜 · 其他', link: '/pages/category-group/index?group=other', enabled: true },
 ];
 const PLATFORM_GROUP_OPTS = [
   { key: 'leisure', labelKey: 'groupLeisure' },
@@ -802,7 +806,7 @@ function normalizeChannelCards(raw: any): ChannelCardForm[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((x) => x && typeof x === 'object' && CHANNEL_CARD_GROUPS.includes(x.group) && typeof x.label === 'string' && typeof x.link === 'string')
-    .map((x) => ({ group: x.group, label: x.label, sub: x.sub || '', link: x.link }));
+    .map((x) => ({ group: x.group, label: x.label, sub: x.sub || '', link: x.link, enabled: x.enabled !== false }));
 }
 
 /** 广告位 ID：新增时生成稳定短 ID（埋点/统计维度）；老数据缺 id 时按序号补齐 */
@@ -1083,7 +1087,7 @@ function moveCouponItem(i: number, dir: -1 | 1) {
 function addChannelCard() {
   channelCards.value = [
     ...channelCards.value,
-    { group: 'leisure', label: '新频道', sub: '', link: '/pages/category-group/index?group=leisure' },
+    { group: 'leisure', label: '新频道', sub: '', link: '/pages/category-group/index?group=leisure', enabled: true },
   ];
 }
 
@@ -1446,6 +1450,7 @@ function collectDefaults(): Record<string, any> {
           label: c.label.trim(),
           ...(c.sub.trim() ? { sub: c.sub.trim() } : {}),
           link: c.link.trim(),
+          ...(c.enabled ? {} : { enabled: false }),
         }))
         .filter((c) => c.label && c.link),
     };

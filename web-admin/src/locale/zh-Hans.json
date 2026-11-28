@@ -5807,6 +5807,7 @@
     "channelCardLabel": "名称",
     "channelCardSub": "副标题（可留空）",
     "channelCardLink": "跳转链接",
+    "channelCardEnabled": "启用该频道卡",
     "channelCardRequired": "请补全频道卡的名称与跳转链接",
     "groupLeisure": "休闲娱乐",
     "groupLife": "生活服务",

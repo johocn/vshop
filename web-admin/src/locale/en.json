@@ -5810,6 +5810,7 @@
     "channelCardLabel": "Name",
     "channelCardSub": "Subtitle (optional)",
     "channelCardLink": "Link",
+    "channelCardEnabled": "Enable this card",
     "channelCardRequired": "Please fill in the card name and link",
     "groupLeisure": "Leisure",
     "groupLife": "Life services",
