@@ -71,12 +71,16 @@
             <text class="tval">{{ $t('adStats.colImpression') }}</text>
             <text class="tval">{{ $t('adStats.colClick') }}</text>
             <text class="tval">{{ $t('adStats.colCtr') }}</text>
+            <text class="tval">{{ $t('adStats.colOrder') }}</text>
+            <text class="tval">{{ $t('adStats.colRevenue') }}</text>
           </view>
           <view v-for="r in recommendRows" :key="r.module" class="trow">
             <text class="tname">{{ r.label }}</text>
             <text class="tval">{{ r.impressions }}</text>
             <text class="tval">{{ r.clicks }}</text>
             <text class="tval">{{ r.ctr }}</text>
+            <text class="tval">{{ r.orders }}</text>
+            <text class="tval">¥{{ r.revenue }}</text>
           </view>
         </view>
         <text v-else class="muted">{{ $t('adStats.empty') }}</text>
@@ -140,6 +144,8 @@ const recommendRows = computed(() =>
       ...r,
       label: MODULE_LABEL[r.module] || r.module,
       ctr: ctr(r.impressions, r.clicks),
+      // revenue 服务端以「分」累计，展示为元（两位小数）
+      revenue: ((Number(r.revenue) || 0) / 100).toFixed(2),
     }))
     .sort((a, b) => b.clicks - a.clicks),
 );

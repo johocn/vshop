@@ -3497,6 +3497,8 @@
     "colImpression": "曝光",
     "colClick": "点击",
     "colCtr": "点击率",
+    "colOrder": "下单",
+    "colRevenue": "成交额",
     "hint": "统计基于最近 5000 条埋点；曝光按每次进入平台首页的频道卡集合计，点击按实际点击计。"
   },
   "campusMonitor": {

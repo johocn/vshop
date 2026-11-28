@@ -234,6 +234,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel';
 import { track, flush, reportError } from '../../../utils/telemetry';
+import { rememberRecommendClick } from '../../../utils/recommend-attribution';
 import { cdnImage } from '../../../utils/image';
 import { useSearchHistory } from '../../../composables/useSearchHistory';
 import SearchSuggest from '../../../components/SearchSuggest.vue';
@@ -536,6 +537,8 @@ function yuan(cents: number): string {
 /** 首页商品直达：先切到店铺租户上下文，再进入商品详情（slug 路由） */
 function openProduct(shop: any, p: any, module: 'nearby' | 'likes' = 'nearby') {
   track('platform_shop_product_click', { code: shop.code, productId: p.id, slug: p.slug, module });
+  // 记录推荐点击，支付成功页据此归因下单与 GMV
+  rememberRecommendClick({ productId: p.id, module });
   // 跳转前先冲队列，保证点击埋点不因页面卸载丢失
   flush();
   // #ifdef H5
@@ -550,6 +553,8 @@ function openProduct(shop: any, p: any, module: 'nearby' | 'likes' = 'nearby') {
 /** 今日热销商品点击：带所属店铺上下文直达商品详情 */
 function openHotProduct(p: any) {
   track('platform_hot_product_click', { code: p.shopCode, productId: p.id, slug: p.slug });
+  // 记录推荐点击，支付成功页据此归因下单与 GMV
+  rememberRecommendClick({ productId: p.id, module: 'hot' });
   // 跳转前先冲队列，保证点击埋点不因页面卸载丢失
   flush();
   // #ifdef H5

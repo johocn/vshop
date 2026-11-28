@@ -42,6 +42,8 @@ import { addItemToOrder } from '../../api/mutations/cart';
 import { getOrderByCode } from '../../api/queries/order';
 import { getMyMarketplaceSellerOrders, payMarketplaceSellerOrder } from '../../api/queries/marketplace';
 import { handlePayment, type PaymentMethod } from '../../composables/usePayment';
+import { track, flush, reportError } from '../../utils/telemetry';
+import { takeRecommendAttribution } from '../../utils/recommend-attribution';
 
 const { t } = useI18n();
 const cart = useCartStore();
@@ -61,6 +63,8 @@ const retryMethod = ref('');
 const warnText = ref('');
 const refreshing = ref(false);
 const retrying = ref(false);
+// 归因只上报一次（轮询/切前台可能多次触发成功态）
+let attributionReported = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 let attempts = 0;
 
@@ -103,6 +107,40 @@ function evaluate(): boolean {
     return false;
 }
 
+/**
+ * 推荐商品下单归因：支付成功后核对订单行，命中首页推荐点击的商品则上报
+ * platform_recommend_order（模块 + 成交金额，单位分），用于后台统计推荐位 GMV。
+ */
+async function reportRecommendAttribution() {
+    if (attributionReported) return;
+    attributionReported = true;
+    try {
+        for (const code of orderCodes.value) {
+            if (!SETTLED_STATES.includes(orderStates.value[code] || '')) continue;
+            const res: any = await getOrderByCode(code);
+            const lines: any[] = res?.orderByCode?.lines ?? [];
+            if (!lines.length) continue;
+            const hits = takeRecommendAttribution(
+                lines.map((l: any) => ({
+                    productId: l?.productVariant?.productId,
+                    amount: Number(l?.linePriceWithTax || 0),
+                })),
+            );
+            for (const h of hits) {
+                track('platform_recommend_order', {
+                    module: h.module,
+                    productId: h.productId,
+                    orderCode: code,
+                    amount: h.amount,
+                });
+            }
+        }
+        flush();
+    } catch (e) {
+        reportError(e);
+    }
+}
+
 async function pollOnce(): Promise<boolean> {
     for (const code of orderCodes.value) {
         const known = orderStates.value[code];
@@ -115,7 +153,10 @@ async function pollOnce(): Promise<boolean> {
             console.warn('[pay-result] query order failed', code, e); // 网络失败静默重试
         }
     }
-    return evaluate();
+    const done = evaluate();
+    // 结算成功后再拉一次订单行做推荐归因（只做一次）
+    if (done && status.value === 'success') void reportRecommendAttribution();
+    return done;
 }
 
 function startPolling() {

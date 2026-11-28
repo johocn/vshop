@@ -3500,6 +3500,8 @@
     "colImpression": "Impr.",
     "colClick": "Clicks",
     "colCtr": "CTR",
+    "colOrder": "Orders",
+    "colRevenue": "Revenue",
     "hint": "Aggregated server-side from the latest 5000 tracking events; impressions count each card shown per platform-home visit."
   },
   "campusMonitor": {
