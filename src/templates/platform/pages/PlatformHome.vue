@@ -267,7 +267,7 @@
           </view>
         </view>
       </view>
-      <view v-else-if="!loading" class="pf-empty">暂无推荐店铺</view>
+      <view v-else-if="!loading" class="pf-empty">{{ recommendEmptyText }}</view>
     </view>
     </view>
 
@@ -416,6 +416,10 @@ const hotMoreLink = computed(() => {
 /** 猜你喜欢：标题 + 更多入口（入口链接留空时不展示） */
 const recommendTitle = computed(() => String(cfg.value.recommend?.title || '猜你喜欢').trim());
 const recommendMoreLink = computed(() => String(cfg.value.recommend?.moreLink || '').trim());
+/** 猜你喜欢空态文案（后台可配；留空回退默认） */
+const recommendEmptyText = computed(
+  () => String(cfg.value.recommend?.emptyText || '').trim() || '暂无推荐店铺',
+);
 
 /** 附近店铺：标题 + 「全部」入口（未配置 nearby 时保留默认入口；配置后链接留空则不展示） */
 const nearbyTitle = computed(() => String(cfg.value.nearby?.title || '附近店铺').trim());

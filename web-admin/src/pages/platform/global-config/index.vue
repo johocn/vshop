@@ -468,6 +468,16 @@
           @input="recommendMoreLink = ($event as any).detail.value"
         />
       </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.recommendEmptyLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="recommendEmptyText"
+          :placeholder="$t('platformGlobalConfig.recommendEmptyPh')"
+          @input="recommendEmptyText = ($event as any).detail.value"
+        />
+      </view>
     </view>
 
     <view v-if="app === 'vshop'" class="card">
@@ -896,6 +906,9 @@ const HOT_LIMIT_DEFAULT = 10;
 /** 猜你喜欢（defaults.platform.recommend）：区块标题 + 更多入口（链接留空不展示） */
 const recommendTitle = ref('猜你喜欢');
 const recommendMoreLink = ref('');
+/** 猜你喜欢空态文案（defaults.platform.recommend.emptyText；留空回退默认） */
+const RECOMMEND_EMPTY_DEFAULT = '暂无推荐店铺';
+const recommendEmptyText = ref(RECOMMEND_EMPTY_DEFAULT);
 /** 附近店铺（defaults.platform.nearby）：区块标题 + 「全部」入口（链接留空不展示） */
 const DEFAULT_NEARBY_MORE_LINK = '/pages/category-group/index?group=all';
 const nearbyTitle = ref('附近店铺');
@@ -1143,6 +1156,7 @@ function extractPlatformFromDefs() {
     hotLimit.value = String(HOT_LIMIT_DEFAULT);
     recommendTitle.value = '猜你喜欢';
     recommendMoreLink.value = '';
+    recommendEmptyText.value = RECOMMEND_EMPTY_DEFAULT;
     nearbyTitle.value = '附近店铺';
     nearbyMoreLink.value = DEFAULT_NEARBY_MORE_LINK;
     nearbyEmptyText.value = NEARBY_EMPTY_DEFAULT;
@@ -1195,6 +1209,10 @@ function extractPlatformFromDefs() {
   recommendTitle.value =
     typeof src.recommend?.title === 'string' && src.recommend.title ? src.recommend.title : '猜你喜欢';
   recommendMoreLink.value = typeof src.recommend?.moreLink === 'string' ? src.recommend.moreLink : '';
+  recommendEmptyText.value =
+    typeof src.recommend?.emptyText === 'string' && src.recommend.emptyText
+      ? src.recommend.emptyText
+      : RECOMMEND_EMPTY_DEFAULT;
   nearbyTitle.value = typeof src.nearby?.title === 'string' && src.nearby.title ? src.nearby.title : '附近店铺';
   nearbyMoreLink.value =
     typeof src.nearby?.moreLink === 'string' ? src.nearby.moreLink : DEFAULT_NEARBY_MORE_LINK;
@@ -1835,6 +1853,7 @@ function collectDefaults(): Record<string, any> {
     base.recommend = {
       title: recommendTitle.value.trim() || '猜你喜欢',
       ...(recommendMoreLink.value.trim() ? { moreLink: recommendMoreLink.value.trim() } : {}),
+      emptyText: recommendEmptyText.value.trim() || RECOMMEND_EMPTY_DEFAULT,
     };
 
     // 附近店铺：标题留空回退默认；「全部」入口链接留空则不展示入口

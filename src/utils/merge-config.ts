@@ -274,8 +274,8 @@ export interface PlatformPageConfig {
   search?: { hotKeywords?: string[]; placeholder?: string };
   /** 今日热销：区块标题 + 更多入口（链接留空时不展示）+ 最多展示商品数（留空回退「今日热销」/10；数量夹紧 1–20） */
   hot?: { title?: string; moreLink?: string; limit?: number };
-  /** 猜你喜欢：区块标题 + 更多入口（入口链接留空时不展示） */
-  recommend?: { title?: string; moreLink?: string };
+  /** 猜你喜欢：区块标题 + 更多入口（入口链接留空时不展示）+ 空态文案 */
+  recommend?: { title?: string; moreLink?: string; emptyText?: string };
   /** 附近店铺：区块标题 + 「全部」入口（入口链接留空时不展示；未配置该对象时保留默认入口）+ 空态文案 */
   nearby?: { title?: string; moreLink?: string; emptyText?: string };
   /** 首页公告条（启停 + 文案 + 排期） */
