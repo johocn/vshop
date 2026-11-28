@@ -3208,7 +3208,18 @@
     "pageSize": "Page size (1-20, default 10)",
     "bannerStyle": "Carousel style",
     "bannerStyleNormal": "Normal",
-    "bannerStyleEdge": "Edge scale"
+    "bannerStyleEdge": "Edge scale",
+    "preview": "Preview",
+    "previewTip": "Live preview of your edits — no need to save first",
+    "previewTitle": "Home preview",
+    "previewHint": "Rendered in the current editing order; product, coupon and flash floors use live data and take effect on the storefront after saving.",
+    "previewEmpty": "No sections configured yet",
+    "previewBannerEmpty": "Banner image pending",
+    "previewProductName": "Product name",
+    "previewCoupon": "Coupon",
+    "previewPoints": "Points",
+    "previewRichEmpty": "Rich text is empty",
+    "previewDataFloor": "Live data floor · rendered with real content on storefront"
   },
   "decorateProduct": {
     "title": "Product Page Design",

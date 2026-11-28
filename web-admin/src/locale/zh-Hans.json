@@ -3205,7 +3205,18 @@
     "pageSize": "每页条数（1-20，默认 10）",
     "bannerStyle": "轮播样式",
     "bannerStyleNormal": "普通",
-    "bannerStyleEdge": "露边缩放"
+    "bannerStyleEdge": "露边缩放",
+    "preview": "预览",
+    "previewTip": "边改边看：预览按当前编辑内容渲染，无需先保存",
+    "previewTitle": "首页预览",
+    "previewHint": "预览按当前编辑顺序渲染；商品、优惠、秒杀等数据楼层以线上实际内容为准，保存后前台生效。",
+    "previewEmpty": "还没有配置楼层",
+    "previewBannerEmpty": "轮播图待上传",
+    "previewProductName": "商品名称",
+    "previewCoupon": "优惠券",
+    "previewPoints": "积分兑换",
+    "previewRichEmpty": "富文本内容为空",
+    "previewDataFloor": "数据楼层 · 前台按实时内容渲染"
   },
   "decorateProduct": {
     "title": "详情页装修",

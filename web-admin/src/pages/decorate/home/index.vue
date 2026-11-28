@@ -1,5 +1,24 @@
 <template>
   <view class="page">
+    <!-- 可视化预览：按当前编辑内容实时渲染手机端效果（无需先保存） -->
+    <view class="preview-bar">
+      <text class="preview-bar__tip">{{ $t('decorateHome.previewTip') }}</text>
+      <text class="preview-bar__btn" @tap="previewOpen = true">{{ $t('decorateHome.preview') }}</text>
+    </view>
+
+    <view v-if="previewOpen" class="pv-mask" @tap="previewOpen = false">
+      <view class="pv-panel" @tap.stop>
+        <view class="pv-head">
+          <text class="pv-title">{{ $t('decorateHome.previewTitle') }}</text>
+          <text class="pv-close" @tap="previewOpen = false">×</text>
+        </view>
+        <scroll-view class="pv-scroll" scroll-y>
+          <DecoratePreview :sections="sections" />
+        </scroll-view>
+        <text class="pv-hint">{{ $t('decorateHome.previewHint') }}</text>
+      </view>
+    </view>
+
     <!-- 骨架槽位（只读）：展示最终渲染顺序与每个槽位的状态；兜底槽位可「移除 / 恢复」 -->
     <view class="slots">
       <view class="slots-head">{{ $t('decorateHome.slotOrderTitle') }}</view>
@@ -360,6 +379,7 @@ import { ref, onMounted } from 'vue';
 import { fetchActiveChannel, updateChannelCustomFields } from '../../../apis/channel';
 import { parseShopContent, isValidShopContent, ShopSection, ShopContent } from '../../../templates/shared/schema';
 import MediaUrlField from '../../../components/MediaUrlField.vue';
+import DecoratePreview from './DecoratePreview.vue';
 import { useLocaleStore } from '../../../stores/localeStore';
 
 // 编辑态视图模型：可选字段覆盖所有 section type，便于模板直接访问（vue-tsc 不会在模板内做联合类型收窄）
@@ -391,6 +411,8 @@ interface SectionVM {
 
 const locale = useLocaleStore();
 const sections = ref<SectionVM[]>([]);
+/** 可视化预览弹层开关：打开时按当前编辑内容实时渲染，不依赖已保存数据 */
+const previewOpen = ref(false);
 
 /** 骨架槽位表（与前台 utils/home-skeleton.ts 的 HOME_SKELETON 一一对应，顺序即最终渲染顺序） */
 const SLOTS: { key: string; match: string; labelKey: string; fallback: boolean }[] = [
@@ -670,5 +692,26 @@ function buildContent(): ShopContent | null {
   }
   .save { margin-top: 16rpx; background: $wa-accent; color: #fff; font-size: 30rpx; border-radius: $wa-radius; }
   .del { color: $wa-danger; font-size: 26rpx; }
+}
+
+.preview-bar { display: flex; align-items: center; justify-content: space-between;
+  background: $wa-card; border-radius: $wa-radius; padding: 20rpx 32rpx; margin-bottom: 24rpx;
+  &__tip { flex: 1; font-size: 22rpx; color: $wa-muted; }
+  &__btn { font-size: 26rpx; color: #fff; background: $wa-accent; border-radius: 999rpx; padding: 10rpx 28rpx; }
+}
+.pv-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 999;
+  background: rgba(17, 24, 39, 0.45); display: flex; align-items: center; justify-content: center;
+}
+.pv-panel { width: 660rpx; background: #fff; border-radius: 24rpx; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.pv-head { display: flex; align-items: center; justify-content: space-between;
+  padding: 24rpx 28rpx; border-bottom: 1rpx solid $wa-rule;
+}
+.pv-title { font-size: 30rpx; font-weight: 600; color: $wa-ink; }
+.pv-close { font-size: 40rpx; line-height: 1; color: $wa-muted; padding: 0 8rpx; }
+.pv-scroll { height: 62vh; }
+.pv-hint { display: block; padding: 18rpx 28rpx; font-size: 20rpx; color: $wa-muted;
+  line-height: 1.5; border-top: 1rpx solid $wa-rule;
 }
 </style>
