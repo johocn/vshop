@@ -5833,6 +5833,8 @@
     "footerHint": "首页末尾的结束提示，两侧横线自动保留。",
     "footerTextLabel": "底部文案",
     "footerTextPh": "留空回退「已经到底啦」",
+    "searchButtonLabel": "搜索按钮文案",
+    "searchButtonPh": "留空回退「搜索」",
     "channelCardRequired": "请补全频道卡的名称与跳转链接",
     "groupLeisure": "休闲娱乐",
     "groupLife": "生活服务",

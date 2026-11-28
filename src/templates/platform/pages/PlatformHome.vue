@@ -24,7 +24,7 @@
           @confirm="onSearch"
         />
         <text v-if="keyword" class="pf-search__clear" @click="keyword = ''">×</text>
-        <text class="pf-search__btn" @click="onSearch">搜索</text>
+        <text class="pf-search__btn" @click="onSearch">{{ searchButtonText }}</text>
       </view>
 
       <!-- 搜索建议：历史 + 热词 + 店铺直达 -->
@@ -676,6 +676,8 @@ const suggestShops = computed(() =>
 
 /** 搜索框占位文案：运营可配置，留空回退默认 */
 const searchPlaceholder = computed(() => String(cfg.value.search?.placeholder || '搜索店铺、商品').trim());
+/** 搜索按钮文案（后台可配；留空回退「搜索」） */
+const searchButtonText = computed(() => String(cfg.value.search?.buttonText || '').trim() || '搜索');
 
 /** 首页顶部标题：运营可配置，留空回退「同城精选」 */
 const headerTitle = computed(() => String(cfg.value.header?.title || '同城精选').trim());

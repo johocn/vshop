@@ -272,8 +272,8 @@ export interface PlatformPageConfig {
   channelCards?: { showCount?: boolean; items?: PlatformChannelCard[] };
   /** 首页广告位投放：标题 + 投放列表（空列表自动隐藏区块） */
   ad?: { title?: string; items?: PlatformAdItem[] };
-  /** 搜索建议热词（运营可配置；留空时前端按行业与店铺名自动生成）+ 搜索框占位文案 */
-  search?: { hotKeywords?: string[]; placeholder?: string };
+  /** 搜索建议热词（运营可配置；留空时前端按行业与店铺名自动生成）+ 搜索框占位文案 + 按钮文案 */
+  search?: { hotKeywords?: string[]; placeholder?: string; buttonText?: string };
   /** 今日热销：区块标题 + 更多入口（链接留空时不展示）+ 最多展示商品数（留空回退「今日热销」/10；数量夹紧 1–20） */
   hot?: { title?: string; moreLink?: string; limit?: number };
   /** 猜你喜欢：区块标题 + 更多入口（入口链接留空时不展示）+ 空态文案 */

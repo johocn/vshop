@@ -362,6 +362,16 @@
           @input="searchPlaceholder = ($event as any).detail.value"
         />
       </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.searchButtonLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="searchButtonText"
+          :placeholder="$t('platformGlobalConfig.searchButtonPh')"
+          @input="searchButtonText = ($event as any).detail.value"
+        />
+      </view>
       <text v-if="!hotKeywords.length" class="muted">{{ $t('platformGlobalConfig.searchEmpty') }}</text>
       <view v-for="(k, i) in hotKeywords" :key="'hot-' + i" class="kk-row">
         <view class="kk-line">
@@ -913,6 +923,8 @@ const adItems = ref<AdItemForm[]>([]);
 const hotKeywords = ref<string[]>([]);
 /** 搜索框占位文案（defaults.platform.search.placeholder；留空回退「搜索店铺、商品」） */
 const searchPlaceholder = ref('搜索店铺、商品');
+/** 搜索按钮文案（defaults.platform.search.buttonText；留空回退「搜索」） */
+const searchButtonText = ref('搜索');
 const HOT_KEYWORD_LIMIT = 10;
 /** 今日热销（defaults.platform.hot）：区块标题 + 展示数量（1–20）+ 「全部」入口（链接留空不展示） */
 const DEFAULT_HOT_MORE_LINK = '/pages/category-group/index?group=all';
@@ -1171,6 +1183,7 @@ function extractPlatformFromDefs() {
     adItems.value = [];
     hotKeywords.value = [];
     searchPlaceholder.value = '搜索店铺、商品';
+    searchButtonText.value = '搜索';
     hotTitle.value = '今日热销';
     hotMoreLink.value = DEFAULT_HOT_MORE_LINK;
     hotLimit.value = String(HOT_LIMIT_DEFAULT);
@@ -1224,6 +1237,8 @@ function extractPlatformFromDefs() {
     typeof src.search?.placeholder === 'string' && src.search.placeholder
       ? src.search.placeholder
       : '搜索店铺、商品';
+  searchButtonText.value =
+    typeof src.search?.buttonText === 'string' && src.search.buttonText ? src.search.buttonText : '搜索';
   hotTitle.value = typeof src.hot?.title === 'string' && src.hot.title ? src.hot.title : '今日热销';
   hotMoreLink.value = typeof src.hot?.moreLink === 'string' ? src.hot.moreLink : DEFAULT_HOT_MORE_LINK;
   hotLimit.value = String(clampInt(src.hot?.limit, HOT_LIMIT_DEFAULT, 1, 20));
@@ -1864,6 +1879,7 @@ function collectDefaults(): Record<string, any> {
         .filter(Boolean)
         .slice(0, HOT_KEYWORD_LIMIT),
       placeholder: searchPlaceholder.value.trim() || '搜索店铺、商品',
+      buttonText: searchButtonText.value.trim() || '搜索',
     };
 
     // 今日热销：标题留空回退默认，展示数量夹紧 1–20，「全部」入口链接留空则不展示

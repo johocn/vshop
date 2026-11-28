@@ -5836,6 +5836,8 @@
     "footerHint": "Ending hint at the bottom of the home page; side dashes are kept automatically.",
     "footerTextLabel": "Footer text",
     "footerTextPh": "Empty falls back to \"You've reached the end\"",
+    "searchButtonLabel": "Search button text",
+    "searchButtonPh": "Empty falls back to \"Search\"",
     "channelCardRequired": "Please fill in the card name and link",
     "groupLeisure": "Leisure",
     "groupLife": "Life services",
