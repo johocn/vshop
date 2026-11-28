@@ -184,6 +184,10 @@ export interface PlatformNavItem {
   image?: string;
   /** 站内路由（/pages/...）或外部地址；/waimai/ 表示外卖子应用 */
   link: string;
+  /** 是否启用（默认 true；关闭后首页不展示该入口，配置保留便于随时恢复） */
+  enabled?: boolean;
+  /** 角标文案（如「新」「热」），留空不展示 */
+  badge?: string;
 }
 
 export interface PlatformCouponItem {

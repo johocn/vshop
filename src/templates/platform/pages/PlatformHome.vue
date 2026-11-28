@@ -53,6 +53,7 @@
     <!-- 金刚区（L0 内建 ← L1 ← L2 ← L3 合并） -->
     <view v-if="modules.nav && navItems.length" class="pf-nav" :style="{ order: moduleOrderIndex.nav }">
       <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openNav(it)">
+        <view class="pf-nav__ic">
         <view class="pf-nav__icon" :style="iconStyle(i)">
           <!-- 首字垫底：图片加载前/失败时都有可见图标，加载成功后图片渐显覆盖 -->
           <text class="pf-nav__char">{{ navChar(it) }}</text>
@@ -67,6 +68,9 @@
             @load="markIconLoaded(iconKey(it))"
             @error="markIconFailed(iconKey(it))"
           />
+        </view>
+        <!-- 运营角标：后台可配，留空不展示 -->
+        <text v-if="it.badge" class="pf-nav__badge">{{ it.badge }}</text>
         </view>
         <text class="pf-nav__label">{{ it.label }}</text>
       </view>
@@ -361,7 +365,10 @@ const slides = computed<PlatformBannerSlide[]>(() => {
     return true;
   });
 });
-const navItems = computed<PlatformNavItem[]>(() => cfg.value.nav?.items ?? []);
+/** 金刚区：过滤显式关闭的入口（enabled=false），配置保留在后台便于随时恢复 */
+const navItems = computed<PlatformNavItem[]>(() =>
+  (cfg.value.nav?.items ?? []).filter((it) => it.enabled !== false),
+);
 /** 神券：启用 + 排期窗口过滤（与 Banner / 广告位的定时口径一致） */
 const coupons = computed<PlatformCouponItem[]>(() => {
   const now = Date.now();
@@ -869,6 +876,24 @@ onMounted(async () => {
     flex-direction: column;
     align-items: center;
     margin-bottom: 24rpx;
+  }
+  &__ic { position: relative; }
+  &__badge {
+    position: absolute;
+    top: -10rpx;
+    right: -18rpx;
+    max-width: 96rpx;
+    padding: 0 8rpx;
+    height: 28rpx;
+    line-height: 28rpx;
+    border-radius: 999rpx;
+    background: #ff4d4f;
+    color: #fff;
+    font-size: 18rpx;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   &__icon {
     position: relative;

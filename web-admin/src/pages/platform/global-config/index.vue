@@ -107,6 +107,11 @@
         </view>
         <view class="kk-sub2">
           <input class="in kk-short" type="text" :value="it.short" :placeholder="$t('platformGlobalConfig.kingKongShort')" @input="it.short = ($event as any).detail.value" />
+          <input class="in kk-badge" type="text" :value="it.badge" :placeholder="$t('platformGlobalConfig.kingKongBadge')" @input="it.badge = ($event as any).detail.value" />
+          <view class="kk-en">
+            <text class="kk-en-lbl">{{ $t('platformGlobalConfig.kingKongEnabled') }}</text>
+            <switch :checked="it.enabled" color="#4f8cff" @change="it.enabled = !!($event as any).detail.value" />
+          </view>
         </view>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.kingKongLinkHint') }}</text>
@@ -552,16 +557,16 @@ import { fmtBeijing } from '../../../utils/datetime'
 const locale = useLocaleStore();
 
 /** 平台首页金刚区入口（defaults.platform.nav.items）；与 vshop L0 内建默认保持一致 */
-type NavItemForm = { label: string; short: string; image: string; link: string };
+type NavItemForm = { label: string; short: string; image: string; link: string; badge: string; enabled: boolean };
 const DEFAULT_NAV_ITEMS: NavItemForm[] = [
-  { label: '外卖', short: '外', image: '', link: '/waimai/' },
-  { label: '休闲娱乐', short: '娱', image: '', link: '/pages/category-group/index?group=leisure' },
-  { label: '生活服务', short: '生', image: '', link: '/pages/category-group/index?group=life' },
-  { label: '商超零售', short: '超', image: '', link: '/pages/category-group/index?group=other&industry=retail' },
-  { label: '生鲜果蔬', short: '鲜', image: '', link: '/pages/category-group/index?group=other&industry=fresh' },
-  { label: '酒店民宿', short: '酒', image: '', link: '/pages/category-group/index?group=leisure&industry=hotel' },
-  { label: '美容美发', short: '美', image: '', link: '/pages/category-group/index?group=leisure&industry=beauty' },
-  { label: '教育培训', short: '教', image: '', link: '/pages/category-group/index?group=life&industry=education' },
+  { label: '外卖', short: '外', image: '', link: '/waimai/', badge: '', enabled: true },
+  { label: '休闲娱乐', short: '娱', image: '', link: '/pages/category-group/index?group=leisure', badge: '', enabled: true },
+  { label: '生活服务', short: '生', image: '', link: '/pages/category-group/index?group=life', badge: '', enabled: true },
+  { label: '商超零售', short: '超', image: '', link: '/pages/category-group/index?group=other&industry=retail', badge: '', enabled: true },
+  { label: '生鲜果蔬', short: '鲜', image: '', link: '/pages/category-group/index?group=other&industry=fresh', badge: '', enabled: true },
+  { label: '酒店民宿', short: '酒', image: '', link: '/pages/category-group/index?group=leisure&industry=hotel', badge: '', enabled: true },
+  { label: '美容美发', short: '美', image: '', link: '/pages/category-group/index?group=leisure&industry=beauty', badge: '', enabled: true },
+  { label: '教育培训', short: '教', image: '', link: '/pages/category-group/index?group=life&industry=education', badge: '', enabled: true },
 ];
 
 /** 运营 Banner（defaults.platform.banner.slides）；startAt/endAt 为定时上下线（留空不限） */
@@ -723,7 +728,14 @@ function normalizeNavItems(raw: any): NavItemForm[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((x) => x && typeof x === 'object' && typeof x.label === 'string' && typeof x.link === 'string')
-    .map((x) => ({ label: x.label, short: x.short || '', image: x.image || '', link: x.link }));
+    .map((x) => ({
+      label: x.label,
+      short: x.short || '',
+      image: x.image || '',
+      link: x.link,
+      badge: typeof x.badge === 'string' ? x.badge : '',
+      enabled: x.enabled !== false,
+    }));
 }
 
 function normalizeBannerSlides(raw: any): BannerSlideForm[] {
@@ -930,7 +942,7 @@ function platformSlotsError(): string | null {
 function addNavItem() {
   navItems.value = [
     ...navItems.value,
-    { label: '新入口', short: '新', image: '', link: '/pages/category-group/index?group=all' },
+    { label: '新入口', short: '新', image: '', link: '/pages/category-group/index?group=all', badge: '', enabled: true },
   ];
 }
 
@@ -1364,6 +1376,8 @@ function collectDefaults(): Record<string, any> {
         short: (x.short || '').trim(),
         image: (x.image || '').trim(),
         link: x.link.trim(),
+        ...(x.badge.trim() ? { badge: x.badge.trim() } : {}),
+        ...(x.enabled ? {} : { enabled: false }),
       }))
       .filter((x) => x.label || x.short || x.image || x.link);
     base.nav = { items };
@@ -1888,8 +1902,11 @@ async function genPreview() {
 .kk-up { flex: 0 0 auto; padding: 12rpx 24rpx; background: #eaf2ff; color: #1d5fd6; border-radius: 999rpx; font-size: 24rpx; }
 .kk-up.off { opacity: .55; }
 .kk-clear { flex: 0 0 auto; color: #e64340; font-size: 24rpx; padding: 0 8rpx; }
-.kk-sub2 { margin-top: 8rpx; }
-.kk-short { width: 260rpx; }
+.kk-sub2 { display: flex; align-items: center; gap: 12rpx; margin-top: 8rpx; }
+.kk-short { width: 200rpx; }
+.kk-badge { flex: 1; min-width: 0; }
+.kk-en { flex: 0 0 auto; display: flex; align-items: center; gap: 8rpx; }
+.kk-en-lbl { font-size: 22rpx; color: #666; }
 
 /* 运营位（Banner / 神券 / 频道卡）预览 */
 .os-pv { flex: 0 0 auto; width: 120rpx; height: 68rpx; border-radius: 12rpx; overflow: hidden; background: #f5f6f8; display: flex; align-items: center; justify-content: center; }
