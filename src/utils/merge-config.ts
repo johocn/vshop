@@ -252,6 +252,8 @@ export interface PlatformNotice {
   startAt?: string;
   /** 投放结束时间（同上），留空表示长期有效 */
   endAt?: string;
+  /** 多条轮播间隔（毫秒，默认 4000，夹紧 2000–10000） */
+  interval?: number;
 }
 
 export interface PlatformPageConfig {

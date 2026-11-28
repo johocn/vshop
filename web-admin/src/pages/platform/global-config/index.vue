@@ -510,6 +510,16 @@
         <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.noticeEnabled') }}</text>
         <switch :checked="noticeEnabled" color="#4f8cff" @change="noticeEnabled = !!($event as any).detail.value" />
       </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.noticeIntervalLabel') }}</text>
+        <input
+          class="in"
+          type="number"
+          :value="noticeIntervalSec"
+          @input="noticeIntervalSec = ($event as any).detail.value"
+        />
+        <text class="muted">{{ $t('platformGlobalConfig.noticeIntervalHint') }}</text>
+      </view>
       <view class="kk-sub">
         <input class="in" type="datetime-local" :value="noticeStartAt" :placeholder="$t('platformGlobalConfig.bannerStartAt')" @input="noticeStartAt = ($event as any).detail.value" />
         <input class="in" type="datetime-local" :value="noticeEndAt" :placeholder="$t('platformGlobalConfig.bannerEndAt')" @input="noticeEndAt = ($event as any).detail.value" />
@@ -865,6 +875,9 @@ const noticeEnabled = ref(false);
 const noticeItems = ref<NoticeItemForm[]>([]);
 const noticeStartAt = ref('');
 const noticeEndAt = ref('');
+/** 公告多条轮播间隔（秒，defaults.platform.notice.interval 存毫秒；2–10，默认 4） */
+const NOTICE_INTERVAL_SEC_DEFAULT = 4;
+const noticeIntervalSec = ref(String(NOTICE_INTERVAL_SEC_DEFAULT));
 /** 首页店铺运营干预（defaults.platform.shop.pinned/hidden）：置顶顺序 + 屏蔽列表 */
 const shopPinned = ref<string[]>([]);
 const shopHidden = ref<string[]>([]);
@@ -1093,6 +1106,7 @@ function extractPlatformFromDefs() {
     noticeItems.value = [];
     noticeStartAt.value = '';
     noticeEndAt.value = '';
+    noticeIntervalSec.value = String(NOTICE_INTERVAL_SEC_DEFAULT);
     shopPinned.value = [];
     shopHidden.value = [];
     nearbyLimit.value = String(NEARBY_LIMIT_DEFAULT);
@@ -1140,6 +1154,9 @@ function extractPlatformFromDefs() {
   noticeItems.value = normalizeNoticeItems(notice?.items, notice?.text, notice?.link);
   noticeStartAt.value = typeof notice?.startAt === 'string' ? notice.startAt : '';
   noticeEndAt.value = typeof notice?.endAt === 'string' ? notice.endAt : '';
+  noticeIntervalSec.value = String(
+    clampInt(String(Math.round(Number(notice?.interval) / 1000)), NOTICE_INTERVAL_SEC_DEFAULT, 2, 10),
+  );
   shopPinned.value = normalizeShopCodes(src.shop?.pinned);
   shopHidden.value = normalizeShopCodes(src.shop?.hidden);
   nearbyLimit.value = String(clampInt(src.shop?.nearbyLimit, NEARBY_LIMIT_DEFAULT, 1, 30));
@@ -1783,6 +1800,7 @@ function collectDefaults(): Record<string, any> {
         : {}),
       ...(noticeStartAt.value ? { startAt: noticeStartAt.value } : {}),
       ...(noticeEndAt.value ? { endAt: noticeEndAt.value } : {}),
+      interval: clampInt(noticeIntervalSec.value, NOTICE_INTERVAL_SEC_DEFAULT, 2, 10) * 1000,
     };
 
     // 店铺运营干预：置顶保序、屏蔽优先（同时出现按屏蔽处理）；nearbyLimit/recommendLimit 等其余字段原样保留

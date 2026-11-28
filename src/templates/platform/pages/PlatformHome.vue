@@ -441,8 +441,13 @@ const adTitle = computed(() => cfg.value.ad?.title || '精选推广');
 /** 公告条：启用 + 至少一条文案非空 + 在排期内才展示；多条按序轮播，用户关闭后本次会话不再显示 */
 const noticeClosed = ref(false);
 const noticeIndex = ref(0);
-const NOTICE_ROTATE_MS = 4000;
 let noticeTimer: ReturnType<typeof setInterval> | null = null;
+/** 公告多条轮播间隔：后台可配（毫秒），非法回退 4000，夹紧 2000–10000 */
+const noticeRotateMs = computed(() => {
+  const n = Math.floor(Number(cfg.value.notice?.interval));
+  return Number.isFinite(n) && n > 0 ? Math.min(10000, Math.max(2000, n)) : 4000;
+});
+let noticeElapsed = 0;
 const activeNotices = computed<{ text: string; link: string }[]>(() => {
   const n = cfg.value.notice;
   if (!n || n.enabled !== true) return [];
@@ -835,11 +840,19 @@ async function onLocate() {
 }
 
 onMounted(async () => {
-  // 公告多条按序轮播（间隔 4s；仅一条时保持不动）
+  // 公告多条按序轮播（间隔由后台配置；仅一条时保持不动）；1s 心跳累计，便于配置热更新
   noticeTimer = setInterval(() => {
     const total = activeNotices.value.length;
-    if (total > 1) noticeIndex.value = (noticeIndex.value + 1) % total;
-  }, NOTICE_ROTATE_MS);
+    if (total <= 1) {
+      noticeElapsed = 0;
+      return;
+    }
+    noticeElapsed += 1000;
+    if (noticeElapsed >= noticeRotateMs.value) {
+      noticeElapsed = 0;
+      noticeIndex.value = (noticeIndex.value + 1) % total;
+    }
+  }, 1000);
   await loadShops();
   // 附近优先：定位成功则按距离重排「附近店铺」，失败保持综合排序
   void getLocationWithTimeout(3000);
