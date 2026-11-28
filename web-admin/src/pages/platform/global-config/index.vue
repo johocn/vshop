@@ -482,6 +482,23 @@
 
     <view v-if="app === 'vshop'" class="card">
       <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.footerSection') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.footerHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.footerTextLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="footerText"
+          :placeholder="$t('platformGlobalConfig.footerTextPh')"
+          @input="footerText = ($event as any).detail.value"
+        />
+      </view>
+    </view>
+
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
         <text class="sec kk-sec">{{ $t('platformGlobalConfig.modulesSection') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.modulesHint') }}</text>
@@ -909,6 +926,9 @@ const recommendMoreLink = ref('');
 /** 猜你喜欢空态文案（defaults.platform.recommend.emptyText；留空回退默认） */
 const RECOMMEND_EMPTY_DEFAULT = '暂无推荐店铺';
 const recommendEmptyText = ref(RECOMMEND_EMPTY_DEFAULT);
+/** 首页底部文案（defaults.platform.footer.text；留空回退「已经到底啦」） */
+const FOOTER_TEXT_DEFAULT = '已经到底啦';
+const footerText = ref(FOOTER_TEXT_DEFAULT);
 /** 附近店铺（defaults.platform.nearby）：区块标题 + 「全部」入口（链接留空不展示） */
 const DEFAULT_NEARBY_MORE_LINK = '/pages/category-group/index?group=all';
 const nearbyTitle = ref('附近店铺');
@@ -1157,6 +1177,7 @@ function extractPlatformFromDefs() {
     recommendTitle.value = '猜你喜欢';
     recommendMoreLink.value = '';
     recommendEmptyText.value = RECOMMEND_EMPTY_DEFAULT;
+    footerText.value = FOOTER_TEXT_DEFAULT;
     nearbyTitle.value = '附近店铺';
     nearbyMoreLink.value = DEFAULT_NEARBY_MORE_LINK;
     nearbyEmptyText.value = NEARBY_EMPTY_DEFAULT;
@@ -1213,6 +1234,8 @@ function extractPlatformFromDefs() {
     typeof src.recommend?.emptyText === 'string' && src.recommend.emptyText
       ? src.recommend.emptyText
       : RECOMMEND_EMPTY_DEFAULT;
+  footerText.value =
+    typeof src.footer?.text === 'string' && src.footer.text ? src.footer.text : FOOTER_TEXT_DEFAULT;
   nearbyTitle.value = typeof src.nearby?.title === 'string' && src.nearby.title ? src.nearby.title : '附近店铺';
   nearbyMoreLink.value =
     typeof src.nearby?.moreLink === 'string' ? src.nearby.moreLink : DEFAULT_NEARBY_MORE_LINK;
@@ -1252,6 +1275,7 @@ function extractPlatformFromDefs() {
   delete nextPlatform.search;
   delete nextPlatform.hot;
   delete nextPlatform.recommend;
+  delete nextPlatform.footer;
   delete nextPlatform.nearby;
   delete nextPlatform.notice;
   delete nextPlatform.modules;
@@ -1855,6 +1879,9 @@ function collectDefaults(): Record<string, any> {
       ...(recommendMoreLink.value.trim() ? { moreLink: recommendMoreLink.value.trim() } : {}),
       emptyText: recommendEmptyText.value.trim() || RECOMMEND_EMPTY_DEFAULT,
     };
+
+    // 首页底部文案：留空回退默认
+    base.footer = { text: footerText.value.trim() || FOOTER_TEXT_DEFAULT };
 
     // 附近店铺：标题留空回退默认；「全部」入口链接留空则不展示入口
     base.nearby = {

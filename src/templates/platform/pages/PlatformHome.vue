@@ -271,7 +271,7 @@
     </view>
     </view>
 
-    <view class="pf-footer">— 已经到底啦 —</view>
+    <view class="pf-footer">— {{ footerText }} —</view>
   </view>
 </template>
 
@@ -420,6 +420,9 @@ const recommendMoreLink = computed(() => String(cfg.value.recommend?.moreLink ||
 const recommendEmptyText = computed(
   () => String(cfg.value.recommend?.emptyText || '').trim() || '暂无推荐店铺',
 );
+
+/** 首页底部文案（后台可配；留空回退「已经到底啦」） */
+const footerText = computed(() => String(cfg.value.footer?.text || '').trim() || '已经到底啦');
 
 /** 附近店铺：标题 + 「全部」入口（未配置 nearby 时保留默认入口；配置后链接留空则不展示） */
 const nearbyTitle = computed(() => String(cfg.value.nearby?.title || '附近店铺').trim());
