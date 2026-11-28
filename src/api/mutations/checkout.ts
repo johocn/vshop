@@ -52,3 +52,16 @@ export async function setOrderPickupLocation(pickupLocationId: string, pickupTyp
         }`;
     return client.request(mutation, { pickupLocationId, pickupType });
 }
+
+/** 写入订单自定义字段（服务类商品预约到店日期/时间等） */
+export async function setOrderCustomFields(customFields: Record<string, any>) {
+    const client = getGraphQLClient();
+    const mutation = `${ORDER_FRAGMENT}
+        mutation SetOrderCustomFields($input: UpdateOrderInput!) {
+            setOrderCustomFields(input: $input) {
+                ... on Order { ...OrderDetail }
+                ... on ErrorResult { errorCode message }
+            }
+        }`;
+    return client.request(mutation, { input: { customFields } });
+}

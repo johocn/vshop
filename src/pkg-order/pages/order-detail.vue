@@ -9,6 +9,11 @@
       <text>{{ order.shippingAddress.fullName }} {{ order.shippingAddress.phoneNumber }}</text>
       <text class="section__sub">{{ order.shippingAddress.province }} {{ order.shippingAddress.city }} {{ order.shippingAddress.streetLine1 }}</text>
     </view>
+    <view class="section" v-if="order.customFields?.appointmentDate">
+      <text class="section__title">预约到店时间</text>
+      <text>{{ order.customFields.appointmentDate }} {{ order.customFields.appointmentTime || '' }}</text>
+      <text class="section__sub">请按预约时间到店，凭订单核销；如需改约请联系商家</text>
+    </view>
     <view class="section" v-if="order.shippingLines?.length">
       <text class="section__title">{{ t('orderDetail.logisticsInfo') }}</text>
       <view class="logistics">

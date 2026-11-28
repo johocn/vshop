@@ -16,6 +16,26 @@
       </view>
     </view>
 
+    <!-- 预约到店时间（服务类店铺：休闲娱乐/丽人/酒店/生活服务/教育） -->
+    <view v-if="isServiceTenant" class="section">
+      <text class="section__title">预约到店时间</text>
+      <view class="appointment">
+        <picker mode="date" :value="appointmentDate" :start="todayStr" @change="onAppointmentDate">
+          <view class="appointment__field">
+            <text class="appointment__label">日期</text>
+            <text class="appointment__value" :class="{ 'is-empty': !appointmentDate }">{{ appointmentDate || '请选择日期' }}</text>
+          </view>
+        </picker>
+        <picker mode="selector" :range="timeSlots" :value="appointmentTimeIndex" @change="onAppointmentTime">
+          <view class="appointment__field">
+            <text class="appointment__label">时间</text>
+            <text class="appointment__value" :class="{ 'is-empty': !appointmentTime }">{{ appointmentTime || '请选择时间' }}</text>
+          </view>
+        </picker>
+      </view>
+      <text class="appointment__hint">请按预约时间到店，凭订单核销；如需改约请联系商家</text>
+    </view>
+
     <!-- 收货地址（仅邮寄方式显示） -->
     <view class="section" v-if="shippingCategory === 'shipping'">
       <text class="section__title">{{ t('checkout.address') }}</text>
@@ -336,7 +356,7 @@ import { getActiveOrder, getOrderByCode, getEligibleShippingMethods, getEligible
 import { getMyMarketplaceSellerOrders, payMarketplaceSellerOrder } from '../../api/queries/marketplace';
 import { getEligiblePaymentMethods, getActiveCustomer } from '../../api/queries/user';
 import { getPickupLocations, getEmployeePickupLocations } from '../../api/queries/pickup';
-import { setOrderShippingAddress, setOrderShippingMethod, transitionOrderToState, addPaymentToOrder, setOrderPickupLocation } from '../../api/mutations/checkout';
+import { setOrderShippingAddress, setOrderShippingMethod, transitionOrderToState, addPaymentToOrder, setOrderPickupLocation, setOrderCustomFields } from '../../api/mutations/checkout';
 import { track } from '../../utils/telemetry';
 import { addItemToOrder, removeAllOrderLines } from '../../api/mutations/cart';
 import { cancelMyOrder } from '../../api/mutations/order';
@@ -394,6 +414,45 @@ const showPickupSheet = ref(false);
 const pickupLoading = ref(false);
 // 记录已尝试且无数据的自提类别
 const triedEmptyCategories = ref<Set<ShippingCategory>>(new Set());
+
+// 服务类店铺预约到店时间：仅这些行业需要选时间（零售/生鲜走快递或自提，不强制预约）
+const SERVICE_INDUSTRIES = ['entertainment', 'beauty', 'hotel', 'service', 'education'];
+const currentIndustryType = computed(() => {
+    const hit = (tenant.shopChannels || []).find((x: any) => x.code === tenant.tenantCode);
+    return hit?.industryType || '';
+});
+const isServiceTenant = computed(() => SERVICE_INDUSTRIES.includes(currentIndustryType.value));
+/** 可选时段：10:00 - 21:30，每 30 分钟一档 */
+const timeSlots = (() => {
+    const out: string[] = [];
+    for (let m = 10 * 60; m <= 21 * 60 + 30; m += 30) {
+        out.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+    }
+    return out;
+})();
+const appointmentDate = ref('');
+const appointmentTime = ref('');
+const appointmentTimeIndex = computed(() => Math.max(0, timeSlots.indexOf(appointmentTime.value)));
+const todayStr = computed(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+});
+function onAppointmentDate(e: any) {
+    appointmentDate.value = e.detail.value || '';
+}
+function onAppointmentTime(e: any) {
+    appointmentTime.value = timeSlots[Number(e.detail.value)] || '';
+}
+/** 提交前把预约时间写入订单自定义字段；未选择时提示并中断 */
+async function persistAppointment(): Promise<boolean> {
+    if (!isServiceTenant.value) return true;
+    if (!appointmentDate.value || !appointmentTime.value) {
+        ui.showToast('请选择预约到店日期和时间');
+        return false;
+    }
+    await setOrderCustomFields({ appointmentDate: appointmentDate.value, appointmentTime: appointmentTime.value });
+    return true;
+}
 
 // 当前订单商品的 Profile 约束（从 cart.order.lines.productVariant.customFields 提取）
 const orderShippingProfileIds = ref<string[]>([]);
@@ -931,6 +990,10 @@ onMounted(async () => {
         // 先加载 active order，提取商品的 Profile 约束
         const orderRes: any = await getActiveOrder();
         if (orderRes.activeOrder) cart.setOrder(orderRes.activeOrder);
+        // 回填已保存的预约到店时间（订单自定义字段）
+        const savedCf = orderRes.activeOrder?.customFields || {};
+        if (savedCf.appointmentDate) appointmentDate.value = savedCf.appointmentDate;
+        if (savedCf.appointmentTime) appointmentTime.value = savedCf.appointmentTime;
         extractProfileIds();
 
         const [shipRes, payRes]: any = await Promise.all([getEligibleShippingMethods(), getEligiblePaymentMethods()]);
@@ -1332,6 +1395,9 @@ async function submitOrder() {
     try {
         ui.showLoading();
 
+        // 服务类店铺：先把预约到店时间写入订单，再进入支付/拆单流程
+        if (!(await persistAppointment())) return;
+
         // 是否需要拆单：支付档案数 > 1 时拆分
         const groups = groupLinesByPaymentProfile();
         const needSplit = groups.length > 1;
@@ -1618,5 +1684,16 @@ function goMyOrders() {
     &__cond { font-size: 24rpx; color: #999; margin-top: 6rpx; }
     &__code { font-size: 22rpx; color: #666; margin-top: 6rpx; }
     &__check { position: absolute; right: 16rpx; color: $brand-color; font-size: 36rpx; }
+}
+.appointment {
+    display: flex; gap: 20rpx;
+    &__field {
+        flex: 1; display: flex; align-items: center; justify-content: space-between;
+        padding: 20rpx 24rpx; background: #f7f7f9; border-radius: $radius-md;
+    }
+    &__label { font-size: 26rpx; color: #666; }
+    &__value { font-size: 28rpx; color: #333; }
+    &__value.is-empty { color: #999; }
+    &__hint { display: block; margin-top: 12rpx; font-size: 22rpx; color: #999; }
 }
 </style>
