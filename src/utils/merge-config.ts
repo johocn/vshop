@@ -205,6 +205,18 @@ export interface PlatformAdItem {
   enabled?: boolean;
 }
 
+/** 首页公告条（运营位）：文案 + 跳转 + 排期 + 启停；未启用或文案为空时不展示 */
+export interface PlatformNotice {
+  enabled?: boolean;
+  text?: string;
+  /** 点击跳转：站内路由 / 外链 / `/?tenant=<code>`；留空不可点击 */
+  link?: string;
+  /** 投放开始时间（ISO/`YYYY-MM-DDTHH:mm`），留空表示立即生效 */
+  startAt?: string;
+  /** 投放结束时间（同上），留空表示长期有效 */
+  endAt?: string;
+}
+
 export interface PlatformPageConfig {
   banner?: { slides?: PlatformBannerSlide[] };
   nav?: { items?: PlatformNavItem[] };
@@ -214,6 +226,8 @@ export interface PlatformPageConfig {
   ad?: { title?: string; items?: PlatformAdItem[] };
   /** 搜索建议热词（运营可配置；留空时前端按行业与店铺名自动生成） */
   search?: { hotKeywords?: string[] };
+  /** 首页公告条（启停 + 文案 + 排期） */
+  notice?: PlatformNotice;
   shop?: { nearbyLimit?: number; recommendLimit?: number };
 }
 
@@ -255,6 +269,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
   shop: { nearbyLimit: 6, recommendLimit: 12 },
   ad: { title: '精选推广', items: [] },
   search: { hotKeywords: [] },
+  notice: { enabled: false, text: '' },
 };
 
 /** 平台首页五级合并：L0 内建 ← L1 defaults.platform ← L2 pages.platform ← L3 platformContent */

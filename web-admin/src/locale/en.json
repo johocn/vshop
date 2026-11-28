@@ -5836,7 +5836,17 @@
     "searchAdd": "Add",
     "searchEmpty": "Not configured yet; generated from industries and shop names",
     "searchHint": "Shown in search suggestions on the home and category pages. Leave empty to auto-generate from industries and shop names, up to 10.",
-    "searchHotPh": "e.g. hotpot / hotel"
+    "searchHotPh": "e.g. hotpot / hotel",
+    "noticeSection": "Home notice bar",
+    "noticeHint": "Shown below the home search box when enabled with text; supports scheduled on/off and users can dismiss it.",
+    "noticeEnabled": "Enable notice",
+    "noticeText": "Notice text",
+    "noticeTextPh": "e.g. Ordering pauses for maintenance at 18:00 today",
+    "noticeLink": "Target link (optional)",
+    "noticeLinkPh": "/pages/… or https://…",
+    "noticeTimeHint": "Leave the schedule empty for immediate / unlimited display; end before start is rejected.",
+    "noticeTextRequired": "Notice is enabled; please enter the notice text",
+    "noticeTimeInvalid": "The notice end time cannot be earlier than the start time"
   },
   "platformProductApproval": {
     "tabPending": "Pending",

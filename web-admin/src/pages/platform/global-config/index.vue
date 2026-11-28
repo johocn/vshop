@@ -309,6 +309,33 @@
       </view>
     </view>
 
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.noticeSection') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.noticeHint') }}</text>
+      <view class="kk-sub ad-enabled">
+        <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.noticeEnabled') }}</text>
+        <switch :checked="noticeEnabled" color="#4f8cff" @change="noticeEnabled = !!($event as any).detail.value" />
+      </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.noticeText') }}</text>
+        <input class="in" type="text" :value="noticeText" :placeholder="$t('platformGlobalConfig.noticeTextPh')" @input="noticeText = ($event as any).detail.value" />
+      </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.noticeLink') }}</text>
+        <input class="in" type="text" :value="noticeLink" :placeholder="$t('platformGlobalConfig.noticeLinkPh')" @input="noticeLink = ($event as any).detail.value" />
+      </view>
+      <view class="kk-sub">
+        <input class="in" type="datetime-local" :value="noticeStartAt" :placeholder="$t('platformGlobalConfig.bannerStartAt')" @input="noticeStartAt = ($event as any).detail.value" />
+        <input class="in" type="datetime-local" :value="noticeEndAt" :placeholder="$t('platformGlobalConfig.bannerEndAt')" @input="noticeEndAt = ($event as any).detail.value" />
+      </view>
+      <view class="os-meta">
+        <text class="os-state" :class="'is-' + scheduleState(noticeStartAt, noticeEndAt, noticeEnabled)">{{ slotStateLabel(scheduleState(noticeStartAt, noticeEndAt, noticeEnabled)) }}</text>
+        <text class="muted os-meta-hint">{{ $t('platformGlobalConfig.noticeTimeHint') }}</text>
+      </view>
+    </view>
+
     <view class="card">
       <view class="row head">
         <text class="sec hot-sec">{{ $t('platformGlobalConfig.hotCitySection') }}</text>
@@ -517,6 +544,12 @@ const adItems = ref<AdItemForm[]>([]);
 /** 搜索建议热词（defaults.platform.search.hotKeywords；留空由前台按行业与店铺名自动生成） */
 const hotKeywords = ref<string[]>([]);
 const HOT_KEYWORD_LIMIT = 10;
+/** 首页公告条（defaults.platform.notice）：启用 + 文案 + 排期 */
+const noticeEnabled = ref(false);
+const noticeText = ref('');
+const noticeLink = ref('');
+const noticeStartAt = ref('');
+const noticeEndAt = ref('');
 
 function normalizeNavItems(raw: any): NavItemForm[] {
   if (raw === undefined) return DEFAULT_NAV_ITEMS.map((x) => ({ ...x }));
@@ -621,6 +654,11 @@ function extractPlatformFromDefs() {
     adTitle.value = '精选推广';
     adItems.value = [];
     hotKeywords.value = [];
+    noticeEnabled.value = false;
+    noticeText.value = '';
+    noticeLink.value = '';
+    noticeStartAt.value = '';
+    noticeEndAt.value = '';
     return;
   }
   const src = p as Record<string, any>;
@@ -637,6 +675,12 @@ function extractPlatformFromDefs() {
   adTitle.value = typeof src.ad?.title === 'string' && src.ad.title ? src.ad.title : '精选推广';
   adItems.value = normalizeAdItems(src.ad?.items);
   hotKeywords.value = normalizeHotKeywords(src.search?.hotKeywords);
+  const notice = src.notice && typeof src.notice === 'object' && !Array.isArray(src.notice) ? src.notice : null;
+  noticeEnabled.value = notice?.enabled === true;
+  noticeText.value = typeof notice?.text === 'string' ? notice.text : '';
+  noticeLink.value = typeof notice?.link === 'string' ? notice.link : '';
+  noticeStartAt.value = typeof notice?.startAt === 'string' ? notice.startAt : '';
+  noticeEndAt.value = typeof notice?.endAt === 'string' ? notice.endAt : '';
 
   const nextPlatform = { ...src };
   delete nextPlatform.nav;
@@ -645,6 +689,7 @@ function extractPlatformFromDefs() {
   delete nextPlatform.channelCards;
   delete nextPlatform.ad;
   delete nextPlatform.search;
+  delete nextPlatform.notice;
   if (Object.keys(nextPlatform).length) {
     defs.value = { ...defs.value, platform: nextPlatform };
   } else {
@@ -685,6 +730,13 @@ function platformSlotsError(): string | null {
     if (!/^(https?:\/\/|\/)/.test(a.link.trim())) return 'slotBadLink';
     if (a.image.trim() && !/^(https?:\/\/|\/)/.test(a.image.trim())) return 'slotBadImage';
     if (a.startAt && a.endAt && Date.parse(a.startAt) > Date.parse(a.endAt)) return 'adTimeInvalid';
+  }
+  if (noticeEnabled.value) {
+    if (!noticeText.value.trim()) return 'noticeTextRequired';
+    if (noticeLink.value.trim() && !/^(https?:\/\/|\/)/.test(noticeLink.value.trim())) return 'slotBadLink';
+    if (noticeStartAt.value && noticeEndAt.value && Date.parse(noticeStartAt.value) > Date.parse(noticeEndAt.value)) {
+      return 'noticeTimeInvalid';
+    }
   }
   return null;
 }
@@ -1111,6 +1163,15 @@ function collectDefaults(): Record<string, any> {
         .map((k) => k.trim())
         .filter(Boolean)
         .slice(0, HOT_KEYWORD_LIMIT),
+    };
+
+    // 公告条：启用开关 + 文案/链接/排期按需下发；关闭时保留 enabled=false 供前台判断
+    base.notice = {
+      enabled: noticeEnabled.value,
+      ...(noticeText.value.trim() ? { text: noticeText.value.trim() } : {}),
+      ...(noticeLink.value.trim() ? { link: noticeLink.value.trim() } : {}),
+      ...(noticeStartAt.value ? { startAt: noticeStartAt.value } : {}),
+      ...(noticeEndAt.value ? { endAt: noticeEndAt.value } : {}),
     };
   }
   if (Object.keys(base).length) defaults.platform = base;

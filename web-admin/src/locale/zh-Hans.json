@@ -5833,7 +5833,17 @@
     "searchAdd": "添加",
     "searchEmpty": "暂未配置，将按行业与店铺名自动生成",
     "searchHint": "配置后展示在首页与分类页的搜索建议中；留空则按行业与店铺名自动生成，最多 10 个。",
-    "searchHotPh": "热词，如 火锅 / 酒店"
+    "searchHotPh": "热词，如 火锅 / 酒店",
+    "noticeSection": "首页公告条",
+    "noticeHint": "开启且文案非空时，展示在首页搜索框下方；支持排期定时上下线，用户可手动关闭。",
+    "noticeEnabled": "启用公告",
+    "noticeText": "公告文案",
+    "noticeTextPh": "如：今日 18 点平台系统升级，期间暂停下单",
+    "noticeLink": "跳转链接（可选）",
+    "noticeLinkPh": "/pages/… 或 https://…",
+    "noticeTimeHint": "排期留空表示立即生效 / 长期有效；结束早于开始会被拦截",
+    "noticeTextRequired": "已启用公告，请填写公告文案",
+    "noticeTimeInvalid": "公告的结束时间不能早于开始时间"
   },
   "platformProductApproval": {
     "tabPending": "待审",

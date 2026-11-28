@@ -40,6 +40,14 @@
       />
     </view>
 
+    <!-- 运营公告条：后台可配文案/链接/排期/启停，空文案或停用自动隐藏，可手动关闭 -->
+    <view v-if="noticeVisible" class="pf-notice">
+      <text class="pf-notice__tag">公告</text>
+      <text class="pf-notice__text" @click="openNotice">{{ noticeText }}</text>
+      <text v-if="noticeLink" class="pf-notice__go" @click="openNotice">›</text>
+      <text class="pf-notice__close" @click.stop="dismissNotice">×</text>
+    </view>
+
     <!-- 金刚区（L0 内建 ← L1 ← L2 ← L3 合并） -->
     <view v-if="navItems.length" class="pf-nav">
       <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openNav(it)">
@@ -343,6 +351,30 @@ const ads = computed<PlatformAdItem[]>(() => {
   });
 });
 const adTitle = computed(() => cfg.value.ad?.title || '精选推广');
+
+/** 公告条：启用 + 文案非空 + 在排期内才展示；用户关闭后本次会话不再显示 */
+const noticeClosed = ref(false);
+const activeNotice = computed(() => {
+  const n = cfg.value.notice;
+  if (!n || n.enabled !== true) return null;
+  const text = String(n.text || '').trim();
+  if (!text) return null;
+  const now = Date.now();
+  const start = n.startAt ? Date.parse(n.startAt) : NaN;
+  const end = n.endAt ? Date.parse(n.endAt) : NaN;
+  if (!Number.isNaN(start) && now < start) return null;
+  if (!Number.isNaN(end) && now > end) return null;
+  return { text, link: String(n.link || '').trim() };
+});
+const noticeVisible = computed(() => !!activeNotice.value && !noticeClosed.value);
+const noticeText = computed(() => activeNotice.value?.text ?? '');
+const noticeLink = computed(() => activeNotice.value?.link ?? '');
+function dismissNotice() {
+  noticeClosed.value = true;
+}
+function openNotice() {
+  openLink(activeNotice.value?.link);
+}
 
 const groupCounts = computed<Record<PlatformGroup, number>>(() => {
   const counts: Record<PlatformGroup, number> = { food: 0, leisure: 0, life: 0, other: 0 };
@@ -726,6 +758,37 @@ onMounted(async () => {
     font-size: 26rpx;
     font-weight: 600;
   }
+}
+
+.pf-notice {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin: 20rpx 24rpx 0;
+  padding: 16rpx 20rpx;
+  background: #fff8f0;
+  border: 1rpx solid #ffe2c7;
+  border-radius: 16rpx;
+
+  &__tag {
+    flex: 0 0 auto;
+    padding: 4rpx 12rpx;
+    border-radius: 8rpx;
+    background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%);
+    color: #fff;
+    font-size: 22rpx;
+    line-height: 1.4;
+  }
+  &__text {
+    flex: 1;
+    font-size: 26rpx;
+    color: #8a4b1f;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__go { flex: 0 0 auto; color: #ff5a3c; font-size: 30rpx; }
+  &__close { flex: 0 0 auto; padding: 0 6rpx; color: #c9a288; font-size: 32rpx; }
 }
 
 .pf-nav {
