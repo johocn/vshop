@@ -19,11 +19,25 @@
           confirm-type="search"
           placeholder="搜索店铺、行业"
           placeholder-class="pf-search__ph"
+          @focus="searchFocused = true"
+          @blur="onSearchBlur"
           @confirm="onSearch"
         />
         <text v-if="keyword" class="pf-search__clear" @click="keyword = ''">×</text>
         <text class="pf-search__btn" @click="onSearch">搜索</text>
       </view>
+
+      <!-- 搜索建议：历史 + 热词 + 店铺直达 -->
+      <SearchSuggest
+        v-if="searchFocused"
+        :keyword="keyword"
+        :history="historyList"
+        :hot="hotKeywords"
+        :shops="suggestShops"
+        @pick="onPickSuggest"
+        @pick-shop="openShop"
+        @clear-history="clearHistory"
+      />
     </view>
 
     <!-- 金刚区（L0 内建 ← L1 ← L2 ← L3 合并） -->
@@ -157,6 +171,8 @@
 import { ref, computed, onMounted } from 'vue';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery } from '../../../api/queries/channel';
+import { useSearchHistory } from '../../../composables/useSearchHistory';
+import SearchSuggest from '../../../components/SearchSuggest.vue';
 import type {
   PlatformPageConfig,
   PlatformBannerSlide,
@@ -171,6 +187,9 @@ const keyword = ref('');
 const loading = ref(true);
 const shops = ref<any[]>([]);
 const city = ref('同城');
+/** 搜索建议面板：聚焦时展示（失焦延迟收起，保证建议项点击能命中） */
+const searchFocused = ref(false);
+const { list: historyList, add: addHistory, clear: clearHistory } = useSearchHistory();
 /** 金刚区图标状态：按「链接+图片」作键，改配置/重排后不会串位；失败保留首字，成功渐显 */
 const failedIcons = ref<Record<string, boolean>>({});
 const loadedIcons = ref<Record<string, boolean>>({});
@@ -248,6 +267,25 @@ const GROUP_LABEL: Record<string, string> = {
   other: '商超购物',
 };
 
+/** 搜索建议候选：非餐饮店铺（餐饮统一走外卖子应用，不参与平台站内搜索） */
+const suggestShops = computed(() =>
+  (store.shopChannels ?? [])
+    .filter((t) => t.industryType !== 'catering')
+    .map((t) => ({ code: t.code, name: t.name || (t.isDefault ? '平台自营店' : t.code) })),
+);
+
+/** 热门搜索：行业名优先，其次店铺名（均来自运行时租户表，无需前端写死） */
+const hotKeywords = computed(() => {
+  const set = new Set<string>();
+  for (const t of store.shopChannels ?? []) {
+    if (t.industryType === 'catering') continue;
+    const label = INDUSTRY_LABEL[t.industryType || ''];
+    if (label) set.add(label);
+  }
+  for (const s of suggestShops.value) set.add(s.name);
+  return [...set].filter(Boolean).slice(0, 8);
+});
+
 function industryLabel(industryType?: string | null): string {
   if (!industryType) return '外卖';
   return INDUSTRY_LABEL[industryType] || '好店';
@@ -278,8 +316,23 @@ async function loadShops() {
 
 function onSearch() {
   const q = keyword.value.trim();
+  if (q) addHistory(q);
+  searchFocused.value = false;
   const suffix = q ? `&keyword=${encodeURIComponent(q)}` : '';
   uni.navigateTo({ url: `/pages/category-group/index?group=all${suffix}` });
+}
+
+/** 点击建议词：回填并直接搜索 */
+function onPickSuggest(term: string) {
+  keyword.value = term;
+  onSearch();
+}
+
+/** 失焦延迟收起：先让建议项的点击事件完成，再隐藏面板（300ms 覆盖弱网/低端机点击延迟） */
+function onSearchBlur() {
+  setTimeout(() => {
+    searchFocused.value = false;
+  }, 300);
 }
 
 function openLink(link?: string) {

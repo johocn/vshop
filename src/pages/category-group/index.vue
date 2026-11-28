@@ -12,11 +12,25 @@
           confirm-type="search"
           placeholder="搜索店铺"
           placeholder-class="cg-search__ph"
+          @focus="searchFocused = true"
+          @blur="onSearchBlur"
           @confirm="applyFilters"
         />
         <text v-if="keyword" class="cg-search__clear" @click="clearKeyword">×</text>
       </view>
     </view>
+
+    <!-- 搜索建议：历史 + 热词 + 店铺直达 -->
+    <SearchSuggest
+      v-if="searchFocused"
+      :keyword="keyword"
+      :history="historyList"
+      :hot="hotKeywords"
+      :shops="suggestShops"
+      @pick="pickSuggest"
+      @pick-shop="openShop"
+      @clear-history="clearHistory"
+    />
 
     <!-- 大类切换 -->
     <scroll-view class="cg-tabs" scroll-x :show-scrollbar="false">
@@ -58,6 +72,34 @@
         @click="selectIndustry(o.key)"
       >{{ o.label }}</view>
     </scroll-view>
+
+    <!-- 价格 / 评分筛选（服务端过滤，结果数实时体现） -->
+    <view class="cg-filter">
+      <view class="cg-filter__row">
+        <text class="cg-filter__label">价格</text>
+        <scroll-view class="cg-filter__scroll" scroll-x :show-scrollbar="false">
+          <view
+            v-for="o in PRICE_OPTS"
+            :key="o.key"
+            class="cg-filter__chip"
+            :class="{ on: priceRange === o.key }"
+            @click="selectPrice(o.key)"
+          >{{ o.label }}</view>
+        </scroll-view>
+      </view>
+      <view class="cg-filter__row">
+        <text class="cg-filter__label">评分</text>
+        <view class="cg-filter__chips">
+          <view
+            v-for="o in RATING_OPTS"
+            :key="o.key"
+            class="cg-filter__chip"
+            :class="{ on: ratingFilter === o.key }"
+            @click="selectRating(o.key)"
+          >{{ o.label }}</view>
+        </view>
+      </view>
+    </view>
 
     <!-- 营业状态筛选 -->
     <view class="cg-status">
@@ -110,6 +152,9 @@
 import { ref, computed } from 'vue';
 import { onLoad, onReachBottom } from '@dcloudio/uni-app';
 import { shopDiscovery } from '../../api/queries/channel';
+import { useTenantStore } from '../../stores/tenant';
+import { useSearchHistory } from '../../composables/useSearchHistory';
+import SearchSuggest from '../../components/SearchSuggest.vue';
 
 const TABS = [
   { key: 'all', label: '全部' },
@@ -126,6 +171,20 @@ const STATUS_OPTS = [
   { key: 'all', label: '全部状态' },
   { key: 'open', label: '营业中' },
   { key: 'closed', label: '休息中' },
+];
+/** 价格区间（元，按店铺起送/起售价）：空 key 表示不限，min/max 为闭区间 */
+const PRICE_OPTS: Array<{ key: string; label: string; min?: number; max?: number }> = [
+  { key: '', label: '不限' },
+  { key: '0-50', label: '¥50以下', min: 0, max: 50 },
+  { key: '50-100', label: '¥50-100', min: 50, max: 100 },
+  { key: '100-200', label: '¥100-200', min: 100, max: 200 },
+  { key: '200+', label: '¥200以上', min: 200 },
+];
+/** 评分下限（服务端 minRating） */
+const RATING_OPTS = [
+  { key: '', label: '不限' },
+  { key: '4.0', label: '4.0分以上' },
+  { key: '4.5', label: '4.5分以上' },
 ];
 const INDUSTRY_LABEL: Record<string, string> = {
   catering: '外卖',
@@ -148,17 +207,44 @@ const INDUSTRY_BY_GROUP: Record<string, string[]> = {
 
 const tabs = TABS;
 const sorts = SORTS;
+const tenant = useTenantStore();
 const group = ref('all');
 const industry = ref('');
 const keyword = ref('');
 const sort = ref('recommend');
 const statusFilter = ref('all');
+const priceRange = ref('');
+const ratingFilter = ref('');
+/** 搜索建议面板：聚焦时展示（失焦延迟收起，保证建议项点击能命中） */
+const searchFocused = ref(false);
 const allItems = ref<any[]>([]);
 const loading = ref(false);
 const visibleCount = ref(12);
 const PAGE_SIZE = 12;
+const { list: historyList, add: addHistory, clear: clearHistory } = useSearchHistory();
 /** 客户端定位（距离排序用）；失败则排序回退，不影响列表 */
 const userLoc = ref<{ lat: number; lng: number } | null>(null);
+
+/** 搜索建议店铺候选：与列表同源（运行时租户表） */
+const suggestShops = computed(() =>
+  (tenant.shopChannels ?? []).map((t) => ({
+    code: t.code,
+    name: t.name || (t.isDefault ? '平台自营店' : t.code),
+    industryGroup: t.industryGroup,
+  })),
+);
+
+/** 热门搜索：行业名优先，其次店铺名（数据驱动，无需前端写死） */
+const hotKeywords = computed(() => {
+  const set = new Set<string>();
+  for (const t of tenant.shopChannels ?? []) {
+    if (t.industryType === 'catering') continue;
+    const label = INDUSTRY_LABEL[t.industryType || ''];
+    if (label) set.add(label);
+  }
+  for (const s of suggestShops.value) set.add(s.name);
+  return [...set].filter(Boolean).slice(0, 8);
+});
 
 const industryOptions = computed(() =>
   (INDUSTRY_BY_GROUP[group.value] ?? []).map((k) => ({ key: k, label: INDUSTRY_LABEL[k] || k })),
@@ -220,6 +306,7 @@ const finished = computed(() => visibleCount.value >= filtered.value.length);
 async function load() {
   if (loading.value) return;
   loading.value = true;
+  const price = PRICE_OPTS.find((o) => o.key === priceRange.value);
   try {
     const res: any = await shopDiscovery({
       group: group.value,
@@ -229,6 +316,10 @@ async function load() {
       sort: sort.value === 'name' ? 'name' : 'recommend',
       page: 1,
       pageSize: 50,
+      // 价格/评分走服务端过滤：结果数与分页统计保持一致
+      priceMin: price?.min,
+      priceMax: price?.max,
+      minRating: ratingFilter.value ? Number(ratingFilter.value) : undefined,
     });
     const data = res?.shopDiscovery;
     allItems.value = (data?.items ?? []).map((s: any) => ({
@@ -244,7 +335,23 @@ async function load() {
 }
 
 function applyFilters() {
+  const q = keyword.value.trim();
+  if (q) addHistory(q);
+  searchFocused.value = false;
   load();
+}
+
+/** 点击搜索建议词：回填并直接搜索 */
+function pickSuggest(term: string) {
+  keyword.value = term;
+  applyFilters();
+}
+
+/** 失焦延迟收起：先让建议项的点击事件完成，再隐藏面板（300ms 覆盖弱网/低端机点击延迟） */
+function onSearchBlur() {
+  setTimeout(() => {
+    searchFocused.value = false;
+  }, 300);
 }
 
 function switchGroup(key: string) {
@@ -290,6 +397,22 @@ function selectStatus(key: string) {
   if (statusFilter.value === key) return;
   statusFilter.value = key;
   visibleCount.value = PAGE_SIZE;
+}
+
+/** 价格区间：切换后重新请求（服务端过滤） */
+function selectPrice(key: string) {
+  if (priceRange.value === key) return;
+  priceRange.value = key;
+  visibleCount.value = PAGE_SIZE;
+  load();
+}
+
+/** 评分下限：切换后重新请求（服务端过滤） */
+function selectRating(key: string) {
+  if (ratingFilter.value === key) return;
+  ratingFilter.value = key;
+  visibleCount.value = PAGE_SIZE;
+  load();
 }
 
 function clearKeyword() {
@@ -434,6 +557,50 @@ onReachBottom(() => {
   border-radius: 999rpx;
 
   &.on { color: #ff5a3c; background: #fff1ec; font-weight: 600; }
+}
+
+.cg-filter {
+  padding: 4rpx 24rpx;
+  background: #fff;
+  border-top: 1rpx solid #f5f5f5;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    padding: 10rpx 0;
+  }
+  &__label {
+    flex: 0 0 auto;
+    width: 64rpx;
+    font-size: 22rpx;
+    color: #999;
+  }
+  &__scroll {
+    flex: 1;
+    white-space: nowrap;
+  }
+  &__chips {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12rpx;
+  }
+  &__chip {
+    display: inline-block;
+    padding: 8rpx 22rpx;
+    margin-right: 12rpx;
+    font-size: 24rpx;
+    color: #666;
+    background: #f5f6f8;
+    border-radius: 999rpx;
+
+    &.on {
+      color: #ff5a3c;
+      background: #fff1ec;
+      font-weight: 600;
+    }
+  }
 }
 
 .cg-status {

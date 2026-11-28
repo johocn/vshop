@@ -85,7 +85,7 @@ export async function listShopChannels() {
     }`);
 }
 
-/** 平台聚合首页「店铺发现」：按大类/细类/关键词筛选 + 服务端分页 */
+/** 平台聚合首页「店铺发现」：按大类/细类/关键词/评分/价格区间筛选 + 服务端分页 */
 export async function shopDiscovery(input: {
     group?: string;
     industry?: string;
@@ -93,6 +93,11 @@ export async function shopDiscovery(input: {
     sort?: string;
     page?: number;
     pageSize?: number;
+    /** 评分下限（4.0 / 4.5 等） */
+    minRating?: number;
+    /** 价格区间下限/上限（元，闭区间） */
+    priceMin?: number;
+    priceMax?: number;
 } = {}) {
     const client = getBootstrapClient();
     const fields = `
@@ -115,11 +120,13 @@ export async function shopDiscovery(input: {
     `;
     return client.request(`query ShopDiscovery(
         $group: String, $industry: String, $keyword: String,
-        $sort: String, $page: Int, $pageSize: Int
+        $sort: String, $page: Int, $pageSize: Int,
+        $minRating: Float, $priceMin: Float, $priceMax: Float
     ) {
         shopDiscovery(
             group: $group, industry: $industry, keyword: $keyword,
-            sort: $sort, page: $page, pageSize: $pageSize
+            sort: $sort, page: $page, pageSize: $pageSize,
+            minRating: $minRating, priceMin: $priceMin, priceMax: $priceMax
         ) { ${fields} }
     }`, {
         group: input.group ?? null,
@@ -128,6 +135,9 @@ export async function shopDiscovery(input: {
         sort: input.sort ?? null,
         page: input.page ?? null,
         pageSize: input.pageSize ?? null,
+        minRating: input.minRating ?? null,
+        priceMin: input.priceMin ?? null,
+        priceMax: input.priceMax ?? null,
     });
 }
 
