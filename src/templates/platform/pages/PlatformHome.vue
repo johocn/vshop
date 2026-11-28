@@ -300,7 +300,8 @@ function getLocationWithTimeout(ms = 3000): Promise<{ lat: number; lng: number }
     };
     const timer = setTimeout(() => finish(null), ms);
     try {
-      uni.getLocation({
+      // H5 下 uni.getLocation 失败可能同时返回 rejected Promise，吞掉避免 unhandledrejection 误报
+      const ret: any = uni.getLocation({
         type: 'gcj02',
         success: (r: any) => {
           clearTimeout(timer);
@@ -313,6 +314,7 @@ function getLocationWithTimeout(ms = 3000): Promise<{ lat: number; lng: number }
           finish(null);
         },
       });
+      if (ret && typeof ret.catch === 'function') ret.catch(() => { clearTimeout(timer); finish(null); });
     } catch {
       clearTimeout(timer);
       finish(null);

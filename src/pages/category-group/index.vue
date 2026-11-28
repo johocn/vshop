@@ -366,14 +366,20 @@ function switchGroup(key: string) {
 
 function ensureLocation(): Promise<boolean> {
   return new Promise((resolve) => {
-    uni.getLocation({
-      type: 'gcj02',
-      success: (r: any) => {
-        userLoc.value = { lat: r.latitude, lng: r.longitude };
-        resolve(true);
-      },
-      fail: () => resolve(false),
-    });
+    try {
+      // H5 下 uni.getLocation 失败可能同时返回 rejected Promise，吞掉避免 unhandledrejection 误报
+      const ret: any = uni.getLocation({
+        type: 'gcj02',
+        success: (r: any) => {
+          userLoc.value = { lat: r.latitude, lng: r.longitude };
+          resolve(true);
+        },
+        fail: () => resolve(false),
+      });
+      if (ret && typeof ret.catch === 'function') ret.catch(() => resolve(false));
+    } catch {
+      resolve(false);
+    }
   });
 }
 
