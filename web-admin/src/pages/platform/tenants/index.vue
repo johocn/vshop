@@ -122,7 +122,7 @@
 </template>
 <script lang="ts" setup>
 import { ref, computed, onMounted } from 'vue';
-import { fetchTenants, setTenantEnabled, createTenant, fetchTenantSlots, type TenantItem, type TenantSlotItem } from '../../../apis/tenant-admin';
+import { fetchTenants, setTenantEnabled, createTenant, updateTenant, fetchTenantSlots, type TenantItem, type TenantSlotItem } from '../../../apis/tenant-admin';
 import { graphQlErrorMsg } from '../../../apis/client';
 import { useLocaleStore } from '../../../stores/localeStore';
 
