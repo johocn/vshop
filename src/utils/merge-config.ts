@@ -176,6 +176,8 @@ export interface PlatformCouponItem {
   amount: string;
   title: string;
   desc?: string;
+  /** 点击跳转：站内路由 / 外链；留空则不可点击 */
+  link?: string;
 }
 
 export interface PlatformChannelCard {
@@ -236,9 +238,9 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
   },
   coupon: {
     items: [
-      { amount: '¥10', title: '新客立减', desc: '满 30 可用' },
-      { amount: '¥20', title: '店铺专享', desc: '满 100 可用' },
-      { amount: '免配送', title: '外卖神券', desc: '限外卖订单' },
+      { amount: '¥10', title: '新客立减', desc: '满 30 可用', link: '/pkg-promotion/pages/coupons' },
+      { amount: '¥20', title: '店铺专享', desc: '满 100 可用', link: '/pkg-promotion/pages/coupons' },
+      { amount: '免配送', title: '外卖神券', desc: '限外卖订单', link: '/pkg-promotion/pages/coupons' },
     ],
   },
   channelCards: {

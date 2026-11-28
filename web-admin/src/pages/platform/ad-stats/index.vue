@@ -53,9 +53,28 @@
         <view v-if="bannerRows.length">
           <view class="trow th">
             <text class="tname">{{ $t('adStats.colBanner') }}</text>
+            <text class="tval">{{ $t('adStats.colImpression') }}</text>
             <text class="tval">{{ $t('adStats.colClick') }}</text>
+            <text class="tval">{{ $t('adStats.colCtr') }}</text>
           </view>
           <view v-for="r in bannerRows" :key="r.title" class="trow">
+            <text class="tname">{{ r.title }}</text>
+            <text class="tval">{{ r.impressions }}</text>
+            <text class="tval">{{ r.clicks }}</text>
+            <text class="tval">{{ r.ctr }}</text>
+          </view>
+        </view>
+        <text v-else class="muted">{{ $t('adStats.empty') }}</text>
+      </view>
+
+      <view class="card">
+        <text class="sec">{{ $t('adStats.couponTitle') }}</text>
+        <view v-if="couponRows.length">
+          <view class="trow th">
+            <text class="tname">{{ $t('adStats.colCoupon') }}</text>
+            <text class="tval">{{ $t('adStats.colClick') }}</text>
+          </view>
+          <view v-for="r in couponRows" :key="r.title" class="trow">
             <text class="tname">{{ r.title }}</text>
             <text class="tval">{{ r.clicks }}</text>
           </view>
@@ -156,6 +175,7 @@ const stats = ref<PlatformAdStats>({
   totalClicks: 0,
   groups: [],
   banners: [],
+  coupons: [],
   recommends: [],
   ads: [],
   searches: [],
@@ -176,7 +196,14 @@ const channelRows = computed(() =>
     .sort((a, b) => b.clicks - a.clicks),
 );
 
-const bannerRows = computed(() => [...stats.value.banners].sort((a, b) => b.clicks - a.clicks));
+const bannerRows = computed(() =>
+  [...stats.value.banners]
+    .map((r) => ({ ...r, ctr: ctr(r.impressions, r.clicks) }))
+    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions),
+);
+
+/** 神券位：按点击降序（点击为券位吸引力的唯一可观测指标） */
+const couponRows = computed(() => [...stats.value.coupons].sort((a, b) => b.clicks - a.clicks));
 
 const recommendRows = computed(() =>
   [...stats.value.recommends]

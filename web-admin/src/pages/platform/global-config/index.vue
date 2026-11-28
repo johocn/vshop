@@ -152,7 +152,10 @@
           <input class="in" type="datetime-local" :value="s.startAt" :placeholder="$t('platformGlobalConfig.bannerStartAt')" @input="s.startAt = ($event as any).detail.value" />
           <input class="in" type="datetime-local" :value="s.endAt" :placeholder="$t('platformGlobalConfig.bannerEndAt')" @input="s.endAt = ($event as any).detail.value" />
         </view>
-        <text class="muted">{{ $t('platformGlobalConfig.bannerTimeHint') }}</text>
+        <view class="os-meta">
+          <text class="os-state" :class="'is-' + scheduleState(s.startAt, s.endAt)">{{ slotStateLabel(scheduleState(s.startAt, s.endAt)) }}</text>
+          <text class="muted os-meta-hint">{{ $t('platformGlobalConfig.bannerTimeHint') }}</text>
+        </view>
       </view>
     </view>
 
@@ -180,6 +183,9 @@
         </view>
         <view class="kk-sub2">
           <input class="in" type="text" :value="c.desc" :placeholder="$t('platformGlobalConfig.couponDesc')" @input="c.desc = ($event as any).detail.value" />
+        </view>
+        <view class="kk-sub2">
+          <input class="in" type="text" :value="c.link" :placeholder="$t('platformGlobalConfig.couponLink')" @input="c.link = ($event as any).detail.value" />
         </view>
       </view>
     </view>
@@ -268,7 +274,10 @@
           <switch :checked="a.enabled" color="#4f8cff" @change="a.enabled = !!($event as any).detail.value" />
           <text class="muted ad-id">{{ a.id }}</text>
         </view>
-        <text class="muted">{{ $t('platformGlobalConfig.adTimeHint') }}</text>
+        <view class="os-meta">
+          <text class="os-state" :class="'is-' + scheduleState(a.startAt, a.endAt, a.enabled)">{{ slotStateLabel(scheduleState(a.startAt, a.endAt, a.enabled)) }}</text>
+          <text class="muted os-meta-hint">{{ $t('platformGlobalConfig.adTimeHint') }}</text>
+        </view>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.adLinkHint') }}</text>
     </view>
@@ -406,12 +415,12 @@ const DEFAULT_BANNER_SLIDES: BannerSlideForm[] = [
   { title: '生活服务 上门到家', subtitle: '维修 · 家政 · 教育培训', image: '', background: 'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)', link: '', startAt: '', endAt: '' },
 ];
 
-/** 神券（defaults.platform.coupon.items）；与 vshop L0 内建默认保持一致 */
-type CouponForm = { amount: string; title: string; desc: string };
+/** 神券（defaults.platform.coupon.items）；link 为点击跳转，留空不可点击 */
+type CouponForm = { amount: string; title: string; desc: string; link: string };
 const DEFAULT_COUPONS: CouponForm[] = [
-  { amount: '¥10', title: '新客立减', desc: '满 30 可用' },
-  { amount: '¥20', title: '店铺专享', desc: '满 100 可用' },
-  { amount: '免配送', title: '外卖神券', desc: '限外卖订单' },
+  { amount: '¥10', title: '新客立减', desc: '满 30 可用', link: '/pkg-promotion/pages/coupons' },
+  { amount: '¥20', title: '店铺专享', desc: '满 100 可用', link: '/pkg-promotion/pages/coupons' },
+  { amount: '免配送', title: '外卖神券', desc: '限外卖订单', link: '/pkg-promotion/pages/coupons' },
 ];
 
 /** 行业频道卡（defaults.platform.channelCards.items）；food 不建卡 */
@@ -508,7 +517,7 @@ function normalizeCoupons(raw: any): CouponForm[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((x) => x && typeof x === 'object' && typeof x.amount === 'string' && typeof x.title === 'string')
-    .map((x) => ({ amount: x.amount, title: x.title, desc: x.desc || '' }));
+    .map((x) => ({ amount: x.amount, title: x.title, desc: x.desc || '', link: x.link || '' }));
 }
 
 const CHANNEL_CARD_GROUPS = ['leisure', 'life', 'other'];
@@ -539,6 +548,27 @@ function normalizeAdItems(raw: any): AdItemForm[] {
       endAt: x.endAt || '',
       enabled: x.enabled !== false,
     }));
+}
+
+/** 投放状态：与 C 端过滤口径一致（时间留空不限；启用开关仅广告位有） */
+type SlotState = 'live' | 'pending' | 'expired' | 'off';
+function scheduleState(startAt: string, endAt: string, enabled = true): SlotState {
+  if (!enabled) return 'off';
+  const now = Date.now();
+  const start = startAt ? Date.parse(startAt) : NaN;
+  const end = endAt ? Date.parse(endAt) : NaN;
+  if (!Number.isNaN(start) && now < start) return 'pending';
+  if (!Number.isNaN(end) && now > end) return 'expired';
+  return 'live';
+}
+const SLOT_STATE_KEY: Record<SlotState, string> = {
+  live: 'slotStateLive',
+  pending: 'slotStatePending',
+  expired: 'slotStateExpired',
+  off: 'slotStateOff',
+};
+function slotStateLabel(s: SlotState): string {
+  return locale.t(`platformGlobalConfig.${SLOT_STATE_KEY[s]}`);
 }
 
 /** 从 defs.platform 中剥离结构化编辑的四个运营位（避免重复出现在 JSON 高级框，防止两处编辑分叉） */
@@ -602,6 +632,7 @@ function platformSlotsError(): string | null {
   }
   for (const c of couponItems.value) {
     if (!c.amount.trim() || !c.title.trim()) return 'couponRequired';
+    if (c.link.trim() && !/^(https?:\/\/|\/)/.test(c.link.trim())) return 'slotBadLink';
   }
   for (const c of channelCards.value) {
     if (!c.label.trim() || !c.link.trim()) return 'channelCardRequired';
@@ -709,7 +740,7 @@ function moveBannerSlide(i: number, dir: -1 | 1) {
 }
 
 function addCouponItem() {
-  couponItems.value = [...couponItems.value, { amount: '¥5', title: '新神券', desc: '' }];
+  couponItems.value = [...couponItems.value, { amount: '¥5', title: '新神券', desc: '', link: '/pkg-promotion/pages/coupons' }];
 }
 
 function removeCouponItem(i: number) {
@@ -982,6 +1013,7 @@ function collectDefaults(): Record<string, any> {
           amount: c.amount.trim(),
           title: c.title.trim(),
           ...(c.desc.trim() ? { desc: c.desc.trim() } : {}),
+          ...(c.link.trim() ? { link: c.link.trim() } : {}),
         }))
         .filter((c) => c.amount && c.title),
     };
@@ -1466,6 +1498,15 @@ async function genPreview() {
 .ad-id { margin-left: auto; margin-bottom: 0; font-family: Consolas, Monaco, monospace; font-size: 20rpx; }
 .os-coupon-pv { width: 92rpx; height: 92rpx; border-radius: 16rpx; background: #fff1f0; }
 .os-coupon-amt { color: #e64340; font-size: 26rpx; font-weight: 700; padding: 0 6rpx; text-align: center; }
+
+/* 运营位投放状态徽标（与 C 端排期过滤口径一致） */
+.os-meta { display: flex; align-items: center; gap: 12rpx; margin-top: 6rpx; }
+.os-state { flex: 0 0 auto; padding: 2rpx 14rpx; border-radius: 999rpx; font-size: 20rpx; line-height: 1.6; }
+.os-state.is-live { background: #e8f8ef; color: #1f9d55; }
+.os-state.is-pending { background: #eaf2ff; color: #1d5fd6; }
+.os-state.is-expired { background: #f2f3f7; color: #8a94a6; }
+.os-state.is-off { background: #fff1f0; color: #e64340; }
+.os-meta-hint { flex: 1; min-width: 0; margin-bottom: 0; }
 
 /* 热门城市（摘要卡 + 底部弹层） */
 .hot-sec { margin-bottom: 0; }

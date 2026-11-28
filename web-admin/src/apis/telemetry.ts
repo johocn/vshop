@@ -53,8 +53,15 @@ export interface PlatformAdGroupStat {
   clicks: number;
 }
 
-/** 平台投放统计：Banner 点击 */
+/** 平台投放统计：Banner 曝光与点击 */
 export interface PlatformAdBannerStat {
+  title: string;
+  impressions: number;
+  clicks: number;
+}
+
+/** 平台投放统计：神券位点击（title 为券面标题） */
+export interface PlatformAdCouponStat {
   title: string;
   clicks: number;
 }
@@ -81,6 +88,7 @@ export interface PlatformAdStats {
   totalClicks: number;
   groups: PlatformAdGroupStat[];
   banners: PlatformAdBannerStat[];
+  coupons: PlatformAdCouponStat[];
   recommends: PlatformAdRecommendStat[];
   ads: PlatformAdItemStat[];
   /** 搜索词分析：搜索次数 / 无结果次数（服务端按搜索次数降序限前 50） */
@@ -144,7 +152,8 @@ export async function fetchPlatformAdStats(take = 5000): Promise<PlatformAdStats
       campusPlatformAdStats(take: $take) {
         totalImpressions totalClicks
         groups { group impressions clicks }
-        banners { title clicks }
+        banners { title impressions clicks }
+        coupons { title clicks }
         recommends { module impressions clicks orders revenue }
         ads { id title impressions clicks }
         searches { keyword count zeroCount }

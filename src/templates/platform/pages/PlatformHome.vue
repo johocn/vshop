@@ -86,12 +86,13 @@
 
     <!-- 神券 -->
     <view v-if="coupons.length" class="pf-coupon">
-      <view v-for="(c, i) in coupons" :key="i" class="pf-coupon__item">
+      <view v-for="(c, i) in coupons" :key="i" class="pf-coupon__item" @click="openCoupon(c)">
         <text class="pf-coupon__amount">{{ c.amount }}</text>
         <view class="pf-coupon__meta">
           <text class="pf-coupon__title">{{ c.title }}</text>
           <text v-if="c.desc" class="pf-coupon__desc">{{ c.desc }}</text>
         </view>
+        <text v-if="c.link" class="pf-coupon__go">›</text>
       </view>
     </view>
 
@@ -543,7 +544,7 @@ function openLink(link?: string) {
     return;
   }
   // #endif
-  if (link.startsWith('/pages/')) {
+  if (link.startsWith('/pages/') || link.startsWith('/pkg-')) {
     uni.navigateTo({ url: link });
   }
 }
@@ -619,6 +620,12 @@ function openBanner(s: PlatformBannerSlide, index: number) {
 function openChannel(c: PlatformChannelCard) {
   track('platform_channel_click', { group: c.group, label: c.label, link: c.link });
   openLink(c.link);
+}
+
+/** 神券位点击：配置了跳转才导航（未配置仅展示）；埋点用于券位效果统计 */
+function openCoupon(c: PlatformCouponItem) {
+  track('platform_coupon_click', { title: c.title, link: c.link || '' });
+  if (c.link) openLink(c.link);
 }
 
 /** 广告位点击埋点：id 为投放维度（后台按投放统计曝光/点击/CTR 与 GMV 无关，纯投放效果） */
@@ -808,9 +815,10 @@ onMounted(async () => {
     border: 1rpx solid #ffe0d2;
   }
   &__amount { color: #ff4d4f; font-size: 34rpx; font-weight: 700; }
-  &__meta { display: flex; flex-direction: column; overflow: hidden; }
+  &__meta { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
   &__title { font-size: 24rpx; color: #333; font-weight: 600; white-space: nowrap; }
   &__desc { font-size: 20rpx; color: #999; margin-top: 4rpx; white-space: nowrap; }
+  &__go { flex: 0 0 auto; font-size: 26rpx; color: #bbb; }
 }
 
 .pf-channels {
