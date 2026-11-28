@@ -5739,7 +5739,9 @@
     "imgUpload": "Upload image",
     "imgUploading": "Uploading…",
     "imgUploaded": "Image uploaded",
-    "imgUploadFailed": "Image upload failed"
+    "imgUploadFailed": "Image upload failed",
+    "imgUploadFailedTitle": "Upload failed",
+    "kingKongDragHint": "Drag by ⋮⋮ to reorder (↑↓ still work for fine-tuning)"
   },
   "platformProductApproval": {
     "tabPending": "Pending",

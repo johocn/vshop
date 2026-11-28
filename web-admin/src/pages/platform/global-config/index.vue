@@ -69,9 +69,21 @@
         <text class="kk-add" @tap="addNavItem">{{ $t('platformGlobalConfig.kingKongAdd') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.kingKongHint') }}</text>
+      <text class="muted">{{ $t('platformGlobalConfig.kingKongDragHint') }}</text>
       <text v-if="!navItems.length" class="muted">{{ $t('platformGlobalConfig.kingKongEmpty') }}</text>
-      <view v-for="(it, i) in navItems" :key="i" class="kk-row">
+      <view
+        v-for="(it, i) in navItems"
+        :key="i"
+        class="kk-row"
+        :class="{ 'is-dragging': navDragFrom === i, 'is-over': navDragOver === i && navDragFrom !== i }"
+        :draggable="true"
+        @dragstart="onNavDragStart(i, $event)"
+        @dragover="onNavDragOver(i, $event)"
+        @drop="onNavDrop(i, $event)"
+        @dragend="onNavDragEnd"
+      >
         <view class="kk-line">
+          <text class="kk-drag">⋮⋮</text>
           <view class="kk-pv">
             <image v-if="it.image" :src="it.image" class="kk-img" mode="aspectFill" />
             <text v-else class="kk-char">{{ (it.short || it.label || '?').slice(0, 1) }}</text>
@@ -511,6 +523,60 @@ function moveNavItem(i: number, dir: -1 | 1) {
   navItems.value = next;
 }
 
+/* ---- 金刚区拖拽排序（H5 原生 drag；↑↓ 保留作为兼容/微调） ---- */
+const navDragFrom = ref<number | null>(null);
+const navDragOver = ref<number | null>(null);
+
+function navDragEvent(e: any) {
+  const ev = e?.mp ?? e;
+  const dt = ev?.dataTransfer ?? e?.dataTransfer ?? null;
+  return { ev, dt };
+}
+
+function onNavDragStart(i: number, e: any) {
+  const { ev, dt } = navDragEvent(e);
+  navDragFrom.value = i;
+  navDragOver.value = i;
+  try {
+    dt?.setData?.('text/plain', String(i));
+    if (dt) dt.effectAllowed = 'move';
+  } catch {
+    /* 某些浏览器拖拽数据受保护，忽略即可 */
+  }
+  try { ev?.stopPropagation?.(); } catch { /* noop */ }
+}
+
+function onNavDragOver(i: number, e: any) {
+  const { ev } = navDragEvent(e);
+  try { ev?.preventDefault?.(); } catch { /* noop */ }
+  if (navDragFrom.value === null) return;
+  navDragOver.value = i;
+}
+
+function onNavDrop(i: number, e: any) {
+  const { ev, dt } = navDragEvent(e);
+  try { ev?.preventDefault?.(); } catch { /* noop */ }
+  let from = navDragFrom.value;
+  if (from === null) {
+    const raw = Number(dt?.getData?.('text/plain'));
+    from = Number.isNaN(raw) ? null : raw;
+  }
+  if (from === null || from === i) {
+    onNavDragEnd();
+    return;
+  }
+  const next = [...navItems.value];
+  const [moved] = next.splice(from, 1);
+  next.splice(i, 0, moved);
+  navItems.value = next;
+  onNavDragEnd();
+}
+
+function onNavDragEnd() {
+  navDragFrom.value = null;
+  navDragOver.value = null;
+}
+
 function addBannerSlide() {
   bannerSlides.value = [
     ...bannerSlides.value,
@@ -568,7 +634,55 @@ function moveChannelCard(i: number, dir: -1 | 1) {
 /* ---- 金刚区图标上传（复用 Vendure 资产库 createAssets） ---- */
 const NAV_ICON_MAX = 5 * 1024 * 1024;
 const NAV_ICON_MIME = /^image\/(png|jpe?g|webp|gif)$/;
+/** 上传前压缩：金刚区图标限制 512px，Banner 限制 1280px，减小首屏体积 */
+const NAV_ICON_DIM = 512;
+const BANNER_IMAGE_DIM = 1280;
 const navUploading = ref<Record<number, boolean>>({});
+
+/** 浏览器端 canvas 压缩：限制最长边与质量，gif 保持原样，任何异常回退原文件 */
+async function compressImage(file: File, maxDim: number, quality: number): Promise<File> {
+  if (typeof document === 'undefined' || /gif/i.test(file.type)) return file;
+  let url = '';
+  try {
+    url = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('decode failed'));
+      el.src = url;
+    });
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxDim / Math.max(w, h));
+    // 尺寸与体积都已达标，跳过重编码
+    if (scale >= 1 && file.size <= 300 * 1024) return file;
+    const cw = Math.max(1, Math.round(w * scale));
+    const ch = Math.max(1, Math.round(h * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, cw, ch);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    if (!blob) return file;
+    const base = (file.name || 'image').replace(/\.[^.]+$/, '');
+    return new File([blob], `${base}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+/** 上传失败统一用弹窗提示，说明具体原因，且不改动已有图片 */
+function notifyUploadError(e: any) {
+  uni.showModal({
+    title: locale.t('platformGlobalConfig.imgUploadFailedTitle'),
+    content: e?.message || locale.t('platformGlobalConfig.imgUploadFailed'),
+    showCancel: false,
+  });
+}
 
 function pickNavIcon(i: number) {
   if (navUploading.value[i]) return;
@@ -596,11 +710,16 @@ async function toNavFile(tf: any): Promise<{ file: File; name: string }> {
   return { file: new File([buf], name, { type: mime }), name };
 }
 
-/** chooseImage 结果校验并上传，返回资产 URL；失败抛错（调用方统一 toast） */
-async function uploadPicked(tf: any): Promise<string> {
-  const { file, name } = await toNavFile(tf);
+/** chooseImage 结果校验 → 压缩 → 上传，返回资产 URL；失败抛错（调用方统一弹窗） */
+async function uploadPicked(tf: any, opts: { maxDim?: number; quality?: number } = {}): Promise<string> {
+  let { file, name } = await toNavFile(tf);
   if (file.type && !NAV_ICON_MIME.test(file.type)) throw new Error(locale.t('platformGlobalConfig.kingKongBadType'));
   if (file.size > NAV_ICON_MAX) throw new Error(locale.t('platformGlobalConfig.kingKongTooLarge'));
+  const compressed = await compressImage(file, opts.maxDim ?? NAV_ICON_DIM, opts.quality ?? 0.86);
+  if (compressed !== file) {
+    file = compressed;
+    name = compressed.name;
+  }
   const asset = await uploadAsset(file, name);
   const url = asset.source || asset.preview;
   if (!url) throw new Error(locale.t('platformGlobalConfig.imgUploadFailed'));
@@ -610,11 +729,12 @@ async function uploadPicked(tf: any): Promise<string> {
 async function uploadNavIcon(i: number, tf: any) {
   navUploading.value = { ...navUploading.value, [i]: true };
   try {
-    const url = await uploadPicked(tf);
+    const url = await uploadPicked(tf, { maxDim: NAV_ICON_DIM, quality: 0.86 });
     if (navItems.value[i]) navItems.value[i].image = url;
     uni.showToast({ title: locale.t('platformGlobalConfig.kingKongUploaded'), icon: 'success' });
   } catch (e: any) {
-    uni.showToast({ title: e?.message || locale.t('platformGlobalConfig.imgUploadFailed'), icon: 'none' });
+    // 失败时保留原有图片，只弹窗说明原因
+    notifyUploadError(e);
   } finally {
     const next = { ...navUploading.value };
     delete next[i];
@@ -641,11 +761,12 @@ function pickSlideImage(i: number) {
 async function uploadSlideImage(i: number, tf: any) {
   slideUploading.value = { ...slideUploading.value, [i]: true };
   try {
-    const url = await uploadPicked(tf);
+    const url = await uploadPicked(tf, { maxDim: BANNER_IMAGE_DIM, quality: 0.82 });
     if (bannerSlides.value[i]) bannerSlides.value[i].image = url;
     uni.showToast({ title: locale.t('platformGlobalConfig.imgUploaded'), icon: 'success' });
   } catch (e: any) {
-    uni.showToast({ title: e?.message || locale.t('platformGlobalConfig.imgUploadFailed'), icon: 'none' });
+    // 失败时保留原有 Banner 图，只弹窗说明原因
+    notifyUploadError(e);
   } finally {
     const next = { ...slideUploading.value };
     delete next[i];
@@ -1127,6 +1248,9 @@ async function genPreview() {
 .kk-add { margin-left: auto; padding: 8rpx 26rpx; background: #4f8cff; color: #fff; border-radius: 999rpx; font-size: 24rpx; }
 .kk-row { padding: 16rpx 0; border-bottom: 1px solid #f2f2f2; }
 .kk-row:last-of-type { border-bottom: none; }
+.kk-row.is-dragging { opacity: .45; }
+.kk-row.is-over { background: #f0f6ff; box-shadow: inset 0 2rpx 0 #4f8cff; }
+.kk-drag { flex: 0 0 auto; width: 40rpx; text-align: center; color: #bbb; font-size: 26rpx; cursor: grab; user-select: none; }
 .kk-line { display: flex; align-items: center; gap: 12rpx; }
 .kk-pv { flex: 0 0 auto; width: 72rpx; height: 72rpx; border-radius: 18rpx; overflow: hidden; background: linear-gradient(135deg, #ff9a44, #ff5a3c); display: flex; align-items: center; justify-content: center; }
 .kk-img { width: 100%; height: 100%; }

@@ -32,6 +32,8 @@
         <view class="pf-nav__icon" :style="iconStyle(i)">
           <!-- 首字垫底：图片加载前/失败时都有可见图标，加载成功后图片渐显覆盖 -->
           <text class="pf-nav__char">{{ navChar(it) }}</text>
+          <!-- 加载中骨架微光，避免图片未就绪时图标发闷 -->
+          <view v-if="isNavLoading(it)" class="pf-nav__skeleton" />
           <image
             v-if="it.image && !failedIcons[iconKey(it)]"
             :src="it.image"
@@ -184,6 +186,11 @@ function markIconFailed(key: string) {
 }
 function markIconLoaded(key: string) {
   loadedIcons.value = { ...loadedIcons.value, [key]: true };
+}
+/** 图片已配置但尚未加载完成（且未失败）时展示骨架微光 */
+function isNavLoading(it: PlatformNavItem): boolean {
+  const key = iconKey(it);
+  return !!it.image && !loadedIcons.value[key] && !failedIcons.value[key];
 }
 
 const defaultBannerBg = 'linear-gradient(135deg, var(--brand-color, #ff7a45) 0%, #ff4d4f 100%)';
@@ -404,7 +411,22 @@ onMounted(loadShops);
     &.is-loaded { opacity: 1; }
   }
   &__char { color: #fff; font-size: 34rpx; font-weight: 700; }
+  &__skeleton {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, 0) 80%);
+    background-size: 220% 100%;
+    animation: pfNavSkeleton 1.1s ease-in-out infinite;
+  }
   &__label { margin-top: 12rpx; font-size: 24rpx; color: #333; }
+}
+
+@keyframes pfNavSkeleton {
+  0% { background-position: -120% 0; }
+  100% { background-position: 220% 0; }
 }
 
 .pf-banner {

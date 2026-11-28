@@ -5736,7 +5736,9 @@
     "imgUpload": "上传图片",
     "imgUploading": "上传中…",
     "imgUploaded": "图片已上传",
-    "imgUploadFailed": "图片上传失败"
+    "imgUploadFailed": "图片上传失败",
+    "imgUploadFailedTitle": "上传失败",
+    "kingKongDragHint": "按住 ⋮⋮ 拖动可调整排序（也可用 ↑↓ 微调）"
   },
   "platformProductApproval": {
     "tabPending": "待审",
