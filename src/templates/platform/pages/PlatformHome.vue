@@ -336,7 +336,18 @@ const slides = computed<PlatformBannerSlide[]>(() => {
   });
 });
 const navItems = computed<PlatformNavItem[]>(() => cfg.value.nav?.items ?? []);
-const coupons = computed<PlatformCouponItem[]>(() => cfg.value.coupon?.items ?? []);
+/** 神券：启用 + 排期窗口过滤（与 Banner / 广告位的定时口径一致） */
+const coupons = computed<PlatformCouponItem[]>(() => {
+  const now = Date.now();
+  return (cfg.value.coupon?.items ?? []).filter((c) => {
+    if (!c || c.enabled === false) return false;
+    const start = c.startAt ? Date.parse(c.startAt) : NaN;
+    const end = c.endAt ? Date.parse(c.endAt) : NaN;
+    if (!Number.isNaN(start) && now < start) return false;
+    if (!Number.isNaN(end) && now > end) return false;
+    return true;
+  });
+});
 
 /** 广告位投放：启用 + 排期窗口过滤（留空不限；与 Banner 的定时口径一致） */
 const ads = computed<PlatformAdItem[]>(() => {

@@ -187,6 +187,18 @@
         <view class="kk-sub2">
           <input class="in" type="text" :value="c.link" :placeholder="$t('platformGlobalConfig.couponLink')" @input="c.link = ($event as any).detail.value" />
         </view>
+        <view class="kk-sub">
+          <input class="in" type="datetime-local" :value="c.startAt" :placeholder="$t('platformGlobalConfig.bannerStartAt')" @input="c.startAt = ($event as any).detail.value" />
+          <input class="in" type="datetime-local" :value="c.endAt" :placeholder="$t('platformGlobalConfig.bannerEndAt')" @input="c.endAt = ($event as any).detail.value" />
+        </view>
+        <view class="kk-sub ad-enabled">
+          <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.couponEnabled') }}</text>
+          <switch :checked="c.enabled" color="#4f8cff" @change="c.enabled = !!($event as any).detail.value" />
+        </view>
+        <view class="os-meta">
+          <text class="os-state" :class="'is-' + scheduleState(c.startAt, c.endAt, c.enabled)">{{ slotStateLabel(scheduleState(c.startAt, c.endAt, c.enabled)) }}</text>
+          <text class="muted os-meta-hint">{{ $t('platformGlobalConfig.couponTimeHint') }}</text>
+        </view>
       </view>
     </view>
 
@@ -543,12 +555,12 @@ const DEFAULT_BANNER_SLIDES: BannerSlideForm[] = [
   { title: '生活服务 上门到家', subtitle: '维修 · 家政 · 教育培训', image: '', background: 'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)', link: '', startAt: '', endAt: '' },
 ];
 
-/** 神券（defaults.platform.coupon.items）；link 为点击跳转，留空不可点击 */
-type CouponForm = { amount: string; title: string; desc: string; link: string };
+/** 神券（defaults.platform.coupon.items）；link 为点击跳转，留空不可点击；排期/启停与其他运营位口径一致 */
+type CouponForm = { amount: string; title: string; desc: string; link: string; startAt: string; endAt: string; enabled: boolean };
 const DEFAULT_COUPONS: CouponForm[] = [
-  { amount: '¥10', title: '新客立减', desc: '满 30 可用', link: '/pkg-promotion/pages/coupons' },
-  { amount: '¥20', title: '店铺专享', desc: '满 100 可用', link: '/pkg-promotion/pages/coupons' },
-  { amount: '免配送', title: '外卖神券', desc: '限外卖订单', link: '/pkg-promotion/pages/coupons' },
+  { amount: '¥10', title: '新客立减', desc: '满 30 可用', link: '/pkg-promotion/pages/coupons', startAt: '', endAt: '', enabled: true },
+  { amount: '¥20', title: '店铺专享', desc: '满 100 可用', link: '/pkg-promotion/pages/coupons', startAt: '', endAt: '', enabled: true },
+  { amount: '免配送', title: '外卖神券', desc: '限外卖订单', link: '/pkg-promotion/pages/coupons', startAt: '', endAt: '', enabled: true },
 ];
 
 /** 行业频道卡（defaults.platform.channelCards.items）；food 不建卡 */
@@ -659,7 +671,15 @@ function normalizeCoupons(raw: any): CouponForm[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((x) => x && typeof x === 'object' && typeof x.amount === 'string' && typeof x.title === 'string')
-    .map((x) => ({ amount: x.amount, title: x.title, desc: x.desc || '', link: x.link || '' }));
+    .map((x) => ({
+      amount: x.amount,
+      title: x.title,
+      desc: x.desc || '',
+      link: x.link || '',
+      startAt: x.startAt || '',
+      endAt: x.endAt || '',
+      enabled: x.enabled !== false,
+    }));
 }
 
 const CHANNEL_CARD_GROUPS = ['leisure', 'life', 'other'];
@@ -803,6 +823,7 @@ function platformSlotsError(): string | null {
   for (const c of couponItems.value) {
     if (!c.amount.trim() || !c.title.trim()) return 'couponRequired';
     if (c.link.trim() && !/^(https?:\/\/|\/)/.test(c.link.trim())) return 'slotBadLink';
+    if (c.startAt && c.endAt && Date.parse(c.startAt) > Date.parse(c.endAt)) return 'couponTimeInvalid';
   }
   for (const c of channelCards.value) {
     if (!c.label.trim() || !c.link.trim()) return 'channelCardRequired';
@@ -917,7 +938,10 @@ function moveBannerSlide(i: number, dir: -1 | 1) {
 }
 
 function addCouponItem() {
-  couponItems.value = [...couponItems.value, { amount: '¥5', title: '新神券', desc: '', link: '/pkg-promotion/pages/coupons' }];
+  couponItems.value = [
+    ...couponItems.value,
+    { amount: '¥5', title: '新神券', desc: '', link: '/pkg-promotion/pages/coupons', startAt: '', endAt: '', enabled: true },
+  ];
 }
 
 function removeCouponItem(i: number) {
@@ -1274,6 +1298,9 @@ function collectDefaults(): Record<string, any> {
           title: c.title.trim(),
           ...(c.desc.trim() ? { desc: c.desc.trim() } : {}),
           ...(c.link.trim() ? { link: c.link.trim() } : {}),
+          ...(c.startAt ? { startAt: c.startAt } : {}),
+          ...(c.endAt ? { endAt: c.endAt } : {}),
+          ...(c.enabled ? {} : { enabled: false }),
         }))
         .filter((c) => c.amount && c.title),
     };

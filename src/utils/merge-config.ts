@@ -178,6 +178,12 @@ export interface PlatformCouponItem {
   desc?: string;
   /** 点击跳转：站内路由 / 外链；留空则不可点击 */
   link?: string;
+  /** 投放开始时间（ISO/`YYYY-MM-DDTHH:mm`），留空表示立即生效 */
+  startAt?: string;
+  /** 投放结束时间（同上），留空表示长期有效 */
+  endAt?: string;
+  /** 是否启用（默认 true；关闭后首页不展示，不影响已发券） */
+  enabled?: boolean;
 }
 
 export interface PlatformChannelCard {
