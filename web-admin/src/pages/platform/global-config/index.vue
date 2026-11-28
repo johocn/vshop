@@ -377,6 +377,21 @@
       <text class="muted">{{ $t('platformGlobalConfig.shopPinHint') }}</text>
 
       <view class="row head shop-sub-head">
+        <text class="sub-sec">{{ $t('platformGlobalConfig.shopLimitTitle') }}</text>
+      </view>
+      <view class="kk-sub2">
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.shopNearbyLimit') }}</text>
+          <input class="in" type="number" :value="nearbyLimit" @input="nearbyLimit = ($event as any).detail.value" />
+        </view>
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.shopRecommendLimit') }}</text>
+          <input class="in" type="number" :value="recommendLimit" @input="recommendLimit = ($event as any).detail.value" />
+        </view>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.shopLimitHint') }}</text>
+
+      <view class="row head shop-sub-head">
         <text class="sub-sec">{{ $t('platformGlobalConfig.shopPinnedTitle') }}</text>
         <text class="kk-add" @tap="addPinnedShop">{{ $t('platformGlobalConfig.shopPinAdd') }}</text>
       </view>
@@ -661,6 +676,17 @@ const noticeEndAt = ref('');
 /** 首页店铺运营干预（defaults.platform.shop.pinned/hidden）：置顶顺序 + 屏蔽列表 */
 const shopPinned = ref<string[]>([]);
 const shopHidden = ref<string[]>([]);
+/** 首页店铺列表展示数量（defaults.platform.shop.nearbyLimit/recommendLimit） */
+const nearbyLimit = ref('6');
+const recommendLimit = ref('12');
+const NEARBY_LIMIT_DEFAULT = 6;
+const RECOMMEND_LIMIT_DEFAULT = 12;
+/** 正整数收敛：非法/<=0 回默认值，超出区间夹紧 */
+function clampInt(raw: string, fallback: number, min: number, max: number): number {
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
 /** 店铺候选（渠道列表 code + 店名）；加载失败时回退手动输入 code */
 const tenantShops = ref<{ code: string; name: string }[]>([]);
 /** 首页模块显示开关（defaults.platform.modules）：关闭后前台整块隐藏，未配置默认显示 */
@@ -848,6 +874,8 @@ function extractPlatformFromDefs() {
     noticeEndAt.value = '';
     shopPinned.value = [];
     shopHidden.value = [];
+    nearbyLimit.value = String(NEARBY_LIMIT_DEFAULT);
+    recommendLimit.value = String(RECOMMEND_LIMIT_DEFAULT);
     platformModules.value = normalizeModules(undefined);
     platformModuleOrder.value = normalizeModuleOrder(undefined);
     return;
@@ -874,6 +902,8 @@ function extractPlatformFromDefs() {
   noticeEndAt.value = typeof notice?.endAt === 'string' ? notice.endAt : '';
   shopPinned.value = normalizeShopCodes(src.shop?.pinned);
   shopHidden.value = normalizeShopCodes(src.shop?.hidden);
+  nearbyLimit.value = String(clampInt(src.shop?.nearbyLimit, NEARBY_LIMIT_DEFAULT, 1, 30));
+  recommendLimit.value = String(clampInt(src.shop?.recommendLimit, RECOMMEND_LIMIT_DEFAULT, 1, 60));
   platformModules.value = normalizeModules(src.modules);
   platformModuleOrder.value = normalizeModuleOrder(src.modulesOrder);
 
@@ -1459,7 +1489,13 @@ function collectDefaults(): Record<string, any> {
     const hidden = uniq(shopHidden.value.map((c) => c.trim()).filter(Boolean));
     const pinned = uniq(shopPinned.value.map((c) => c.trim()).filter(Boolean)).filter((c) => !hidden.includes(c));
     const prevShop = base.shop && typeof base.shop === 'object' && !Array.isArray(base.shop) ? { ...base.shop } : {};
-    base.shop = { ...prevShop, pinned, hidden };
+    base.shop = {
+      ...prevShop,
+      pinned,
+      hidden,
+      nearbyLimit: clampInt(nearbyLimit.value, NEARBY_LIMIT_DEFAULT, 1, 30),
+      recommendLimit: clampInt(recommendLimit.value, RECOMMEND_LIMIT_DEFAULT, 1, 60),
+    };
   }
   if (Object.keys(base).length) defaults.platform = base;
   else delete defaults.platform;
@@ -1936,6 +1972,7 @@ async function genPreview() {
 
 /* 首页店铺运营干预（置顶 / 屏蔽） */
 .shop-sub-head { margin-top: 16rpx; margin-bottom: 12rpx; }
+.shop-limit { flex: 1; margin-bottom: 0; }
 .sub-sec { font-size: 26rpx; font-weight: 600; color: #333; }
 .shop-pick { display: flex; align-items: center; min-height: 60rpx; line-height: 36rpx; color: #333; word-break: break-all; }
 
