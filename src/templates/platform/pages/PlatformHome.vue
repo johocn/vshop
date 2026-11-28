@@ -542,19 +542,44 @@ const shopSource = computed(() => {
   return { head, tail };
 });
 
-/** 附近店铺：置顶优先，其余有定位按距离升序（无坐标的排后），否则保持综合排序 */
+/** 附近店铺排序策略：后台可配（距离 / 综合 / 评分），未知值回退距离优先 */
+const nearbySortBy = computed<'distance' | 'recommend' | 'rating'>(() => {
+  const v = cfg.value.shop?.sortBy;
+  return v === 'recommend' || v === 'rating' ? v : 'distance';
+});
+
+function ratingOf(s: any): number | null {
+  const n = Number(s?.rating);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** 附近店铺：置顶优先；距离优先需定位成功（无定位回退综合），评分优先按评分降序（无评分排后），综合保持服务端顺序 */
 const nearbyOrdered = computed(() => {
   const { head, tail } = shopSource.value;
-  if (!userLoc.value) return [...head, ...tail];
-  const sorted = [...tail].sort((a, b) => {
-    const da = distanceOf(a);
-    const db = distanceOf(b);
-    if (da == null && db == null) return 0;
-    if (da == null) return 1;
-    if (db == null) return -1;
-    return da - db;
-  });
-  return [...head, ...sorted];
+  const strategy = nearbySortBy.value;
+  if (strategy === 'distance' && userLoc.value) {
+    const sorted = [...tail].sort((a, b) => {
+      const da = distanceOf(a);
+      const db = distanceOf(b);
+      if (da == null && db == null) return 0;
+      if (da == null) return 1;
+      if (db == null) return -1;
+      return da - db;
+    });
+    return [...head, ...sorted];
+  }
+  if (strategy === 'rating') {
+    const sorted = [...tail].sort((a, b) => {
+      const ra = ratingOf(a);
+      const rb = ratingOf(b);
+      if (ra == null && rb == null) return 0;
+      if (ra == null) return 1;
+      if (rb == null) return -1;
+      return rb - ra;
+    });
+    return [...head, ...sorted];
+  }
+  return [...head, ...tail];
 });
 const nearby = computed(() => nearbyOrdered.value.slice(0, nearbyLimit.value));
 /** 猜你喜欢：保持综合排序（置顶优先），排除已出现在附近的店铺 */

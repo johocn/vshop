@@ -441,6 +441,20 @@
       <text class="muted">{{ $t('platformGlobalConfig.shopLimitHint') }}</text>
 
       <view class="row head shop-sub-head">
+        <text class="sub-sec">{{ $t('platformGlobalConfig.shopSortTitle') }}</text>
+      </view>
+      <view class="chips">
+        <text
+          v-for="o in SHOP_SORT_OPTS"
+          :key="o"
+          class="chip"
+          :class="{ on: shopSortBy === o }"
+          @tap="shopSortBy = o"
+        >{{ $t('platformGlobalConfig.shopSort_' + o) }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.shopSortHint') }}</text>
+
+      <view class="row head shop-sub-head">
         <text class="sub-sec">{{ $t('platformGlobalConfig.shopPinnedTitle') }}</text>
         <text class="kk-add" @tap="addPinnedShop">{{ $t('platformGlobalConfig.shopPinAdd') }}</text>
       </view>
@@ -738,6 +752,9 @@ const nearbyLimit = ref('6');
 const recommendLimit = ref('12');
 const NEARBY_LIMIT_DEFAULT = 6;
 const RECOMMEND_LIMIT_DEFAULT = 12;
+/** 附近店铺排序策略（defaults.platform.shop.sortBy）：距离 / 综合 / 评分，置顶店铺始终最前 */
+const SHOP_SORT_OPTS = ['distance', 'recommend', 'rating'] as const;
+const shopSortBy = ref<(typeof SHOP_SORT_OPTS)[number]>('distance');
 /** 正整数收敛：非法/<=0 回默认值，超出区间夹紧 */
 function clampInt(raw: string, fallback: number, min: number, max: number): number {
   const n = Math.floor(Number(raw));
@@ -948,6 +965,7 @@ function extractPlatformFromDefs() {
     shopHidden.value = [];
     nearbyLimit.value = String(NEARBY_LIMIT_DEFAULT);
     recommendLimit.value = String(RECOMMEND_LIMIT_DEFAULT);
+    shopSortBy.value = 'distance';
     platformModules.value = normalizeModules(undefined);
     platformModuleOrder.value = normalizeModuleOrder(undefined);
     return;
@@ -979,6 +997,8 @@ function extractPlatformFromDefs() {
   shopHidden.value = normalizeShopCodes(src.shop?.hidden);
   nearbyLimit.value = String(clampInt(src.shop?.nearbyLimit, NEARBY_LIMIT_DEFAULT, 1, 30));
   recommendLimit.value = String(clampInt(src.shop?.recommendLimit, RECOMMEND_LIMIT_DEFAULT, 1, 60));
+  shopSortBy.value =
+    src.shop?.sortBy === 'recommend' || src.shop?.sortBy === 'rating' ? src.shop.sortBy : 'distance';
   platformModules.value = normalizeModules(src.modules);
   platformModuleOrder.value = normalizeModuleOrder(src.modulesOrder);
 
@@ -1608,6 +1628,7 @@ function collectDefaults(): Record<string, any> {
       hidden,
       nearbyLimit: clampInt(nearbyLimit.value, NEARBY_LIMIT_DEFAULT, 1, 30),
       recommendLimit: clampInt(recommendLimit.value, RECOMMEND_LIMIT_DEFAULT, 1, 60),
+      sortBy: shopSortBy.value,
     };
   }
   if (Object.keys(base).length) defaults.platform = base;

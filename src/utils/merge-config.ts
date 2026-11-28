@@ -271,6 +271,8 @@ export interface PlatformPageConfig {
   shop?: {
     nearbyLimit?: number;
     recommendLimit?: number;
+    /** 附近店铺排序策略：distance 距离优先（默认，需定位成功；无定位回退综合）/ recommend 综合推荐 / rating 评分优先（无评分排后） */
+    sortBy?: 'distance' | 'recommend' | 'rating';
     /** 运营置顶店铺 code 列表：按顺序排在「附近店铺」「猜你喜欢」最前，不在列表中的忽略 */
     pinned?: string[];
     /** 运营屏蔽店铺 code 列表：从「附近店铺」「猜你喜欢」中过滤掉 */
