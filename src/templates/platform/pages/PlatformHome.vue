@@ -449,10 +449,29 @@ function getLocationWithTimeout(ms = 3000): Promise<{ lat: number; lng: number }
   });
 }
 
-/** 附近店铺：有定位按距离升序（无坐标的排后），否则保持综合排序 */
+/** 运营干预：先按屏蔽列表过滤，再把置顶店铺按配置顺序排到最前（pinned 中不在列表的自动忽略） */
+const shopSource = computed(() => {
+  const hidden = new Set(
+    (cfg.value.shop?.hidden ?? []).map((c) => String(c || '').trim()).filter(Boolean),
+  );
+  const list = (shops.value as any[]).filter((s) => !hidden.has(String(s.code)));
+  const pinned = (cfg.value.shop?.pinned ?? [])
+    .map((c) => String(c || '').trim())
+    .filter(Boolean);
+  if (!pinned.length) return { head: [] as any[], tail: list };
+  const rank = new Map(pinned.map((code, i) => [code, i]));
+  const head = list
+    .filter((s) => rank.has(String(s.code)))
+    .sort((a, b) => (rank.get(String(a.code)) as number) - (rank.get(String(b.code)) as number));
+  const tail = list.filter((s) => !rank.has(String(s.code)));
+  return { head, tail };
+});
+
+/** 附近店铺：置顶优先，其余有定位按距离升序（无坐标的排后），否则保持综合排序 */
 const nearbyOrdered = computed(() => {
-  if (!userLoc.value) return shops.value;
-  return [...shops.value].sort((a, b) => {
+  const { head, tail } = shopSource.value;
+  if (!userLoc.value) return [...head, ...tail];
+  const sorted = [...tail].sort((a, b) => {
     const da = distanceOf(a);
     const db = distanceOf(b);
     if (da == null && db == null) return 0;
@@ -460,12 +479,14 @@ const nearbyOrdered = computed(() => {
     if (db == null) return -1;
     return da - db;
   });
+  return [...head, ...sorted];
 });
 const nearby = computed(() => nearbyOrdered.value.slice(0, nearbyLimit.value));
-/** 猜你喜欢：保持综合排序，排除已出现在附近的店铺 */
+/** 猜你喜欢：保持综合排序（置顶优先），排除已出现在附近的店铺 */
 const recommend = computed(() => {
   const nearCodes = new Set(nearby.value.map((s: any) => s.code));
-  return shops.value
+  const { head, tail } = shopSource.value;
+  return [...head, ...tail]
     .filter((s: any) => !nearCodes.has(s.code))
     .slice(0, cfg.value.shop?.recommendLimit ?? 12);
 });

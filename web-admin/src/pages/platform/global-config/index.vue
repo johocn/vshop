@@ -336,6 +336,79 @@
       </view>
     </view>
 
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.shopPinSection') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.shopPinHint') }}</text>
+
+      <view class="row head shop-sub-head">
+        <text class="sub-sec">{{ $t('platformGlobalConfig.shopPinnedTitle') }}</text>
+        <text class="kk-add" @tap="addPinnedShop">{{ $t('platformGlobalConfig.shopPinAdd') }}</text>
+      </view>
+      <text v-if="!shopPinned.length" class="muted">{{ $t('platformGlobalConfig.shopPinEmpty') }}</text>
+      <view v-for="(code, i) in shopPinned" :key="'shop-pin-' + i" class="kk-row">
+        <view class="kk-line">
+          <view class="kk-main">
+            <picker
+              v-if="tenantShops.length"
+              mode="selector"
+              :range="shopPickerLabels"
+              :value="shopPickerIndex(code)"
+              @change="onPickPinnedShop(i, $event)"
+            >
+              <view class="in shop-pick">{{ shopPickLabel(code) }}</view>
+            </picker>
+            <input
+              v-else
+              class="in"
+              type="text"
+              :value="code"
+              :placeholder="$t('platformGlobalConfig.shopCodePh')"
+              @input="shopPinned[i] = ($event as any).detail.value"
+            />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="movePinnedShop(i, -1)">↑</text>
+            <text class="kk-op" @tap="movePinnedShop(i, 1)">↓</text>
+            <text class="kk-op" @tap="removePinnedShop(i)">✕</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="row head shop-sub-head">
+        <text class="sub-sec">{{ $t('platformGlobalConfig.shopHiddenTitle') }}</text>
+        <text class="kk-add" @tap="addHiddenShop">{{ $t('platformGlobalConfig.shopHiddenAdd') }}</text>
+      </view>
+      <text v-if="!shopHidden.length" class="muted">{{ $t('platformGlobalConfig.shopHiddenEmpty') }}</text>
+      <view v-for="(code, i) in shopHidden" :key="'shop-hid-' + i" class="kk-row">
+        <view class="kk-line">
+          <view class="kk-main">
+            <picker
+              v-if="tenantShops.length"
+              mode="selector"
+              :range="shopPickerLabels"
+              :value="shopPickerIndex(code)"
+              @change="onPickHiddenShop(i, $event)"
+            >
+              <view class="in shop-pick">{{ shopPickLabel(code) }}</view>
+            </picker>
+            <input
+              v-else
+              class="in"
+              type="text"
+              :value="code"
+              :placeholder="$t('platformGlobalConfig.shopCodePh')"
+              @input="shopHidden[i] = ($event as any).detail.value"
+            />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="removeHiddenShop(i)">✕</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <view class="card">
       <view class="row head">
         <text class="sec hot-sec">{{ $t('platformGlobalConfig.hotCitySection') }}</text>
@@ -437,6 +510,7 @@ import { ref, computed } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { templateApi } from '../../../apis/template';
 import { uploadAsset } from '../../../apis/asset';
+import { fetchTenants } from '../../../apis/tenant-admin';
 import { graphQlErrorMsg } from '../../../apis/client';
 import { GLOBAL_CONFIG_FIELDS, validateField, type ConfigField } from '../../../constants/config-schema';
 import { HOT_CITY_LIBRARY, HOT_CITY_LIMIT, normalizeHotCities, coordError, type HotCity } from '../../../constants/hot-cities';
@@ -550,6 +624,11 @@ const noticeText = ref('');
 const noticeLink = ref('');
 const noticeStartAt = ref('');
 const noticeEndAt = ref('');
+/** 首页店铺运营干预（defaults.platform.shop.pinned/hidden）：置顶顺序 + 屏蔽列表 */
+const shopPinned = ref<string[]>([]);
+const shopHidden = ref<string[]>([]);
+/** 店铺候选（渠道列表 code + 店名）；加载失败时回退手动输入 code */
+const tenantShops = ref<{ code: string; name: string }[]>([]);
 
 function normalizeNavItems(raw: any): NavItemForm[] {
   if (raw === undefined) return DEFAULT_NAV_ITEMS.map((x) => ({ ...x }));
@@ -659,6 +738,8 @@ function extractPlatformFromDefs() {
     noticeLink.value = '';
     noticeStartAt.value = '';
     noticeEndAt.value = '';
+    shopPinned.value = [];
+    shopHidden.value = [];
     return;
   }
   const src = p as Record<string, any>;
@@ -681,6 +762,8 @@ function extractPlatformFromDefs() {
   noticeLink.value = typeof notice?.link === 'string' ? notice.link : '';
   noticeStartAt.value = typeof notice?.startAt === 'string' ? notice.startAt : '';
   noticeEndAt.value = typeof notice?.endAt === 'string' ? notice.endAt : '';
+  shopPinned.value = normalizeShopCodes(src.shop?.pinned);
+  shopHidden.value = normalizeShopCodes(src.shop?.hidden);
 
   const nextPlatform = { ...src };
   delete nextPlatform.nav;
@@ -911,6 +994,72 @@ function moveHotKeyword(i: number, dir: -1 | 1) {
   const next = [...hotKeywords.value];
   [next[i], next[j]] = [next[j], next[i]];
   hotKeywords.value = next;
+}
+
+/* ---- 店铺运营干预（置顶 / 屏蔽） ---- */
+function normalizeShopCodes(raw: any): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((c) => String(c || '').trim()).filter(Boolean);
+}
+
+/** 渠道列表仅用于下拉展示店名；失败时静默降级为手动输入 code */
+function loadTenantShops() {
+  fetchTenants(0, 200)
+    .then((r) => {
+      tenantShops.value = (r.items || []).map((t) => ({ code: t.code, name: t.name || t.code }));
+    })
+    .catch(() => {
+      tenantShops.value = [];
+    });
+}
+
+const shopPickerLabels = computed(() => [
+  locale.t('platformGlobalConfig.shopCodePh'),
+  ...tenantShops.value.map((s) => `${s.name}（${s.code}）`),
+]);
+
+function shopPickerIndex(code: string): number {
+  const i = tenantShops.value.findIndex((s) => s.code === code);
+  return i >= 0 ? i + 1 : 0;
+}
+
+function shopPickLabel(code: string): string {
+  const hit = tenantShops.value.find((s) => s.code === code);
+  return hit ? `${hit.name}（${hit.code}）` : code || locale.t('platformGlobalConfig.shopCodePh');
+}
+
+function onPickPinnedShop(i: number, e: any) {
+  const idx = Number((e as any)?.detail?.value);
+  shopPinned.value[i] = idx > 0 ? tenantShops.value[idx - 1].code : '';
+}
+
+function onPickHiddenShop(i: number, e: any) {
+  const idx = Number((e as any)?.detail?.value);
+  shopHidden.value[i] = idx > 0 ? tenantShops.value[idx - 1].code : '';
+}
+
+function addPinnedShop() {
+  shopPinned.value = [...shopPinned.value, ''];
+}
+
+function removePinnedShop(i: number) {
+  shopPinned.value = shopPinned.value.filter((_, idx) => idx !== i);
+}
+
+function movePinnedShop(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= shopPinned.value.length) return;
+  const next = [...shopPinned.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  shopPinned.value = next;
+}
+
+function addHiddenShop() {
+  shopHidden.value = [...shopHidden.value, ''];
+}
+
+function removeHiddenShop(i: number) {
+  shopHidden.value = shopHidden.value.filter((_, idx) => idx !== i);
 }
 
 /* ---- 金刚区图标上传（复用 Vendure 资产库 createAssets） ---- */
@@ -1173,6 +1322,13 @@ function collectDefaults(): Record<string, any> {
       ...(noticeStartAt.value ? { startAt: noticeStartAt.value } : {}),
       ...(noticeEndAt.value ? { endAt: noticeEndAt.value } : {}),
     };
+
+    // 店铺运营干预：置顶保序、屏蔽优先（同时出现按屏蔽处理）；nearbyLimit/recommendLimit 等其余字段原样保留
+    const uniq = (arr: string[]) => [...new Set(arr)];
+    const hidden = uniq(shopHidden.value.map((c) => c.trim()).filter(Boolean));
+    const pinned = uniq(shopPinned.value.map((c) => c.trim()).filter(Boolean)).filter((c) => !hidden.includes(c));
+    const prevShop = base.shop && typeof base.shop === 'object' && !Array.isArray(base.shop) ? { ...base.shop } : {};
+    base.shop = { ...prevShop, pinned, hidden };
   }
   if (Object.keys(base).length) defaults.platform = base;
   else delete defaults.platform;
@@ -1324,6 +1480,7 @@ async function load() {
     if (defs.value.hotCities !== undefined) delete defs.value.hotCities;
     // 金刚区同样走独立编辑态（vshop 生效）
     extractPlatformFromDefs();
+    loadTenantShops();
     const ag = (defs.value.agreement && typeof defs.value.agreement === 'object' ? defs.value.agreement : null) as Record<string, any> | null;
     agreementService.value = cleanLocaleMap(ag?.service as LocaleMap | null);
     agreementPrivacy.value = cleanLocaleMap(ag?.privacy as LocaleMap | null);
@@ -1635,6 +1792,11 @@ async function genPreview() {
 .os-state.is-expired { background: #f2f3f7; color: #8a94a6; }
 .os-state.is-off { background: #fff1f0; color: #e64340; }
 .os-meta-hint { flex: 1; min-width: 0; margin-bottom: 0; }
+
+/* 首页店铺运营干预（置顶 / 屏蔽） */
+.shop-sub-head { margin-top: 16rpx; margin-bottom: 12rpx; }
+.sub-sec { font-size: 26rpx; font-weight: 600; color: #333; }
+.shop-pick { display: flex; align-items: center; min-height: 60rpx; line-height: 36rpx; color: #333; word-break: break-all; }
 
 /* 热门城市（摘要卡 + 底部弹层） */
 .hot-sec { margin-bottom: 0; }

@@ -228,7 +228,14 @@ export interface PlatformPageConfig {
   search?: { hotKeywords?: string[] };
   /** 首页公告条（启停 + 文案 + 排期） */
   notice?: PlatformNotice;
-  shop?: { nearbyLimit?: number; recommendLimit?: number };
+  shop?: {
+    nearbyLimit?: number;
+    recommendLimit?: number;
+    /** 运营置顶店铺 code 列表：按顺序排在「附近店铺」「猜你喜欢」最前，不在列表中的忽略 */
+    pinned?: string[];
+    /** 运营屏蔽店铺 code 列表：从「附近店铺」「猜你喜欢」中过滤掉 */
+    hidden?: string[];
+  };
 }
 
 /** L0：平台首页内建默认（无任何后台配置时即按此渲染） */
@@ -266,7 +273,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
       { group: 'other', label: '商超购物', sub: '零售 · 生鲜 · 其他', link: '/pages/category-group/index?group=other' },
     ],
   },
-  shop: { nearbyLimit: 6, recommendLimit: 12 },
+  shop: { nearbyLimit: 6, recommendLimit: 12, pinned: [], hidden: [] },
   ad: { title: '精选推广', items: [] },
   search: { hotKeywords: [] },
   notice: { enabled: false, text: '' },

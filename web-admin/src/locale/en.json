@@ -5846,7 +5846,16 @@
     "noticeLinkPh": "/pages/… or https://…",
     "noticeTimeHint": "Leave the schedule empty for immediate / unlimited display; end before start is rejected.",
     "noticeTextRequired": "Notice is enabled; please enter the notice text",
-    "noticeTimeInvalid": "The notice end time cannot be earlier than the start time"
+    "noticeTimeInvalid": "The notice end time cannot be earlier than the start time",
+    "shopPinSection": "Shop placement controls",
+    "shopPinHint": "Pinned shops appear first in Nearby Shops and You May Like on the home page; hidden shops are removed from both lists. Shop pages and search are unaffected.",
+    "shopPinnedTitle": "Pinned shops",
+    "shopPinAdd": "Add",
+    "shopPinEmpty": "No pinned shops; the default order is used",
+    "shopHiddenTitle": "Hidden shops",
+    "shopHiddenAdd": "Add",
+    "shopHiddenEmpty": "No hidden shops",
+    "shopCodePh": "Select a shop"
   },
   "platformProductApproval": {
     "tabPending": "Pending",

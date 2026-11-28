@@ -5843,7 +5843,16 @@
     "noticeLinkPh": "/pages/… 或 https://…",
     "noticeTimeHint": "排期留空表示立即生效 / 长期有效；结束早于开始会被拦截",
     "noticeTextRequired": "已启用公告，请填写公告文案",
-    "noticeTimeInvalid": "公告的结束时间不能早于开始时间"
+    "noticeTimeInvalid": "公告的结束时间不能早于开始时间",
+    "shopPinSection": "店铺运营干预",
+    "shopPinHint": "置顶店铺优先展示在首页「附近店铺」与「猜你喜欢」最前；屏蔽店铺不再出现在这两个列表中；不影响店铺主页与搜索。",
+    "shopPinnedTitle": "置顶店铺",
+    "shopPinAdd": "添加",
+    "shopPinEmpty": "暂未置顶店铺，按原有排序展示",
+    "shopHiddenTitle": "屏蔽店铺",
+    "shopHiddenAdd": "添加",
+    "shopHiddenEmpty": "暂未屏蔽店铺",
+    "shopCodePh": "请选择店铺"
   },
   "platformProductApproval": {
     "tabPending": "待审",
