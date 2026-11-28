@@ -143,6 +143,16 @@ export async function shopDiscovery(input: {
     });
 }
 
+/** 平台首页「今日热销」跨店商品流：服务端按近 30 天销量降序（带所属店铺） */
+export async function platformHotProducts(limit = 10) {
+    const client = getBootstrapClient();
+    return client.request(`query PlatformHotProducts($limit: Int) {
+        platformHotProducts(limit: $limit) {
+            id name slug image price sales shopCode shopName
+        }
+    }`, { limit });
+}
+
 export async function getShopTemplate(app: string) {
     const client = getBootstrapClient();
     return client.request(`query GetShopTemplate($app: String!) {

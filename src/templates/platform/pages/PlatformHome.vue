@@ -165,6 +165,33 @@
       </view>
     </view>
 
+    <!-- 今日热销（跨店商品流，按近 30 天销量排序） -->
+    <view v-if="hotProducts.length" class="pf-section">
+      <view class="pf-section__head">
+        <text class="pf-section__title">今日热销</text>
+        <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
+      </view>
+      <view class="pf-hot">
+        <view
+          v-for="p in hotProducts"
+          :key="p.shopCode + '-' + p.id"
+          class="pf-hot__card"
+          @click="openHotProduct(p)"
+        >
+          <view class="pf-hot__cover">
+            <image v-if="p.image" :src="cdnImage(p.image, { width: 320 })" class="pf-hot__img" mode="aspectFill" />
+            <text v-else class="pf-hot__char">{{ (p.name || '?').slice(0, 1) }}</text>
+            <text v-if="p.sales" class="pf-hot__sales">已售 {{ p.sales }}</text>
+          </view>
+          <view class="pf-hot__body">
+            <text class="pf-hot__name">{{ p.name }}</text>
+            <text class="pf-hot__shop">{{ p.shopName }}</text>
+            <text class="pf-hot__price">¥{{ yuan(p.price) }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <!-- 猜你喜欢 -->
     <view class="pf-section">
       <view class="pf-section__head">
@@ -205,7 +232,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useTenantStore } from '../../../stores/tenant';
-import { shopDiscovery } from '../../../api/queries/channel';
+import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel';
 import { track, reportError } from '../../../utils/telemetry';
 import { cdnImage } from '../../../utils/image';
 import { useSearchHistory } from '../../../composables/useSearchHistory';
@@ -223,6 +250,8 @@ const store = useTenantStore();
 const keyword = ref('');
 const loading = ref(true);
 const shops = ref<any[]>([]);
+/** 今日热销：跨店商品流（服务端按近 30 天销量排序） */
+const hotProducts = ref<any[]>([]);
 const city = ref('同城');
 /** 搜索建议面板：聚焦时展示（失焦延迟收起，保证建议项点击能命中） */
 const searchFocused = ref(false);
@@ -422,14 +451,23 @@ function iconStyle(index: number) {
 async function loadShops() {
   loading.value = true;
   try {
-    const res: any = await shopDiscovery({ page: 1, pageSize: 30, sort: 'recommend' });
-    const items = res?.shopDiscovery?.items ?? [];
+    // 热销流失败不阻塞店铺列表：单独 catch 并上报
+    const [res, hot] = await Promise.all([
+      shopDiscovery({ page: 1, pageSize: 30, sort: 'recommend' }),
+      platformHotProducts(10).catch((e) => {
+        reportError(e);
+        return null;
+      }),
+    ]);
+    const items = (res as any)?.shopDiscovery?.items ?? [];
     shops.value = items.map((s: any) => ({
       ...s,
       displayName: s.name || (s.isDefault ? '平台自营店' : s.code),
     }));
+    hotProducts.value = (hot as any)?.platformHotProducts ?? [];
   } catch (e) {
     shops.value = [];
+    hotProducts.value = [];
     // 平台页数据加载失败纳入错误监控（此前静默吞掉，无法排查线上问题）
     reportError(e);
   } finally {
@@ -504,6 +542,18 @@ function openProduct(shop: any, p: any) {
     return;
   }
   window.location.href = `/?tenant=${encodeURIComponent(shop.code)}#/pkg-product/pages/detail?slug=${encodeURIComponent(p.slug)}`;
+  // #endif
+}
+
+/** 今日热销商品点击：带所属店铺上下文直达商品详情 */
+function openHotProduct(p: any) {
+  track('platform_hot_product_click', { code: p.shopCode, productId: p.id, slug: p.slug });
+  // #ifdef H5
+  if (!p?.slug) {
+    window.location.href = `/?tenant=${encodeURIComponent(p.shopCode)}`;
+    return;
+  }
+  window.location.href = `/?tenant=${encodeURIComponent(p.shopCode)}#/pkg-product/pages/detail?slug=${encodeURIComponent(p.slug)}`;
   // #endif
 }
 
@@ -829,6 +879,58 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 16rpx;
 }
+
+.pf-hot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.pf-hot__card {
+  width: calc(50% - 8rpx);
+  background: #fff;
+  border: 1rpx solid #f3f3f3;
+  border-radius: 20rpx;
+  overflow: hidden;
+}
+
+.pf-hot__cover {
+  position: relative;
+  height: 200rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f6f6f6;
+}
+
+.pf-hot__img { width: 100%; height: 100%; }
+.pf-hot__char { font-size: 56rpx; color: #ccc; font-weight: 700; }
+
+.pf-hot__sales {
+  position: absolute;
+  right: 12rpx;
+  bottom: 12rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(0, 0, 0, .45);
+  color: #fff;
+  font-size: 20rpx;
+}
+
+.pf-hot__body { padding: 14rpx 16rpx 18rpx; }
+
+.pf-hot__name {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #222;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-hot__shop { display: block; margin-top: 6rpx; font-size: 20rpx; color: #999; }
+.pf-hot__price { display: block; margin-top: 8rpx; font-size: 26rpx; color: #ff5a3c; font-weight: 700; }
 
 .pf-card {
   width: calc(50% - 8rpx);
