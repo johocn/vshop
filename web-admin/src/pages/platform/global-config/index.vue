@@ -427,6 +427,16 @@
           <input class="in" type="number" :value="hotLimit" @input="hotLimit = ($event as any).detail.value" />
         </view>
       </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.hotMoreLinkLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="hotMoreLink"
+          :placeholder="$t('platformGlobalConfig.hotMoreLinkPh')"
+          @input="hotMoreLink = ($event as any).detail.value"
+        />
+      </view>
     </view>
 
     <view v-if="app === 'vshop'" class="card">
@@ -835,8 +845,10 @@ const hotKeywords = ref<string[]>([]);
 /** 搜索框占位文案（defaults.platform.search.placeholder；留空回退「搜索店铺、商品」） */
 const searchPlaceholder = ref('搜索店铺、商品');
 const HOT_KEYWORD_LIMIT = 10;
-/** 今日热销（defaults.platform.hot）：区块标题 + 展示数量（1–20） */
+/** 今日热销（defaults.platform.hot）：区块标题 + 展示数量（1–20）+ 「全部」入口（链接留空不展示） */
+const DEFAULT_HOT_MORE_LINK = '/pages/category-group/index?group=all';
 const hotTitle = ref('今日热销');
+const hotMoreLink = ref(DEFAULT_HOT_MORE_LINK);
 const hotLimit = ref('10');
 const HOT_LIMIT_DEFAULT = 10;
 /** 猜你喜欢（defaults.platform.recommend）：区块标题 + 更多入口（链接留空不展示） */
@@ -1071,6 +1083,7 @@ function extractPlatformFromDefs() {
     hotKeywords.value = [];
     searchPlaceholder.value = '搜索店铺、商品';
     hotTitle.value = '今日热销';
+    hotMoreLink.value = DEFAULT_HOT_MORE_LINK;
     hotLimit.value = String(HOT_LIMIT_DEFAULT);
     recommendTitle.value = '猜你喜欢';
     recommendMoreLink.value = '';
@@ -1114,6 +1127,7 @@ function extractPlatformFromDefs() {
       ? src.search.placeholder
       : '搜索店铺、商品';
   hotTitle.value = typeof src.hot?.title === 'string' && src.hot.title ? src.hot.title : '今日热销';
+  hotMoreLink.value = typeof src.hot?.moreLink === 'string' ? src.hot.moreLink : DEFAULT_HOT_MORE_LINK;
   hotLimit.value = String(clampInt(src.hot?.limit, HOT_LIMIT_DEFAULT, 1, 20));
   recommendTitle.value =
     typeof src.recommend?.title === 'string' && src.recommend.title ? src.recommend.title : '猜你喜欢';
@@ -1735,9 +1749,10 @@ function collectDefaults(): Record<string, any> {
       placeholder: searchPlaceholder.value.trim() || '搜索店铺、商品',
     };
 
-    // 今日热销：标题留空回退默认，展示数量夹紧 1–20
+    // 今日热销：标题留空回退默认，展示数量夹紧 1–20，「全部」入口链接留空则不展示
     base.hot = {
       title: hotTitle.value.trim() || '今日热销',
+      moreLink: hotMoreLink.value.trim(),
       limit: clampInt(hotLimit.value, HOT_LIMIT_DEFAULT, 1, 20),
     };
 

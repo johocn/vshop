@@ -213,7 +213,7 @@
     <view v-if="modules.hot && hotList.length" class="pf-section" :style="{ order: moduleOrderIndex.hot }">
       <view class="pf-section__head">
         <text class="pf-section__title">{{ hotTitle }}</text>
-        <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
+        <text v-if="hotMoreLink" class="pf-section__more" @click="openLink(hotMoreLink)">全部 ›</text>
       </view>
       <view class="pf-hot">
         <view
@@ -406,6 +406,12 @@ const hotLimit = computed(() => {
   return Number.isFinite(n) && n > 0 ? Math.min(20, n) : 10;
 });
 const hotList = computed<any[]>(() => hotProducts.value.slice(0, hotLimit.value));
+/** 今日热销「全部」入口：配置后以配置为准（留空隐藏）；未配置 moreLink 时保留默认入口 */
+const hotMoreLink = computed(() => {
+  const h = cfg.value.hot;
+  if (h && typeof h.moreLink === 'string') return h.moreLink.trim();
+  return '/pages/category-group/index?group=all';
+});
 
 /** 猜你喜欢：标题 + 更多入口（入口链接留空时不展示） */
 const recommendTitle = computed(() => String(cfg.value.recommend?.title || '猜你喜欢').trim());

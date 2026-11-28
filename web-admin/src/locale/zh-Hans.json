@@ -5858,6 +5858,8 @@
     "hotTitleLabel": "区块标题",
     "hotTitlePh": "今日热销",
     "hotLimitLabel": "展示数量",
+    "hotMoreLinkLabel": "「全部」入口链接（可选）",
+    "hotMoreLinkPh": "/pages/… 或 https://…，留空不展示入口",
     "recommendSection": "猜你喜欢",
     "recommendHint": "配置首页「猜你喜欢」区块的标题与「更多」入口；入口链接留空时不展示该入口。",
     "recommendTitleLabel": "区块标题",

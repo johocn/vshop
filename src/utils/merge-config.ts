@@ -267,8 +267,8 @@ export interface PlatformPageConfig {
   ad?: { title?: string; items?: PlatformAdItem[] };
   /** 搜索建议热词（运营可配置；留空时前端按行业与店铺名自动生成）+ 搜索框占位文案 */
   search?: { hotKeywords?: string[]; placeholder?: string };
-  /** 今日热销：区块标题 + 最多展示商品数（留空回退「今日热销」/10；数量夹紧 1–20） */
-  hot?: { title?: string; limit?: number };
+  /** 今日热销：区块标题 + 更多入口（链接留空时不展示）+ 最多展示商品数（留空回退「今日热销」/10；数量夹紧 1–20） */
+  hot?: { title?: string; moreLink?: string; limit?: number };
   /** 猜你喜欢：区块标题 + 更多入口（入口链接留空时不展示） */
   recommend?: { title?: string; moreLink?: string };
   /** 附近店铺：区块标题 + 「全部」入口（入口链接留空时不展示；未配置该对象时保留默认入口） */
