@@ -1065,12 +1065,12 @@ $pf-gap: 24rpx;
     position: relative;
     width: 84rpx;
     height: 84rpx;
-    border-radius: 26rpx;
+    border-radius: 28rpx;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, .08);
+    box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, .1), inset 0 0 0 1rpx rgba(255, 255, 255, .18);
   }
   &__img {
     position: absolute;
@@ -1446,13 +1446,14 @@ $pf-gap: 24rpx;
     align-items: center;
     justify-content: center;
 
-    &.is-food { background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%); }
-    &.is-leisure { background: linear-gradient(135deg, #7b61ff 0%, #b44dff 100%); }
-    &.is-life { background: linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%); }
-    &.is-other { background: linear-gradient(135deg, #ffb347 0%, #ffcc33 100%); }
+    &.is-food { background: linear-gradient(135deg, #ffc08a 0%, #ff7a45 55%, #ff5a3c 100%); }
+    &.is-leisure { background: linear-gradient(135deg, #a98bff 0%, #8a5cf6 55%, #b44dff 100%); }
+    &.is-life { background: linear-gradient(135deg, #6fe3d4 0%, #22c1b0 55%, #2f80ed 100%); }
+    &.is-other { background: linear-gradient(135deg, #ffd98a 0%, #ffb347 55%, #ff9a2e 100%); }
+    box-shadow: inset 0 0 0 1rpx rgba(255, 255, 255, .16);
   }
   &__img { width: 100%; height: 100%; }
-  &__char { color: #fff; font-size: 56rpx; font-weight: 700; }
+  &__char { color: #fff; font-size: 56rpx; font-weight: 700; letter-spacing: 2rpx; text-shadow: 0 4rpx 10rpx rgba(0, 0, 0, .18); }
   &__badge {
     position: absolute;
     left: 12rpx;
