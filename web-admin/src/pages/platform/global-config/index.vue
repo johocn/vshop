@@ -399,13 +399,13 @@
         />
       </view>
       <view class="field">
-        <text class="label">{{ $t('platformGlobalConfig.nearbyMoreLinkLabel') }}</text>
+        <text class="label">{{ $t('platformGlobalConfig.nearbyEmptyLabel') }}</text>
         <input
           class="in"
           type="text"
-          :value="nearbyMoreLink"
-          :placeholder="$t('platformGlobalConfig.nearbyMoreLinkPh')"
-          @input="nearbyMoreLink = ($event as any).detail.value"
+          :value="nearbyEmptyText"
+          :placeholder="$t('platformGlobalConfig.nearbyEmptyPh')"
+          @input="nearbyEmptyText = ($event as any).detail.value"
         />
       </view>
     </view>
@@ -900,6 +900,9 @@ const recommendMoreLink = ref('');
 const DEFAULT_NEARBY_MORE_LINK = '/pages/category-group/index?group=all';
 const nearbyTitle = ref('附近店铺');
 const nearbyMoreLink = ref(DEFAULT_NEARBY_MORE_LINK);
+/** 附近店铺空态文案（defaults.platform.nearby.emptyText；留空回退默认） */
+const NEARBY_EMPTY_DEFAULT = '附近暂无店铺，去外卖频道看看';
+const nearbyEmptyText = ref(NEARBY_EMPTY_DEFAULT);
 /** 首页公告条（defaults.platform.notice）：启用 + 文案 + 排期 */
 /** 首页公告条（defaults.platform.notice）：启用 + 多条文案轮播 + 排期 */
 type NoticeItemForm = { text: string; link: string };
@@ -1142,6 +1145,7 @@ function extractPlatformFromDefs() {
     recommendMoreLink.value = '';
     nearbyTitle.value = '附近店铺';
     nearbyMoreLink.value = DEFAULT_NEARBY_MORE_LINK;
+    nearbyEmptyText.value = NEARBY_EMPTY_DEFAULT;
     noticeEnabled.value = false;
     noticeItems.value = [];
     noticeTag.value = '公告';
@@ -1194,6 +1198,8 @@ function extractPlatformFromDefs() {
   nearbyTitle.value = typeof src.nearby?.title === 'string' && src.nearby.title ? src.nearby.title : '附近店铺';
   nearbyMoreLink.value =
     typeof src.nearby?.moreLink === 'string' ? src.nearby.moreLink : DEFAULT_NEARBY_MORE_LINK;
+  nearbyEmptyText.value =
+    typeof src.nearby?.emptyText === 'string' && src.nearby.emptyText ? src.nearby.emptyText : NEARBY_EMPTY_DEFAULT;
   const notice = src.notice && typeof src.notice === 'object' && !Array.isArray(src.notice) ? src.notice : null;
   noticeEnabled.value = notice?.enabled === true;
   noticeItems.value = normalizeNoticeItems(notice?.items, notice?.text, notice?.link);
@@ -1835,6 +1841,7 @@ function collectDefaults(): Record<string, any> {
     base.nearby = {
       title: nearbyTitle.value.trim() || '附近店铺',
       moreLink: nearbyMoreLink.value.trim(),
+      emptyText: nearbyEmptyText.value.trim() || NEARBY_EMPTY_DEFAULT,
     };
 
     // 公告条：多条按序轮播；同时下发首条 text/link 兼容旧版 C 端，排期/启停照旧

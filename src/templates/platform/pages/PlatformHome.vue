@@ -164,7 +164,7 @@
         <text v-if="nearbyMoreLink" class="pf-section__more" @click="openLink(nearbyMoreLink)">全部 ›</text>
       </view>
       <view v-if="loading" class="pf-empty">正在加载…</view>
-      <view v-else-if="!nearby.length" class="pf-empty">附近暂无店铺，去外卖频道看看</view>
+      <view v-else-if="!nearby.length" class="pf-empty">{{ nearbyEmptyText }}</view>
       <view v-else class="pf-shops">
         <view v-for="s in nearby" :key="s.code" class="pf-shop" @click="openShop(s)">
           <view class="pf-shop__logo" :class="'is-' + s.industryGroup">
@@ -424,6 +424,10 @@ const nearbyMoreLink = computed(() => {
   if (!n) return '/pages/category-group/index?group=all';
   return String(n.moreLink || '').trim();
 });
+/** 附近店铺空态文案（后台可配；留空回退默认） */
+const nearbyEmptyText = computed(
+  () => String(cfg.value.nearby?.emptyText || '').trim() || '附近暂无店铺，去外卖频道看看',
+);
 
 const ads = computed<PlatformAdItem[]>(() => {
   const now = Date.now();

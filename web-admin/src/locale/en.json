@@ -5828,6 +5828,8 @@
     "noticeTagPh": "Empty falls back to \"Notice\"",
     "shopFoodAction": "Takeaway shop button text",
     "shopOtherAction": "Other shop button text",
+    "nearbyEmptyLabel": "Empty-state text",
+    "nearbyEmptyPh": "Shown when there are no nearby shops; empty falls back to default",
     "channelCardRequired": "Please fill in the card name and link",
     "groupLeisure": "Leisure",
     "groupLife": "Life services",

@@ -5825,6 +5825,8 @@
     "noticeTagPh": "留空回退「公告」",
     "shopFoodAction": "外卖店铺按钮文案",
     "shopOtherAction": "其他店铺按钮文案",
+    "nearbyEmptyLabel": "空态文案",
+    "nearbyEmptyPh": "附近暂无店铺时的提示，留空回退默认",
     "channelCardRequired": "请补全频道卡的名称与跳转链接",
     "groupLeisure": "休闲娱乐",
     "groupLife": "生活服务",
