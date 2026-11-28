@@ -109,6 +109,8 @@ const MODULE_LABEL: Record<string, string> = {
   nearby: '附近店铺',
   likes: '猜你喜欢',
   hot: '今日热销',
+  shop_hot: '本店热销',
+  similar: '同类好店',
 };
 
 const loading = ref(true);

@@ -175,6 +175,35 @@ export async function platformSearchProducts(input: {
     });
 }
 
+/** 店铺详情页「本店热销」：当前店铺自身商品，服务端按近 30 天销量降序（走租户闸门，确保渠道 token 就绪） */
+export async function platformShopHotProducts(limit = 8) {
+    const client = getGraphQLClient();
+    return client.request(`query PlatformShopHotProducts($limit: Int) {
+        platformShopHotProducts(limit: $limit) {
+            id name slug image price sales
+        }
+    }`, { limit });
+}
+
+/** 店铺详情页「同城同类好店」：同行业大类的其他官方店铺（带卡片推荐商品） */
+export async function similarShops(limit = 6) {
+    const client = getGraphQLClient();
+    return client.request(`query SimilarShops($limit: Int) {
+        similarShops(limit: $limit) {
+            code
+            name
+            industryType
+            industryGroup
+            logo
+            rating
+            businessHours
+            businessStatus
+            minPrice
+            topProducts { id name slug image price sales }
+        }
+    }`, { limit });
+}
+
 export async function getShopTemplate(app: string) {
     const client = getBootstrapClient();
     return client.request(`query GetShopTemplate($app: String!) {

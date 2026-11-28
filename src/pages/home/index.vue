@@ -19,6 +19,8 @@
       <MarketplaceHome v-else-if="layoutKey === 'marketplace'" />
       <DefaultHome v-else />
       <!-- #endif -->
+      <!-- 店铺详情页推荐位：本店热销 + 同城同类好店（数据取自当前租户渠道自身） -->
+      <ShopRecommend />
     </template>
     <BackTop />
   </view>
@@ -45,6 +47,7 @@ import DefaultHome from '../../templates/default/pages/HomeContent.vue';
 // #endif
 import TenantBar from '../../components/TenantBar.vue';
 import BackTop from '../../components/BackTop.vue';
+import ShopRecommend from '../../components/ShopRecommend.vue';
 import PlatformHome from '../../templates/platform/pages/PlatformHome.vue';
 
 const { t } = useI18n();
