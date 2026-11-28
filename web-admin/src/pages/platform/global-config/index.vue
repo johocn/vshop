@@ -344,6 +344,29 @@
 
     <view v-if="app === 'vshop'" class="card">
       <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.hotSection') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.hotHint') }}</text>
+      <view class="kk-sub2">
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.hotTitleLabel') }}</text>
+          <input
+            class="in"
+            type="text"
+            :value="hotTitle"
+            :placeholder="$t('platformGlobalConfig.hotTitlePh')"
+            @input="hotTitle = ($event as any).detail.value"
+          />
+        </view>
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.hotLimitLabel') }}</text>
+          <input class="in" type="number" :value="hotLimit" @input="hotLimit = ($event as any).detail.value" />
+        </view>
+      </view>
+    </view>
+
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
         <text class="sec kk-sec">{{ $t('platformGlobalConfig.modulesSection') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.modulesHint') }}</text>
@@ -696,6 +719,10 @@ const adItems = ref<AdItemForm[]>([]);
 /** 搜索建议热词（defaults.platform.search.hotKeywords；留空由前台按行业与店铺名自动生成） */
 const hotKeywords = ref<string[]>([]);
 const HOT_KEYWORD_LIMIT = 10;
+/** 今日热销（defaults.platform.hot）：区块标题 + 展示数量（1–20） */
+const hotTitle = ref('今日热销');
+const hotLimit = ref('10');
+const HOT_LIMIT_DEFAULT = 10;
 /** 首页公告条（defaults.platform.notice）：启用 + 文案 + 排期 */
 /** 首页公告条（defaults.platform.notice）：启用 + 多条文案轮播 + 排期 */
 type NoticeItemForm = { text: string; link: string };
@@ -911,6 +938,8 @@ function extractPlatformFromDefs() {
     adTitle.value = '精选推广';
     adItems.value = [];
     hotKeywords.value = [];
+    hotTitle.value = '今日热销';
+    hotLimit.value = String(HOT_LIMIT_DEFAULT);
     noticeEnabled.value = false;
     noticeItems.value = [];
     noticeStartAt.value = '';
@@ -939,6 +968,8 @@ function extractPlatformFromDefs() {
   adTitle.value = typeof src.ad?.title === 'string' && src.ad.title ? src.ad.title : '精选推广';
   adItems.value = normalizeAdItems(src.ad?.items);
   hotKeywords.value = normalizeHotKeywords(src.search?.hotKeywords);
+  hotTitle.value = typeof src.hot?.title === 'string' && src.hot.title ? src.hot.title : '今日热销';
+  hotLimit.value = String(clampInt(src.hot?.limit, HOT_LIMIT_DEFAULT, 1, 20));
   const notice = src.notice && typeof src.notice === 'object' && !Array.isArray(src.notice) ? src.notice : null;
   noticeEnabled.value = notice?.enabled === true;
   noticeItems.value = normalizeNoticeItems(notice?.items, notice?.text, notice?.link);
@@ -958,6 +989,7 @@ function extractPlatformFromDefs() {
   delete nextPlatform.channelCards;
   delete nextPlatform.ad;
   delete nextPlatform.search;
+  delete nextPlatform.hot;
   delete nextPlatform.notice;
   delete nextPlatform.modules;
   delete nextPlatform.modulesOrder;
@@ -1540,6 +1572,12 @@ function collectDefaults(): Record<string, any> {
         .map((k) => k.trim())
         .filter(Boolean)
         .slice(0, HOT_KEYWORD_LIMIT),
+    };
+
+    // 今日热销：标题留空回退默认，展示数量夹紧 1–20
+    base.hot = {
+      title: hotTitle.value.trim() || '今日热销',
+      limit: clampInt(hotLimit.value, HOT_LIMIT_DEFAULT, 1, 20),
     };
 
     // 公告条：多条按序轮播；同时下发首条 text/link 兼容旧版 C 端，排期/启停照旧

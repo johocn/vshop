@@ -264,6 +264,8 @@ export interface PlatformPageConfig {
   ad?: { title?: string; items?: PlatformAdItem[] };
   /** 搜索建议热词（运营可配置；留空时前端按行业与店铺名自动生成） */
   search?: { hotKeywords?: string[] };
+  /** 今日热销：区块标题 + 最多展示商品数（留空回退「今日热销」/10；数量夹紧 1–20） */
+  hot?: { title?: string; limit?: number };
   /** 首页公告条（启停 + 文案 + 排期） */
   notice?: PlatformNotice;
   shop?: {

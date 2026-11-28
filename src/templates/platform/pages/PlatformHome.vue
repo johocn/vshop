@@ -209,15 +209,15 @@
       </view>
     </view>
 
-    <!-- 今日热销（跨店商品流，按近 30 天销量排序） -->
-    <view v-if="modules.hot && hotProducts.length" class="pf-section" :style="{ order: moduleOrderIndex.hot }">
+    <!-- 今日热销（跨店商品流，按近 30 天销量排序；标题与展示数量由后台配置） -->
+    <view v-if="modules.hot && hotList.length" class="pf-section" :style="{ order: moduleOrderIndex.hot }">
       <view class="pf-section__head">
-        <text class="pf-section__title">今日热销</text>
+        <text class="pf-section__title">{{ hotTitle }}</text>
         <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
       </view>
       <view class="pf-hot">
         <view
-          v-for="p in hotProducts"
+          v-for="p in hotList"
           :key="p.shopCode + '-' + p.id"
           class="pf-hot__card"
           @click="openHotProduct(p)"
@@ -392,6 +392,14 @@ const coupons = computed<PlatformCouponItem[]>(() => {
 /** 广告位投放：启用 + 排期窗口过滤（留空不限；与 Banner 的定时口径一致） */
 const couponTitle = computed(() => String(cfg.value.coupon?.title || '神券').trim());
 const couponMoreLink = computed(() => String(cfg.value.coupon?.moreLink || '').trim());
+
+/** 今日热销：标题 + 展示数量（后台可配；数量非法回退 10，夹紧 1–20） */
+const hotTitle = computed(() => String(cfg.value.hot?.title || '今日热销').trim());
+const hotLimit = computed(() => {
+  const n = Math.floor(Number(cfg.value.hot?.limit));
+  return Number.isFinite(n) && n > 0 ? Math.min(20, n) : 10;
+});
+const hotList = computed<any[]>(() => hotProducts.value.slice(0, hotLimit.value));
 
 const ads = computed<PlatformAdItem[]>(() => {
   const now = Date.now();
@@ -617,7 +625,7 @@ async function loadShops() {
     // 热销流失败不阻塞店铺列表：单独 catch 并上报
     const [res, hot] = await Promise.all([
       shopDiscovery({ page: 1, pageSize: 30, sort: 'recommend' }),
-      platformHotProducts(10).catch((e) => {
+      platformHotProducts(hotLimit.value).catch((e) => {
         reportError(e);
         return null;
       }),
@@ -783,8 +791,8 @@ onMounted(async () => {
   const likesItems = goodsCount(recommend.value);
   if (nearbyItems > 0) track('platform_recommend_impression', { module: 'nearby', items: nearbyItems });
   if (likesItems > 0) track('platform_recommend_impression', { module: 'likes', items: likesItems });
-  if (hotProducts.value.length > 0) {
-    track('platform_recommend_impression', { module: 'hot', items: hotProducts.value.length });
+  if (hotList.value.length > 0) {
+    track('platform_recommend_impression', { module: 'hot', items: hotList.value.length });
   }
   // 广告位曝光：按投放逐条上报（id 为统计维度，后台聚合曝光/点击/CTR）
   for (const a of ads.value) {
