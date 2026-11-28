@@ -127,6 +127,7 @@
     { "path": "pages/platform/room-templates/index", "style": { "navigationBarTitleText": "房型模板库" } },
     { "path": "pages/platform/templates/index", "style": { "navigationBarTitleText": "风格模板库" } },
     { "path": "pages/platform/global-config/index", "style": { "navigationBarTitleText": "全局配置" } },
+    { "path": "pages/platform/ad-stats/index", "style": { "navigationBarTitleText": "投放统计" } },
     { "path": "pages/platform/product-approval/index", "style": { "navigationBarTitleText": "商品上架审批" } },
     { "path": "pages/platform/reconcile/index", "style": { "navigationBarTitleText": "四流对账" } },
     { "path": "pages/wechat/menu/index", "style": { "navigationBarTitleText": "公众号菜单" } },

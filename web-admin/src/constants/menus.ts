@@ -199,6 +199,9 @@ export function buildPlatformGroup(auth: MenuAuthLite): MenuGroup | null {
   if (auth.isSuperAdmin || auth.hasPermission('ShopTemplatesUpdate')) {
     items.push({ label: 'menu.globalConfig', url: '/pages/platform/global-config/index', tier: 3 });
   }
+  if (auth.isSuperAdmin || auth.hasPermission('CampusViewDispatch')) {
+    items.push({ label: 'menu.adStats', url: '/pages/platform/ad-stats/index', tier: 3 });
+  }
   if (auth.isSuperAdmin || auth.hasPermission('UpdateProduct')) {
     items.push({ label: 'menu.productApproval', url: '/pages/platform/product-approval/index', tier: 3 });
   }

@@ -157,6 +157,10 @@ export interface PlatformBannerSlide {
   link?: string;
   /** 渐变背景（CSS 值），未配置用主题色 */
   background?: string;
+  /** 投放开始时间（ISO/`YYYY-MM-DDTHH:mm`），留空表示立即生效 */
+  startAt?: string;
+  /** 投放结束时间（同上），留空表示长期有效 */
+  endAt?: string;
 }
 
 export interface PlatformNavItem {

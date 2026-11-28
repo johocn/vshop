@@ -46,6 +46,26 @@ export interface ErrorReportRow {
   createdAt: string;
 }
 
+/** 平台投放统计：单频道卡分组 */
+export interface PlatformAdGroupStat {
+  group: string;
+  impressions: number;
+  clicks: number;
+}
+
+/** 平台投放统计：Banner 点击 */
+export interface PlatformAdBannerStat {
+  title: string;
+  clicks: number;
+}
+
+export interface PlatformAdStats {
+  totalImpressions: number;
+  totalClicks: number;
+  groups: PlatformAdGroupStat[];
+  banners: PlatformAdBannerStat[];
+}
+
 export async function fetchTrackStats(): Promise<TrackEventStats> {
   const { campusTrackEventStats } = await getAdminClient().request<{ campusTrackEventStats: TrackEventStats }>(
     `query MonitorStats {
@@ -87,4 +107,19 @@ export async function fetchErrorReports(level?: string, skip = 0, take = 20) {
     { level: level || null, skip, take },
   );
   return campusErrorReportList;
+}
+
+/** 平台首页投放统计：跨渠道聚合（服务端只聚合平台三类事件，不受当前店铺渠道影响） */
+export async function fetchPlatformAdStats(take = 5000): Promise<PlatformAdStats> {
+  const { campusPlatformAdStats } = await getAdminClient().request<{ campusPlatformAdStats: PlatformAdStats }>(
+    `query PlatformAdStats($take: Int) {
+      campusPlatformAdStats(take: $take) {
+        totalImpressions totalClicks
+        groups { group impressions clicks }
+        banners { title clicks }
+      }
+    }`,
+    { take },
+  );
+  return campusPlatformAdStats;
 }

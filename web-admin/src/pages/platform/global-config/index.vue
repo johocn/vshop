@@ -148,6 +148,11 @@
         <view class="kk-sub2">
           <input class="in" type="text" :value="s.link" :placeholder="$t('platformGlobalConfig.bannerLink')" @input="s.link = ($event as any).detail.value" />
         </view>
+        <view class="kk-sub">
+          <input class="in" type="datetime-local" :value="s.startAt" :placeholder="$t('platformGlobalConfig.bannerStartAt')" @input="s.startAt = ($event as any).detail.value" />
+          <input class="in" type="datetime-local" :value="s.endAt" :placeholder="$t('platformGlobalConfig.bannerEndAt')" @input="s.endAt = ($event as any).detail.value" />
+        </view>
+        <text class="muted">{{ $t('platformGlobalConfig.bannerTimeHint') }}</text>
       </view>
     </view>
 
@@ -336,12 +341,12 @@ const DEFAULT_NAV_ITEMS: NavItemForm[] = [
   { label: '教育培训', short: '教', image: '', link: '/pages/category-group/index?group=life&industry=education' },
 ];
 
-/** 运营 Banner（defaults.platform.banner.slides）；与 vshop L0 内建默认保持一致 */
-type BannerSlideForm = { title: string; subtitle: string; image: string; background: string; link: string };
+/** 运营 Banner（defaults.platform.banner.slides）；startAt/endAt 为定时上下线（留空不限） */
+type BannerSlideForm = { title: string; subtitle: string; image: string; background: string; link: string; startAt: string; endAt: string };
 const DEFAULT_BANNER_SLIDES: BannerSlideForm[] = [
-  { title: '同城好店 · 一站直达', subtitle: '外卖 / 休闲 / 生活服务', image: '', background: 'linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%)', link: '' },
-  { title: '休闲娱乐 到店即享', subtitle: 'KTV · 洗浴 · 酒店民宿', image: '', background: 'linear-gradient(135deg, #7b61ff 0%, #b44dff 100%)', link: '' },
-  { title: '生活服务 上门到家', subtitle: '维修 · 家政 · 教育培训', image: '', background: 'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)', link: '' },
+  { title: '同城好店 · 一站直达', subtitle: '外卖 / 休闲 / 生活服务', image: '', background: 'linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%)', link: '', startAt: '', endAt: '' },
+  { title: '休闲娱乐 到店即享', subtitle: 'KTV · 洗浴 · 酒店民宿', image: '', background: 'linear-gradient(135deg, #7b61ff 0%, #b44dff 100%)', link: '', startAt: '', endAt: '' },
+  { title: '生活服务 上门到家', subtitle: '维修 · 家政 · 教育培训', image: '', background: 'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)', link: '', startAt: '', endAt: '' },
 ];
 
 /** 神券（defaults.platform.coupon.items）；与 vshop L0 内建默认保持一致 */
@@ -422,6 +427,8 @@ function normalizeBannerSlides(raw: any): BannerSlideForm[] {
       image: x.image || '',
       background: x.background || '',
       link: x.link || '',
+      startAt: x.startAt || '',
+      endAt: x.endAt || '',
     }));
 }
 
@@ -493,6 +500,8 @@ function platformSlotsError(): string | null {
     if (!s.title.trim()) return 'bannerTitleRequired';
     if (s.link.trim() && !/^(https?:\/\/|\/)/.test(s.link.trim())) return 'slotBadLink';
     if (s.image.trim() && !/^(https?:\/\/|\/)/.test(s.image.trim())) return 'slotBadImage';
+    // 定时上下线：两个都填时必须 开始 < 结束
+    if (s.startAt && s.endAt && Date.parse(s.startAt) > Date.parse(s.endAt)) return 'bannerTimeInvalid';
   }
   for (const c of couponItems.value) {
     if (!c.amount.trim() || !c.title.trim()) return 'couponRequired';
@@ -580,7 +589,7 @@ function onNavDragEnd() {
 function addBannerSlide() {
   bannerSlides.value = [
     ...bannerSlides.value,
-    { title: '新 Banner', subtitle: '', image: '', background: DEFAULT_BANNER_BG, link: '' },
+    { title: '新 Banner', subtitle: '', image: '', background: DEFAULT_BANNER_BG, link: '', startAt: '', endAt: '' },
   ];
 }
 
@@ -798,6 +807,8 @@ function collectDefaults(): Record<string, any> {
         ...(s.image.trim() ? { image: s.image.trim() } : {}),
         ...(s.background.trim() ? { background: s.background.trim() } : {}),
         ...(s.link.trim() ? { link: s.link.trim() } : {}),
+        ...(s.startAt ? { startAt: s.startAt } : {}),
+        ...(s.endAt ? { endAt: s.endAt } : {}),
       }))
       .filter((s) => s.title);
     base.banner = { slides };

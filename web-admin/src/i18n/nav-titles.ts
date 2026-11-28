@@ -118,6 +118,7 @@ export const NAV_TITLE_KEYS: Record<string, string> = {
     'pages/platform/room-templates/index': 'nav.roomTemplates',
     'pages/platform/templates/index': 'nav.styleTemplates',
     'pages/platform/global-config/index': 'nav.globalConfig',
+    'pages/platform/ad-stats/index': 'nav.adStats',
     'pages/platform/product-approval/index': 'nav.productApproval',
     'pages/platform/reconcile/index': 'nav.reconcile',
     'pages/wechat/menu/index': 'nav.wechatMenu',

@@ -42,7 +42,7 @@
 
     <!-- 金刚区（L0 内建 ← L1 ← L2 ← L3 合并） -->
     <view v-if="navItems.length" class="pf-nav">
-      <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openLink(it.link)">
+      <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openNav(it)">
         <view class="pf-nav__icon" :style="iconStyle(i)">
           <!-- 首字垫底：图片加载前/失败时都有可见图标，加载成功后图片渐显覆盖 -->
           <text class="pf-nav__char">{{ navChar(it) }}</text>
@@ -74,7 +74,7 @@
       indicator-active-color="#ffffff"
     >
       <swiper-item v-for="(s, i) in slides" :key="i">
-        <view class="pf-banner__slide" :style="{ background: s.image ? undefined : (s.background || defaultBannerBg) }" @click="openLink(s.link)">
+        <view class="pf-banner__slide" :style="{ background: s.image ? undefined : (s.background || defaultBannerBg) }" @click="openBanner(s, i)">
           <image v-if="s.image" :src="s.image" class="pf-banner__img" mode="aspectFill" />
           <view v-else class="pf-banner__text">
             <text class="pf-banner__title">{{ s.title }}</text>
@@ -102,7 +102,7 @@
         :key="c.group"
         class="pf-channels__card"
         :class="'is-' + c.group"
-        @click="openLink(c.link)"
+        @click="openChannel(c)"
       >
         <view class="pf-channels__info">
           <text class="pf-channels__label">{{ c.label }}</text>
@@ -171,6 +171,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery } from '../../../api/queries/channel';
+import { track } from '../../../utils/telemetry';
 import { useSearchHistory } from '../../../composables/useSearchHistory';
 import SearchSuggest from '../../../components/SearchSuggest.vue';
 import type {
@@ -225,7 +226,17 @@ const ICON_BACKGROUNDS = [
 ];
 
 const cfg = computed<PlatformPageConfig>(() => store.platformConfig || {});
-const slides = computed<PlatformBannerSlide[]>(() => cfg.value.banner?.slides ?? []);
+/** Banner 定时上下线：未配置时间即长期有效，配置后按当前时间过滤 */
+const slides = computed<PlatformBannerSlide[]>(() => {
+  const now = Date.now();
+  return (cfg.value.banner?.slides ?? []).filter((s) => {
+    const start = s.startAt ? Date.parse(s.startAt) : NaN;
+    const end = s.endAt ? Date.parse(s.endAt) : NaN;
+    if (!Number.isNaN(start) && now < start) return false;
+    if (!Number.isNaN(end) && now > end) return false;
+    return true;
+  });
+});
 const navItems = computed<PlatformNavItem[]>(() => cfg.value.nav?.items ?? []);
 const coupons = computed<PlatformCouponItem[]>(() => cfg.value.coupon?.items ?? []);
 
@@ -350,6 +361,7 @@ function openLink(link?: string) {
 }
 
 function openShop(shop: any) {
+  track('platform_shop_click', { code: shop.code, group: shop.industryGroup });
   // #ifdef H5
   // 餐饮下单统一走外卖子应用；非餐饮进入该店铺首页（显式 ?tenant=）
   if (shop.industryGroup === 'food') {
@@ -360,11 +372,34 @@ function openShop(shop: any) {
   // #endif
 }
 
+/** 金刚区点击埋点（投放效果分析） */
+function openNav(it: PlatformNavItem) {
+  track('platform_nav_click', { label: it.label, link: it.link });
+  openLink(it.link);
+}
+
+/** Banner 点击埋点：titles/索引用于后台按投放位统计 */
+function openBanner(s: PlatformBannerSlide, index: number) {
+  track('platform_banner_click', { title: s.title, link: s.link || '', index });
+  openLink(s.link);
+}
+
+/** 行业频道卡点击埋点：group 为投放统计的主维度 */
+function openChannel(c: PlatformChannelCard) {
+  track('platform_channel_click', { group: c.group, label: c.label, link: c.link });
+  openLink(c.link);
+}
+
 function onLocate() {
   uni.showToast({ title: '当前展示同城推荐', icon: 'none' });
 }
 
-onMounted(loadShops);
+onMounted(async () => {
+  await loadShops();
+  // 投放曝光：每次进入平台首页各记一条（拼接串由后台拆开统计 CTR）
+  track('platform_channel_impression', { groups: channelCards.value.map(c => c.group).join('|') });
+  track('platform_banner_impression', { titles: slides.value.map(s => s.title).join('|') });
+});
 </script>
 
 <style lang="scss" scoped>
