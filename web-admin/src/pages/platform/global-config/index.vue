@@ -344,6 +344,33 @@
 
     <view v-if="app === 'vshop'" class="card">
       <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.nearbySection') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.nearbyHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.nearbyTitleLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="nearbyTitle"
+          :placeholder="$t('platformGlobalConfig.nearbyTitlePh')"
+          @input="nearbyTitle = ($event as any).detail.value"
+        />
+      </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.nearbyMoreLinkLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="nearbyMoreLink"
+          :placeholder="$t('platformGlobalConfig.nearbyMoreLinkPh')"
+          @input="nearbyMoreLink = ($event as any).detail.value"
+        />
+      </view>
+    </view>
+
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
         <text class="sec kk-sec">{{ $t('platformGlobalConfig.hotSection') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.hotHint') }}</text>
@@ -771,6 +798,10 @@ const HOT_LIMIT_DEFAULT = 10;
 /** 猜你喜欢（defaults.platform.recommend）：区块标题 + 更多入口（链接留空不展示） */
 const recommendTitle = ref('猜你喜欢');
 const recommendMoreLink = ref('');
+/** 附近店铺（defaults.platform.nearby）：区块标题 + 「全部」入口（链接留空不展示） */
+const DEFAULT_NEARBY_MORE_LINK = '/pages/category-group/index?group=all';
+const nearbyTitle = ref('附近店铺');
+const nearbyMoreLink = ref(DEFAULT_NEARBY_MORE_LINK);
 /** 首页公告条（defaults.platform.notice）：启用 + 文案 + 排期 */
 /** 首页公告条（defaults.platform.notice）：启用 + 多条文案轮播 + 排期 */
 type NoticeItemForm = { text: string; link: string };
@@ -996,6 +1027,8 @@ function extractPlatformFromDefs() {
     hotLimit.value = String(HOT_LIMIT_DEFAULT);
     recommendTitle.value = '猜你喜欢';
     recommendMoreLink.value = '';
+    nearbyTitle.value = '附近店铺';
+    nearbyMoreLink.value = DEFAULT_NEARBY_MORE_LINK;
     noticeEnabled.value = false;
     noticeItems.value = [];
     noticeStartAt.value = '';
@@ -1031,6 +1064,9 @@ function extractPlatformFromDefs() {
   recommendTitle.value =
     typeof src.recommend?.title === 'string' && src.recommend.title ? src.recommend.title : '猜你喜欢';
   recommendMoreLink.value = typeof src.recommend?.moreLink === 'string' ? src.recommend.moreLink : '';
+  nearbyTitle.value = typeof src.nearby?.title === 'string' && src.nearby.title ? src.nearby.title : '附近店铺';
+  nearbyMoreLink.value =
+    typeof src.nearby?.moreLink === 'string' ? src.nearby.moreLink : DEFAULT_NEARBY_MORE_LINK;
   const notice = src.notice && typeof src.notice === 'object' && !Array.isArray(src.notice) ? src.notice : null;
   noticeEnabled.value = notice?.enabled === true;
   noticeItems.value = normalizeNoticeItems(notice?.items, notice?.text, notice?.link);
@@ -1055,6 +1091,7 @@ function extractPlatformFromDefs() {
   delete nextPlatform.search;
   delete nextPlatform.hot;
   delete nextPlatform.recommend;
+  delete nextPlatform.nearby;
   delete nextPlatform.notice;
   delete nextPlatform.modules;
   delete nextPlatform.modulesOrder;
@@ -1649,6 +1686,12 @@ function collectDefaults(): Record<string, any> {
     base.recommend = {
       title: recommendTitle.value.trim() || '猜你喜欢',
       ...(recommendMoreLink.value.trim() ? { moreLink: recommendMoreLink.value.trim() } : {}),
+    };
+
+    // 附近店铺：标题留空回退默认；「全部」入口链接留空则不展示入口
+    base.nearby = {
+      title: nearbyTitle.value.trim() || '附近店铺',
+      moreLink: nearbyMoreLink.value.trim(),
     };
 
     // 公告条：多条按序轮播；同时下发首条 text/link 兼容旧版 C 端，排期/启停照旧

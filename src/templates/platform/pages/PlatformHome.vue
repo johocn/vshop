@@ -160,8 +160,8 @@
     <!-- 附近店铺 -->
     <view v-if="modules.nearby" class="pf-section" :style="{ order: moduleOrderIndex.nearby }">
       <view class="pf-section__head">
-        <text class="pf-section__title">附近店铺</text>
-        <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
+        <text class="pf-section__title">{{ nearbyTitle }}</text>
+        <text v-if="nearbyMoreLink" class="pf-section__more" @click="openLink(nearbyMoreLink)">全部 ›</text>
       </view>
       <view v-if="loading" class="pf-empty">正在加载…</view>
       <view v-else-if="!nearby.length" class="pf-empty">附近暂无店铺，去外卖频道看看</view>
@@ -405,6 +405,14 @@ const hotList = computed<any[]>(() => hotProducts.value.slice(0, hotLimit.value)
 /** 猜你喜欢：标题 + 更多入口（入口链接留空时不展示） */
 const recommendTitle = computed(() => String(cfg.value.recommend?.title || '猜你喜欢').trim());
 const recommendMoreLink = computed(() => String(cfg.value.recommend?.moreLink || '').trim());
+
+/** 附近店铺：标题 + 「全部」入口（未配置 nearby 时保留默认入口；配置后链接留空则不展示） */
+const nearbyTitle = computed(() => String(cfg.value.nearby?.title || '附近店铺').trim());
+const nearbyMoreLink = computed(() => {
+  const n = cfg.value.nearby;
+  if (!n) return '/pages/category-group/index?group=all';
+  return String(n.moreLink || '').trim();
+});
 
 const ads = computed<PlatformAdItem[]>(() => {
   const now = Date.now();
