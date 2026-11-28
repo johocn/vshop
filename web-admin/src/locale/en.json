@@ -5824,6 +5824,8 @@
     "channelCardEnabled": "Enable this card",
     "channelShowCount": "Show \"N shops\" count text",
     "shopShowDistance": "Show distance on shop cards",
+    "noticeTagLabel": "Notice badge text",
+    "noticeTagPh": "Empty falls back to \"Notice\"",
     "channelCardRequired": "Please fill in the card name and link",
     "groupLeisure": "Leisure",
     "groupLife": "Life services",

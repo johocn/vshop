@@ -492,6 +492,16 @@
         <text class="sec kk-sec">{{ $t('platformGlobalConfig.noticeSection') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.noticeHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.noticeTagLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="noticeTag"
+          :placeholder="$t('platformGlobalConfig.noticeTagPh')"
+          @input="noticeTag = ($event as any).detail.value"
+        />
+      </view>
       <view class="row head shop-sub-head">
         <text class="sub-sec">{{ $t('platformGlobalConfig.noticeItemsTitle') }}</text>
         <text class="kk-add" @tap="addNoticeItem">{{ $t('platformGlobalConfig.noticeAdd') }}</text>
@@ -884,6 +894,8 @@ const nearbyMoreLink = ref(DEFAULT_NEARBY_MORE_LINK);
 type NoticeItemForm = { text: string; link: string };
 const noticeEnabled = ref(false);
 const noticeItems = ref<NoticeItemForm[]>([]);
+/** 公告左侧角标文案（defaults.platform.notice.tag；留空回退「公告」） */
+const noticeTag = ref('公告');
 const noticeStartAt = ref('');
 const noticeEndAt = ref('');
 /** 公告多条轮播间隔（秒，defaults.platform.notice.interval 存毫秒；2–10，默认 4） */
@@ -1118,6 +1130,7 @@ function extractPlatformFromDefs() {
     nearbyMoreLink.value = DEFAULT_NEARBY_MORE_LINK;
     noticeEnabled.value = false;
     noticeItems.value = [];
+    noticeTag.value = '公告';
     noticeStartAt.value = '';
     noticeEndAt.value = '';
     noticeIntervalSec.value = String(NOTICE_INTERVAL_SEC_DEFAULT);
@@ -1168,6 +1181,7 @@ function extractPlatformFromDefs() {
   const notice = src.notice && typeof src.notice === 'object' && !Array.isArray(src.notice) ? src.notice : null;
   noticeEnabled.value = notice?.enabled === true;
   noticeItems.value = normalizeNoticeItems(notice?.items, notice?.text, notice?.link);
+  noticeTag.value = typeof notice?.tag === 'string' && notice.tag ? notice.tag : '公告';
   noticeStartAt.value = typeof notice?.startAt === 'string' ? notice.startAt : '';
   noticeEndAt.value = typeof notice?.endAt === 'string' ? notice.endAt : '';
   noticeIntervalSec.value = String(
@@ -1809,6 +1823,7 @@ function collectDefaults(): Record<string, any> {
       .filter((n) => n.text);
     base.notice = {
       enabled: noticeEnabled.value,
+      tag: noticeTag.value.trim() || '公告',
       ...(noticeOut.length
         ? {
             items: noticeOut.map((n) => ({ text: n.text, ...(n.link ? { link: n.link } : {}) })),

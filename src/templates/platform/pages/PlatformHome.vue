@@ -44,7 +44,7 @@
     <view class="pf-body">
     <!-- 运营公告条：后台可配文案/链接/排期/启停，空文案或停用自动隐藏，可手动关闭 -->
     <view v-if="modules.notice && noticeVisible" class="pf-notice" :style="{ order: moduleOrderIndex.notice }">
-      <text class="pf-notice__tag">公告</text>
+      <text class="pf-notice__tag">{{ noticeTag }}</text>
       <text class="pf-notice__text" @click="openNotice">{{ noticeText }}</text>
       <text v-if="noticeLink" class="pf-notice__go" @click="openNotice">›</text>
       <text class="pf-notice__close" @click.stop="dismissNotice">×</text>
@@ -471,6 +471,11 @@ const activeNotice = computed(() => {
 const noticeVisible = computed(() => !!activeNotice.value && !noticeClosed.value);
 const noticeText = computed(() => activeNotice.value?.text ?? '');
 const noticeLink = computed(() => activeNotice.value?.link ?? '');
+/** 公告左侧角标文案（后台可配；留空回退「公告」） */
+const noticeTag = computed(() => {
+  const t = cfg.value.notice?.tag;
+  return typeof t === 'string' && t.trim() ? t.trim() : '公告';
+});
 function dismissNotice() {
   noticeClosed.value = true;
 }

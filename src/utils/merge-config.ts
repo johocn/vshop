@@ -244,6 +244,8 @@ export interface PlatformNoticeItem {
 export interface PlatformNotice {
   enabled?: boolean;
   text?: string;
+  /** 左侧角标文案（默认「公告」；留空回退默认） */
+  tag?: string;
   /** 点击跳转：站内路由 / 外链 / `/?tenant=<code>`；留空不可点击 */
   link?: string;
   /** 多条公告按序轮播；为空时回退 text/link 单条 */
