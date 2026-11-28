@@ -2344,6 +2344,9 @@
     "typeVirtual": "Virtual",
     "typeService": "Service",
     "typeHelper": "Label only for now; no shipping/stock/checkout impact",
+    "homeRecommend": "Home recommended",
+    "homeRecommendSort": "Recommend sort (higher first)",
+    "homeRecommendHelper": "Show in the platform home shop card first; if unchecked, top sellers of the last 30 days fill in",
     "profilePerVariantHint": "Shipping/payment profiles are saved per variant for multi-spec products: set them one by one in the Variants tab"
   },
   "productVariantMatrixTab": {

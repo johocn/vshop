@@ -144,6 +144,21 @@
                 <text class="pf-shop__hours">{{ s.businessHours }}</text>
               </template>
             </view>
+            <!-- 推荐商品：人工精选优先、销量自动补足；点击直达商品详情 -->
+            <view v-if="shopGoods(s).length" class="pf-shop__goods">
+              <view
+                v-for="p in shopGoods(s)"
+                :key="p.id"
+                class="pf-shop__good"
+                @click.stop="openProduct(s, p)"
+              >
+                <view class="pf-shop__good-img">
+                  <image v-if="p.image" :src="cdnImage(p.image, { width: 160 })" class="pf-shop__good-pic" mode="aspectFill" />
+                  <text v-else class="pf-shop__good-char">{{ (p.name || '?').slice(0, 1) }}</text>
+                </view>
+                <text class="pf-shop__good-price">¥{{ yuan(p.price) }}</text>
+              </view>
+            </view>
           </view>
           <text class="pf-shop__go">{{ s.industryGroup === 'food' ? '去点单' : '进店' }} ›</text>
         </view>
@@ -165,6 +180,18 @@
           <view class="pf-card__body">
             <text class="pf-card__name">{{ s.displayName }}</text>
             <text class="pf-card__sub">{{ groupLabel(s.industryGroup) }} · 同城好店</text>
+            <!-- 推荐商品：卡片内最多 2 个，点击直达商品详情 -->
+            <view v-if="shopGoods(s).length" class="pf-card__goods">
+              <view
+                v-for="p in shopGoods(s).slice(0, 2)"
+                :key="p.id"
+                class="pf-card__good"
+                @click.stop="openProduct(s, p)"
+              >
+                <image v-if="p.image" :src="cdnImage(p.image, { width: 120 })" class="pf-card__good-pic" mode="aspectFill" />
+                <text class="pf-card__good-price">¥{{ yuan(p.price) }}</text>
+              </view>
+            </view>
           </view>
         </view>
       </view>
@@ -454,6 +481,29 @@ function openShop(shop: any) {
   } else {
     window.location.href = `/?tenant=${encodeURIComponent(shop.code)}`;
   }
+  // #endif
+}
+
+/** 店铺推荐商品（服务端已按「人工精选 → 销量 → 上架顺序」排序，最多 3 个） */
+function shopGoods(s: any): any[] {
+  return Array.isArray(s?.topProducts) ? s.topProducts : [];
+}
+
+/** 价格单位分 → 元（整数不显示小数） */
+function yuan(cents: number): string {
+  const n = Number(cents) || 0;
+  return (n / 100).toFixed(n % 100 === 0 ? 0 : 2);
+}
+
+/** 首页商品直达：先切到店铺租户上下文，再进入商品详情（slug 路由） */
+function openProduct(shop: any, p: any) {
+  track('platform_shop_product_click', { code: shop.code, productId: p.id, slug: p.slug });
+  // #ifdef H5
+  if (!p?.slug) {
+    window.location.href = `/?tenant=${encodeURIComponent(shop.code)}`;
+    return;
+  }
+  window.location.href = `/?tenant=${encodeURIComponent(shop.code)}#/pkg-product/pages/detail?slug=${encodeURIComponent(p.slug)}`;
   // #endif
 }
 
@@ -751,6 +801,27 @@ onMounted(async () => {
   &__dist { font-size: 22rpx; color: #4f8cff; }
   &__hours { font-size: 22rpx; color: #999; }
   &__go { flex: 0 0 auto; font-size: 24rpx; color: #ff5a3c; }
+  &__goods { display: flex; gap: 12rpx; margin-top: 12rpx; }
+  &__good { width: 96rpx; }
+  &__good-img {
+    width: 96rpx;
+    height: 96rpx;
+    border-radius: 12rpx;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4f4f4;
+  }
+  &__good-pic { width: 100%; height: 100%; }
+  &__good-char { font-size: 28rpx; color: #bbb; }
+  &__good-price {
+    display: block;
+    margin-top: 4rpx;
+    text-align: center;
+    font-size: 20rpx;
+    color: #ff5a3c;
+  }
 }
 
 .pf-grid {
@@ -800,6 +871,17 @@ onMounted(async () => {
     white-space: nowrap;
   }
   &__sub { display: block; font-size: 20rpx; color: #999; margin-top: 8rpx; }
+  &__goods { display: flex; gap: 10rpx; margin-top: 10rpx; flex-wrap: wrap; }
+  &__good {
+    display: flex;
+    align-items: center;
+    gap: 6rpx;
+    background: #fff;
+    border-radius: 8rpx;
+    padding: 4rpx 8rpx;
+  }
+  &__good-pic { width: 40rpx; height: 40rpx; border-radius: 6rpx; }
+  &__good-price { font-size: 20rpx; color: #ff5a3c; }
 }
 
 .pf-empty {

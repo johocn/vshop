@@ -254,6 +254,9 @@ onMounted(async () => {
     videoAssetId: data.videoAssetId ?? null,
     // 商品类型回填（存量老商品为 null 时回退 physical）
     productType: data.productCustomFields?.productType ?? 'physical',
+    // 首页推荐位回填
+    homeRecommend: data.productCustomFields?.homeRecommend ?? false,
+    homeRecommendSort: data.productCustomFields?.homeRecommendSort ?? 0,
     // 归属分类：优先按 tenantCategoryRef 反解预选；找不到则 undefined（不预选不改动）
     collectionId: mappedCat?.id ?? undefined,
   };

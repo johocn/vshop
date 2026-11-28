@@ -114,6 +114,7 @@ export async function shopDiscovery(input: {
             businessStatus
             minPrice
             geo { lat lng }
+            topProducts { id name slug image price sales }
         }
         totalItems
         page

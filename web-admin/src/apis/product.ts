@@ -298,7 +298,7 @@ export interface ProductFull {
     } | null;
   }> | null;
   customFields?: { shippingProfileId?: string | null; paymentProfileId?: string | null } | null;
-  productCustomFields?: { marketingTags?: string[] | null; sellingPoint?: string | null; tenantCategoryRef?: string | null; promos?: string[] | null; services?: string[] | null; productType?: string | null } | null;
+  productCustomFields?: { marketingTags?: string[] | null; sellingPoint?: string | null; tenantCategoryRef?: string | null; promos?: string[] | null; services?: string[] | null; productType?: string | null; homeRecommend?: boolean | null; homeRecommendSort?: number | null } | null;
 }
 
 export interface ProductSaveInput {
@@ -325,6 +325,8 @@ export interface ProductSaveInput {
   collectionId?: string; // 归属分类 id：保存时经 mapProductToCollection 把商品挂入该分类 filter，建立关联
   videoAssetId?: string | null; // 商品主视频资产 id（随 customFields 落库）
   productType?: string; // 商品类型（customFields 落库；physical/virtual/service）
+  homeRecommend?: boolean; // 首页推荐商品（customFields 落库）
+  homeRecommendSort?: number; // 首页推荐排序权重（越大越靠前）
   // 多规格变体矩阵（新建落库 / 编辑同结构数值更新用）。productId 由 create/update 补齐。
   variantMatrix?: CreateVariantMatrixInput | null;
 }
@@ -344,7 +346,7 @@ export async function fetchProductFull(id: string): Promise<ProductFull> {
         name: string;
         facet?: { name: string; code: string; id: string };
       }>;
-      customFields?: { marketingTags?: string | null; sellingPoint?: string | null; tenantCategoryRef?: string | null; videoAssetId?: string | null; promos?: string | null; services?: string | null; productType?: string | null } | null;
+      customFields?: { marketingTags?: string | null; sellingPoint?: string | null; tenantCategoryRef?: string | null; videoAssetId?: string | null; promos?: string | null; services?: string | null; productType?: string | null; homeRecommend?: boolean | null; homeRecommendSort?: number | null } | null;
       translations?: Array<{ languageCode: string; name: string; slug: string; description: string }>;
       variants: Array<{
         id: string;
@@ -366,7 +368,7 @@ export async function fetchProductFull(id: string): Promise<ProductFull> {
         featuredAsset { id preview }
         assets { id preview }
         facetValues { id code name facet { id code name } }
-        customFields { marketingTags sellingPoint tenantCategoryRef videoAssetId promos services productType }
+        customFields { marketingTags sellingPoint tenantCategoryRef videoAssetId promos services productType homeRecommend homeRecommendSort }
         translations { languageCode name slug description }
         variants {
           id sku price priceWithTax stockOnHand trackInventory
@@ -431,6 +433,8 @@ export async function fetchProductFull(id: string): Promise<ProductFull> {
           promos: promos,
           services: services,
           productType: product.customFields?.productType ?? null,
+          homeRecommend: product.customFields?.homeRecommend ?? false,
+          homeRecommendSort: product.customFields?.homeRecommendSort ?? 0,
         }
       : null,
   };
@@ -723,6 +727,16 @@ async function applyBrandAndMarketing(
   }
   if (input.productType !== undefined && (input.productType ?? null) !== (prevCf?.productType ?? null)) {
     customFields.productType = input.productType;
+  }
+  // 平台首页店铺卡推荐位：布尔/整数字段，false 与 0 也需要可写回
+  if (input.homeRecommend !== undefined && !!input.homeRecommend !== !!prevCf?.homeRecommend) {
+    customFields.homeRecommend = !!input.homeRecommend;
+  }
+  if (
+    input.homeRecommendSort !== undefined &&
+    (Number(input.homeRecommendSort) || 0) !== (Number(prevCf?.homeRecommendSort) || 0)
+  ) {
+    customFields.homeRecommendSort = Number(input.homeRecommendSort) || 0;
   }
   if (input.sellingPoint !== undefined && (input.sellingPoint ?? '') !== (prevCf?.sellingPoint ?? '')) {
     updated.translations = [

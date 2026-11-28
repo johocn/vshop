@@ -110,6 +110,20 @@
           <text class="tip">{{ locale.t('productForm.typeHelper') }}</text>
         </view>
         <view class="cell row-in">
+          <text class="lbl">{{ locale.t('productForm.homeRecommend') }}</text>
+          <switch :checked="d.homeRecommend" @change="d.homeRecommend = !!($event as any).detail.value" />
+        </view>
+        <view v-if="d.homeRecommend" class="cell row-in">
+          <text class="lbl">{{ locale.t('productForm.homeRecommendSort') }}</text>
+          <input
+            class="in"
+            type="number"
+            :value="String(d.homeRecommendSort ?? 0)"
+            @input="d.homeRecommendSort = Math.trunc(Number(($event as any).detail.value) || 0)"
+          />
+        </view>
+        <text class="tip">{{ locale.t('productForm.homeRecommendHelper') }}</text>
+        <view class="cell row-in">
           <text class="lbl">{{ locale.t('productForm.onShelf') }}</text>
           <switch :checked="d.enabled" @change="onToggle" />
         </view>
@@ -204,6 +218,9 @@ interface ProductDraft {
   videoAssetId?: string | null;
   // 商品类型 physical/virtual/service（customFields 落库）
   productType: string;
+  // 平台首页店铺卡推荐位：人工精选开关与排序权重（customFields 落库）
+  homeRecommend: boolean;
+  homeRecommendSort: number;
   // 具变体矩阵：priceCents/listPriceCents 单位「分」；随保存落库（apis 的 createVariantMatrixForProduct 消费）
   variantMatrix?: VariantMatrixState;
 }
@@ -232,6 +249,8 @@ const props = defineProps<{
     collectionId?: string;
     videoAssetId?: string | null;
     productType?: string;
+    homeRecommend?: boolean;
+    homeRecommendSort?: number;
   }>;
   full?: ProductFull | null;
 }>();
@@ -257,6 +276,9 @@ const d = reactive<ProductDraft>({
   videoAssetId: props.initial?.videoAssetId ?? props.full?.videoAssetId ?? null,
   // 商品类型：新建默认实体；编辑页由 initial 回填（存量老商品回退 physical）
   productType: props.initial?.productType ?? 'physical',
+  // 首页推荐位：新建默认关闭、排序 0；编辑页由 initial 回填
+  homeRecommend: props.initial?.homeRecommend ?? false,
+  homeRecommendSort: props.initial?.homeRecommendSort ?? 0,
 });
 
 // 品牌营销 / 规格变体：编辑态用 full 反解，否则给默认初值

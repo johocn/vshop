@@ -2341,6 +2341,9 @@
     "typeVirtual": "虚拟商品",
     "typeService": "服务商品",
     "typeHelper": "首期仅标记展示，不影响运费 / 库存 / 结算",
+    "homeRecommend": "首页推荐",
+    "homeRecommendSort": "推荐排序（越大越靠前）",
+    "homeRecommendHelper": "勾选后优先展示在平台首页店铺卡推荐位；未勾选时按近 30 天销量自动补足",
     "profilePerVariantHint": "多规格商品的运费/支付档案按每个规格单独保存：请到「规格变体」为每条规格分别设置"
   },
   "productVariantMatrixTab": {
