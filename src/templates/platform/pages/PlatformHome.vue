@@ -925,6 +925,9 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
+/* 区块纵向间距统一为 $pf-gap（区块之间视觉节奏一致） */
+$pf-gap: 24rpx;
+
 .pf {
   min-height: 100vh;
   background: $bg-color;
@@ -998,7 +1001,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  margin: 20rpx 24rpx 0;
+  margin: $pf-gap 24rpx 0;
   padding: 16rpx 20rpx;
   background: #fff8f0;
   border: 1rpx solid #ffe2c7;
@@ -1030,7 +1033,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   padding: 28rpx 12rpx 8rpx;
   background: #fff;
-  margin: 20rpx 24rpx 0;
+  margin: $pf-gap 24rpx 0;
   border-radius: 24rpx;
 
   &__item {
@@ -1100,7 +1103,7 @@ onUnmounted(() => {
 
 .pf-banner {
   height: 300rpx;
-  margin: 20rpx 24rpx 0;
+  margin: $pf-gap 24rpx 0;
   border-radius: 24rpx;
   overflow: hidden;
 
@@ -1122,7 +1125,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 20rpx 24rpx 0;
+  margin: $pf-gap 24rpx 0;
 
   &__title { flex: 1; min-width: 0; margin-right: 12rpx; font-size: 32rpx; font-weight: 700; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__more { flex: 0 0 auto; font-size: 24rpx; color: #ff5a3c; white-space: nowrap; }
@@ -1153,7 +1156,7 @@ onUnmounted(() => {
 .pf-channels {
   display: flex;
   gap: 16rpx;
-  margin: 20rpx 24rpx 0;
+  margin: $pf-gap 24rpx 0;
 
   &__card {
     flex: 1;
@@ -1189,7 +1192,7 @@ onUnmounted(() => {
 }
 
 .pf-section {
-  margin: 20rpx 24rpx 0;
+  margin: $pf-gap 24rpx 0;
   background: #fff;
   border-radius: 24rpx;
   padding: 24rpx;
@@ -1235,13 +1238,14 @@ onUnmounted(() => {
     align-items: center;
     justify-content: center;
 
-    &.is-food { background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%); }
-    &.is-leisure { background: linear-gradient(135deg, #7b61ff 0%, #b44dff 100%); }
-    &.is-life { background: linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%); }
-    &.is-other { background: linear-gradient(135deg, #ffb347 0%, #ffcc33 100%); }
+    &.is-food { background: linear-gradient(135deg, #ffc08a 0%, #ff7a45 55%, #ff5a3c 100%); }
+    &.is-leisure { background: linear-gradient(135deg, #a98bff 0%, #8a5cf6 55%, #b44dff 100%); }
+    &.is-life { background: linear-gradient(135deg, #6fe3d4 0%, #22c1b0 55%, #2f80ed 100%); }
+    &.is-other { background: linear-gradient(135deg, #ffd98a 0%, #ffb347 55%, #ff9a2e 100%); }
+    box-shadow: inset 0 0 0 1rpx rgba(255, 255, 255, .22);
   }
   &__img { width: 100%; height: 100%; }
-  &__char { color: #fff; font-size: 36rpx; font-weight: 700; }
+  &__char { color: #fff; font-size: 36rpx; font-weight: 700; letter-spacing: 2rpx; text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, .16); }
   &__info { flex: 1; min-width: 0; }
   &__name {
     display: block;
