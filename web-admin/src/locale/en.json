@@ -3504,7 +3504,11 @@
     "colRevenue": "Revenue",
     "adTitle": "Ad placements",
     "colAd": "Placement",
-    "hint": "Aggregated server-side from the latest 5000 tracking events; impressions count each card shown per platform-home visit; ad placements are counted per placement."
+    "searchTitle": "Search terms",
+    "colKeyword": "Keyword",
+    "colSearch": "Searches",
+    "colZero": "No result",
+    "hint": "Aggregated server-side from the latest 5000 tracking events; impressions count each card shown per platform-home visit; ad placements are counted per placement; search terms are counted per keyword reported by the results page, with zero-result searches when neither shops nor products matched."
   },
   "campusMonitor": {
     "title": "System Monitor",

@@ -83,6 +83,15 @@ export interface PlatformAdStats {
   banners: PlatformAdBannerStat[];
   recommends: PlatformAdRecommendStat[];
   ads: PlatformAdItemStat[];
+  /** 搜索词分析：搜索次数 / 无结果次数（服务端按搜索次数降序限前 50） */
+  searches: PlatformAdSearchStat[];
+}
+
+/** 搜索词分析：关键词的搜索次数与无结果次数 */
+export interface PlatformAdSearchStat {
+  keyword: string;
+  count: number;
+  zeroCount: number;
 }
 
 export async function fetchTrackStats(): Promise<TrackEventStats> {
@@ -138,6 +147,7 @@ export async function fetchPlatformAdStats(take = 5000): Promise<PlatformAdStats
         banners { title clicks }
         recommends { module impressions clicks orders revenue }
         ads { id title impressions clicks }
+        searches { keyword count zeroCount }
       }
     }`,
     { take },

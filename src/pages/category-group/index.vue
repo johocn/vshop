@@ -176,7 +176,7 @@ import { onLoad, onReachBottom } from '@dcloudio/uni-app';
 import { shopDiscovery, platformSearchProducts } from '../../api/queries/channel';
 import { useTenantStore } from '../../stores/tenant';
 import { useSearchHistory } from '../../composables/useSearchHistory';
-import { reportError } from '../../utils/telemetry';
+import { reportError, track } from '../../utils/telemetry';
 import { cdnImage } from '../../utils/image';
 import SearchSuggest from '../../components/SearchSuggest.vue';
 
@@ -248,6 +248,8 @@ const loading = ref(false);
 const visibleCount = ref(12);
 const PAGE_SIZE = 12;
 const { list: historyList, add: addHistory, clear: clearHistory } = useSearchHistory();
+/** 同一关键词只上报一次搜索埋点（切换筛选/排序会复用关键词重新加载） */
+let reportedKeyword = '';
 /** 客户端定位（距离排序用）；失败则排序回退，不影响列表 */
 const userLoc = ref<{ lat: number; lng: number } | null>(null);
 
@@ -385,6 +387,15 @@ async function load() {
     }));
     products.value = (prod as any)?.platformSearchProducts ?? [];
     visibleCount.value = PAGE_SIZE;
+    // 搜索词分析：结果页统一上报一次，含无结果（shops/products 均为 0）
+    if (kw && kw !== reportedKeyword) {
+      reportedKeyword = kw;
+      track('platform_search', {
+        keyword: kw,
+        shops: allItems.value.length,
+        products: products.value.length,
+      });
+    }
   } catch (e) {
     allItems.value = [];
     products.value = [];

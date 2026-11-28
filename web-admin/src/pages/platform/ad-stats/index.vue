@@ -105,6 +105,23 @@
         <text v-else class="muted">{{ $t('adStats.empty') }}</text>
       </view>
 
+      <view class="card">
+        <text class="sec">{{ $t('adStats.searchTitle') }}</text>
+        <view v-if="searchRows.length">
+          <view class="trow th">
+            <text class="tname">{{ $t('adStats.colKeyword') }}</text>
+            <text class="tval">{{ $t('adStats.colSearch') }}</text>
+            <text class="tval">{{ $t('adStats.colZero') }}</text>
+          </view>
+          <view v-for="r in searchRows" :key="r.keyword" class="trow">
+            <text class="tname">{{ r.keyword }}</text>
+            <text class="tval">{{ r.count }}</text>
+            <text class="tval">{{ r.zeroCount }}</text>
+          </view>
+        </view>
+        <text v-else class="muted">{{ $t('adStats.empty') }}</text>
+      </view>
+
       <text class="hint">{{ $t('adStats.hint') }}</text>
     </template>
   </view>
@@ -141,6 +158,7 @@ const stats = ref<PlatformAdStats>({
   banners: [],
   recommends: [],
   ads: [],
+  searches: [],
 });
 
 function ctr(impressions: number, clicks: number): string {
@@ -179,7 +197,12 @@ const adRows = computed(() =>
     .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions),
 );
 
-const overallCtr = computed(() => ctr(stats.value.totalImpressions, stats.value.totalClicks));async function load() {
+const overallCtr = computed(() => ctr(stats.value.totalImpressions, stats.value.totalClicks));
+
+/** 搜索词分析：服务端已按搜索次数降序，这里仅防御性排序 */
+const searchRows = computed(() => [...stats.value.searches].sort((a, b) => b.count - a.count));
+
+async function load() {
   loading.value = true;
   err.value = '';
   try {
