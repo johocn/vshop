@@ -8,7 +8,7 @@
           <text class="pf-loc__city">{{ city }}</text>
           <text class="pf-loc__arrow">⌄</text>
         </view>
-        <text class="pf-head__title">同城精选</text>
+        <text class="pf-head__title">{{ headerTitle }}</text>
       </view>
       <view class="pf-search">
         <text class="pf-search__icon">⌕</text>
@@ -636,6 +636,9 @@ const suggestShops = computed(() =>
 
 /** 搜索框占位文案：运营可配置，留空回退默认 */
 const searchPlaceholder = computed(() => String(cfg.value.search?.placeholder || '搜索店铺、商品').trim());
+
+/** 首页顶部标题：运营可配置，留空回退「同城精选」 */
+const headerTitle = computed(() => String(cfg.value.header?.title || '同城精选').trim());
 
 /** 热门搜索：运营配置优先；留空时按行业名与店铺名自动生成（数据驱动，无需前端写死） */
 const hotKeywords = computed(() => {

@@ -65,6 +65,23 @@
 
     <view v-if="app === 'vshop'" class="card">
       <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.headerSection') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.headerHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.headerTitleLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="homeHeaderTitle"
+          :placeholder="$t('platformGlobalConfig.headerTitlePh')"
+          @input="homeHeaderTitle = ($event as any).detail.value"
+        />
+      </view>
+    </view>
+
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
         <text class="sec kk-sec">{{ $t('platformGlobalConfig.kingKongSection') }}</text>
         <text class="kk-add" @tap="addNavItem">{{ $t('platformGlobalConfig.kingKongAdd') }}</text>
       </view>
@@ -800,6 +817,8 @@ const hotMore = computed(() => hotCities.value.length - hotPreview.value.length)
 /* ---------------- 平台首页运营位（defaults.platform 下的 nav/banner/coupon/channelCards，
    均走结构化编辑，保存时并入 defaults；不进入 JSON 高级框） ---------------- */
 const navItems = ref<NavItemForm[]>([]);
+/** 首页顶部标题（defaults.platform.header.title；留空回退「同城精选」） */
+const homeHeaderTitle = ref('同城精选');
 const bannerSlides = ref<BannerSlideForm[]>([]);
 /** Banner 轮播间隔（秒，defaults.platform.banner.interval 存毫秒；2–10，默认 4） */
 const BANNER_INTERVAL_SEC_DEFAULT = 4;
@@ -1040,6 +1059,7 @@ function extractPlatformFromDefs() {
   const p = defs.value.platform;
   if (!p || typeof p !== 'object' || Array.isArray(p)) {
     navItems.value = normalizeNavItems(undefined);
+    homeHeaderTitle.value = '同城精选';
     bannerSlides.value = normalizeBannerSlides(undefined);
     bannerIntervalSec.value = String(BANNER_INTERVAL_SEC_DEFAULT);
     couponItems.value = normalizeCoupons(undefined);
@@ -1076,6 +1096,8 @@ function extractPlatformFromDefs() {
       ? src[key].items
       : undefined;
   navItems.value = normalizeNavItems(itemsOf('nav'));
+  homeHeaderTitle.value =
+    typeof src.header?.title === 'string' && src.header.title ? src.header.title : '同城精选';
   bannerSlides.value = normalizeBannerSlides(
     src.banner && typeof src.banner === 'object' && Array.isArray(src.banner.slides) ? src.banner.slides : undefined,
   );
@@ -1115,6 +1137,7 @@ function extractPlatformFromDefs() {
   platformModuleOrder.value = normalizeModuleOrder(src.modulesOrder);
 
   const nextPlatform = { ...src };
+  delete nextPlatform.header;
   delete nextPlatform.nav;
   delete nextPlatform.banner;
   delete nextPlatform.coupon;
@@ -1628,6 +1651,9 @@ function collectDefaults(): Record<string, any> {
     }, {});
     // 模块顺序：始终下发完整顺序，前台按此排列（缺失/未知 key 由前台兜底）
     base.modulesOrder = [...platformModuleOrder.value];
+
+    // 首页顶部标题：留空回退默认
+    base.header = { title: homeHeaderTitle.value.trim() || '同城精选' };
 
     const items = navItems.value
       .map((x) => ({

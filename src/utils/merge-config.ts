@@ -255,6 +255,8 @@ export interface PlatformNotice {
 }
 
 export interface PlatformPageConfig {
+  /** 首页顶部标题（定位行右侧，默认「同城精选」） */
+  header?: { title?: string };
   /** Banner：轮播条目 + 轮播间隔（毫秒，默认 4000，夹紧 2000–10000） */
   banner?: { slides?: PlatformBannerSlide[]; interval?: number };
   nav?: { items?: PlatformNavItem[] };
