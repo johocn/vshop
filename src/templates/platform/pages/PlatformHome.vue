@@ -354,10 +354,11 @@ const moduleOrderIndex = computed<Record<PlatformModuleKey, number>>(() => {
   order.forEach((k, i) => { out[k] = i; });
   return out;
 });
-/** Banner 定时上下线：未配置时间即长期有效，配置后按当前时间过滤 */
+/** Banner 定时上下线 + 启停：未配置时间即长期有效，配置后按当前时间过滤；停用不展示 */
 const slides = computed<PlatformBannerSlide[]>(() => {
   const now = Date.now();
   return (cfg.value.banner?.slides ?? []).filter((s) => {
+    if (s.enabled === false) return false;
     const start = s.startAt ? Date.parse(s.startAt) : NaN;
     const end = s.endAt ? Date.parse(s.endAt) : NaN;
     if (!Number.isNaN(start) && now < start) return false;

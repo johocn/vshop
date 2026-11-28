@@ -5782,6 +5782,7 @@
     "bannerTitleRequired": "请填写 Banner 标题",
     "bannerStartAt": "开始时间（可留空）",
     "bannerEndAt": "结束时间（可留空）",
+    "bannerEnabled": "启用该 Banner",
     "bannerTimeHint": "定时上下线：留空表示不限；开始时间需早于结束时间。",
     "bannerTimeInvalid": "Banner 开始时间需早于结束时间",
     "couponSection": "首页神券",

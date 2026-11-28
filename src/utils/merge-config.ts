@@ -175,6 +175,8 @@ export interface PlatformBannerSlide {
   startAt?: string;
   /** 投放结束时间（同上），留空表示长期有效 */
   endAt?: string;
+  /** 是否启用（默认 true；关闭后首页不展示该 Banner，配置保留便于随时恢复） */
+  enabled?: boolean;
 }
 
 export interface PlatformNavItem {

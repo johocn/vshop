@@ -5785,6 +5785,7 @@
     "bannerTitleRequired": "Please fill in the banner title",
     "bannerStartAt": "Start time (optional)",
     "bannerEndAt": "End time (optional)",
+    "bannerEnabled": "Enable this banner",
     "bannerTimeHint": "Scheduled publishing: leave blank for no limit; start must be earlier than end.",
     "bannerTimeInvalid": "Banner start time must be earlier than end time",
     "couponSection": "Home coupons",

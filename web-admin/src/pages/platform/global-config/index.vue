@@ -157,8 +157,12 @@
           <input class="in" type="datetime-local" :value="s.startAt" :placeholder="$t('platformGlobalConfig.bannerStartAt')" @input="s.startAt = ($event as any).detail.value" />
           <input class="in" type="datetime-local" :value="s.endAt" :placeholder="$t('platformGlobalConfig.bannerEndAt')" @input="s.endAt = ($event as any).detail.value" />
         </view>
+        <view class="kk-sub ad-enabled">
+          <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.bannerEnabled') }}</text>
+          <switch :checked="s.enabled" color="#4f8cff" @change="s.enabled = !!($event as any).detail.value" />
+        </view>
         <view class="os-meta">
-          <text class="os-state" :class="'is-' + scheduleState(s.startAt, s.endAt)">{{ slotStateLabel(scheduleState(s.startAt, s.endAt)) }}</text>
+          <text class="os-state" :class="'is-' + scheduleState(s.startAt, s.endAt, s.enabled)">{{ slotStateLabel(scheduleState(s.startAt, s.endAt, s.enabled)) }}</text>
           <text class="muted os-meta-hint">{{ $t('platformGlobalConfig.bannerTimeHint') }}</text>
         </view>
       </view>
@@ -588,12 +592,12 @@ const DEFAULT_NAV_ITEMS: NavItemForm[] = [
   { label: '教育培训', short: '教', image: '', link: '/pages/category-group/index?group=life&industry=education', badge: '', enabled: true },
 ];
 
-/** 运营 Banner（defaults.platform.banner.slides）；startAt/endAt 为定时上下线（留空不限） */
-type BannerSlideForm = { title: string; subtitle: string; image: string; background: string; link: string; startAt: string; endAt: string };
+/** 运营 Banner（defaults.platform.banner.slides）；startAt/endAt 为定时上下线（留空不限），enabled 为启停 */
+type BannerSlideForm = { title: string; subtitle: string; image: string; background: string; link: string; startAt: string; endAt: string; enabled: boolean };
 const DEFAULT_BANNER_SLIDES: BannerSlideForm[] = [
-  { title: '同城好店 · 一站直达', subtitle: '外卖 / 休闲 / 生活服务', image: '', background: 'linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%)', link: '', startAt: '', endAt: '' },
-  { title: '休闲娱乐 到店即享', subtitle: 'KTV · 洗浴 · 酒店民宿', image: '', background: 'linear-gradient(135deg, #7b61ff 0%, #b44dff 100%)', link: '', startAt: '', endAt: '' },
-  { title: '生活服务 上门到家', subtitle: '维修 · 家政 · 教育培训', image: '', background: 'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)', link: '', startAt: '', endAt: '' },
+  { title: '同城好店 · 一站直达', subtitle: '外卖 / 休闲 / 生活服务', image: '', background: 'linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%)', link: '', startAt: '', endAt: '', enabled: true },
+  { title: '休闲娱乐 到店即享', subtitle: 'KTV · 洗浴 · 酒店民宿', image: '', background: 'linear-gradient(135deg, #7b61ff 0%, #b44dff 100%)', link: '', startAt: '', endAt: '', enabled: true },
+  { title: '生活服务 上门到家', subtitle: '维修 · 家政 · 教育培训', image: '', background: 'linear-gradient(135deg, #17b8a6 0%, #2f80ed 100%)', link: '', startAt: '', endAt: '', enabled: true },
 ];
 
 /** 神券（defaults.platform.coupon.items）；link 为点击跳转，留空不可点击；排期/启停与其他运营位口径一致 */
@@ -781,6 +785,7 @@ function normalizeBannerSlides(raw: any): BannerSlideForm[] {
       link: x.link || '',
       startAt: x.startAt || '',
       endAt: x.endAt || '',
+      enabled: x.enabled !== false,
     }));
 }
 
@@ -839,7 +844,7 @@ function normalizeHotKeywords(raw: any): string[] {
     .slice(0, HOT_KEYWORD_LIMIT);
 }
 
-/** 投放状态：与 C 端过滤口径一致（时间留空不限；启用开关仅广告位有） */
+/** 投放状态：与 C 端过滤口径一致（时间留空不限；启停开关见 enabled） */
 type SlotState = 'live' | 'pending' | 'expired' | 'off';
 function scheduleState(startAt: string, endAt: string, enabled = true): SlotState {
   if (!enabled) return 'off';
@@ -1049,7 +1054,7 @@ function onNavDragEnd() {
 function addBannerSlide() {
   bannerSlides.value = [
     ...bannerSlides.value,
-    { title: '新 Banner', subtitle: '', image: '', background: DEFAULT_BANNER_BG, link: '', startAt: '', endAt: '' },
+    { title: '新 Banner', subtitle: '', image: '', background: DEFAULT_BANNER_BG, link: '', startAt: '', endAt: '', enabled: true },
   ];
 }
 
@@ -1425,6 +1430,7 @@ function collectDefaults(): Record<string, any> {
         ...(s.link.trim() ? { link: s.link.trim() } : {}),
         ...(s.startAt ? { startAt: s.startAt } : {}),
         ...(s.endAt ? { endAt: s.endAt } : {}),
+        ...(s.enabled ? {} : { enabled: false }),
       }))
       .filter((s) => s.title);
     base.banner = { slides };
