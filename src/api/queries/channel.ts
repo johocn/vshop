@@ -153,6 +153,28 @@ export async function platformHotProducts(limit = 10) {
     }`, { limit });
 }
 
+/** 平台站内商品搜索：按商品名跨店模糊匹配（仅官方店铺），带所属店铺信息 */
+export async function platformSearchProducts(input: {
+    keyword: string;
+    group?: string;
+    industry?: string;
+    limit?: number;
+}) {
+    const client = getBootstrapClient();
+    return client.request(`query PlatformSearchProducts(
+        $keyword: String!, $group: String, $industry: String, $limit: Int
+    ) {
+        platformSearchProducts(keyword: $keyword, group: $group, industry: $industry, limit: $limit) {
+            id name slug image price sales shopCode shopName
+        }
+    }`, {
+        keyword: input.keyword,
+        group: input.group ?? null,
+        industry: input.industry ?? null,
+        limit: input.limit ?? 20,
+    });
+}
+
 export async function getShopTemplate(app: string) {
     const client = getBootstrapClient();
     return client.request(`query GetShopTemplate($app: String!) {

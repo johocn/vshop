@@ -17,7 +17,7 @@
           class="pf-search__input"
           type="text"
           confirm-type="search"
-          placeholder="搜索店铺、行业"
+          placeholder="搜索店铺、商品"
           placeholder-class="pf-search__ph"
           @focus="searchFocused = true"
           @blur="onSearchBlur"

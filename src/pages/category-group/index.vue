@@ -10,7 +10,7 @@
           class="cg-search__input"
           type="text"
           confirm-type="search"
-          placeholder="搜索店铺"
+          placeholder="搜索店铺、商品"
           placeholder-class="cg-search__ph"
           @focus="searchFocused = true"
           @blur="onSearchBlur"
@@ -112,6 +112,26 @@
       >{{ o.label }}</text>
     </view>
 
+    <!-- 商品结果（有关键词时展示，按店铺分组；点击直达商品详情） -->
+    <view v-if="keyword.trim() && productGroups.length" class="cg-goods">
+      <view v-for="g in productGroups" :key="g.shopCode" class="cg-goods__group">
+        <view class="cg-goods__head">
+          <text class="cg-goods__shop">{{ g.shopName }}</text>
+          <text class="cg-goods__enter" @click="openShopByCode(g)">进店 ›</text>
+        </view>
+        <view class="cg-goods__grid">
+          <view v-for="p in g.items" :key="p.id" class="cg-goods__item" @click="openProduct(p)">
+            <view class="cg-goods__cover">
+              <image v-if="p.image" :src="cdnImage(p.image, { width: 240 })" class="cg-goods__img" mode="aspectFill" />
+              <text v-else class="cg-goods__char">{{ (p.name || '?').slice(0, 1) }}</text>
+            </view>
+            <text class="cg-goods__name">{{ p.name }}</text>
+            <text class="cg-goods__price">¥{{ yuan(p.price) }}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <!-- 列表（定位可用时展示距离；评分/起送价有数据才展示） -->
     <view v-if="items.length" class="cg-list">
       <view v-for="s in items" :key="s.code" class="cg-shop" @click="openShop(s)">
@@ -143,7 +163,9 @@
     </view>
 
     <view v-if="loading" class="cg-empty">正在加载…</view>
-    <view v-else-if="!items.length" class="cg-empty">该筛选下暂无店铺</view>
+    <view v-else-if="!items.length" class="cg-empty">
+      {{ keyword.trim() ? (productGroups.length ? '店铺结果为空，可查看上方商品结果' : '暂无匹配店铺') : '该筛选下暂无店铺' }}
+    </view>
     <view v-else-if="finished" class="cg-end">— 已经到底啦 —</view>
   </view>
 </template>
@@ -151,10 +173,11 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { onLoad, onReachBottom } from '@dcloudio/uni-app';
-import { shopDiscovery } from '../../api/queries/channel';
+import { shopDiscovery, platformSearchProducts } from '../../api/queries/channel';
 import { useTenantStore } from '../../stores/tenant';
 import { useSearchHistory } from '../../composables/useSearchHistory';
 import { reportError } from '../../utils/telemetry';
+import { cdnImage } from '../../utils/image';
 import SearchSuggest from '../../components/SearchSuggest.vue';
 
 const TABS = [
@@ -219,6 +242,8 @@ const ratingFilter = ref('');
 /** 搜索建议面板：聚焦时展示（失焦延迟收起，保证建议项点击能命中） */
 const searchFocused = ref(false);
 const allItems = ref<any[]>([]);
+/** 商品搜索结果（仅关键词非空时请求；按店铺分组展示在店铺列表上方） */
+const products = ref<any[]>([]);
 const loading = ref(false);
 const visibleCount = ref(12);
 const PAGE_SIZE = 12;
@@ -304,32 +329,65 @@ const items = computed(() => filtered.value.slice(0, visibleCount.value));
 const total = computed(() => filtered.value.length);
 const finished = computed(() => visibleCount.value >= filtered.value.length);
 
+/** 商品结果按店铺聚合：同店商品归到一组，组内保持服务端排序 */
+const productGroups = computed(() => {
+  const map = new Map<string, { shopCode: string; shopName: string; items: any[] }>();
+  for (const p of products.value) {
+    const key = String(p.shopCode || '');
+    if (!key) continue;
+    let g = map.get(key);
+    if (!g) {
+      g = { shopCode: key, shopName: p.shopName || key, items: [] };
+      map.set(key, g);
+    }
+    g.items.push(p);
+  }
+  return [...map.values()];
+});
+
 async function load() {
   if (loading.value) return;
   loading.value = true;
   const price = PRICE_OPTS.find((o) => o.key === priceRange.value);
+  const kw = keyword.value.trim();
   try {
-    const res: any = await shopDiscovery({
-      group: group.value,
-      industry: industry.value || undefined,
-      keyword: keyword.value.trim() || undefined,
-      // 距离排序在客户端完成，服务端按 recommend 拉取全量候选
-      sort: sort.value === 'name' ? 'name' : 'recommend',
-      page: 1,
-      pageSize: 50,
-      // 价格/评分走服务端过滤：结果数与分页统计保持一致
-      priceMin: price?.min,
-      priceMax: price?.max,
-      minRating: ratingFilter.value ? Number(ratingFilter.value) : undefined,
-    });
-    const data = res?.shopDiscovery;
+    // 店铺结果与商品结果并行请求；商品搜索失败只影响商品区块，不影响店铺列表
+    const [res, prod] = await Promise.all([
+      shopDiscovery({
+        group: group.value,
+        industry: industry.value || undefined,
+        keyword: keyword.value.trim() || undefined,
+        // 距离排序在客户端完成，服务端按 recommend 拉取全量候选
+        sort: sort.value === 'name' ? 'name' : 'recommend',
+        page: 1,
+        pageSize: 50,
+        // 价格/评分走服务端过滤：结果数与分页统计保持一致
+        priceMin: price?.min,
+        priceMax: price?.max,
+        minRating: ratingFilter.value ? Number(ratingFilter.value) : undefined,
+      }),
+      kw
+        ? platformSearchProducts({
+            keyword: kw,
+            group: group.value,
+            industry: industry.value || undefined,
+            limit: 20,
+          }).catch((e) => {
+            reportError(e);
+            return null;
+          })
+        : Promise.resolve(null),
+    ]);
+    const data: any = res?.shopDiscovery;
     allItems.value = (data?.items ?? []).map((s: any) => ({
       ...s,
       displayName: s.name || (s.isDefault ? '平台自营店' : s.code),
     }));
+    products.value = (prod as any)?.platformSearchProducts ?? [];
     visibleCount.value = PAGE_SIZE;
   } catch (e) {
     allItems.value = [];
+    products.value = [];
     // 分类页加载失败纳入错误监控（此前静默吞掉）
     reportError(e);
   } finally {
@@ -443,6 +501,28 @@ function openShop(shop: any) {
     window.location.href = `/?tenant=${encodeURIComponent(shop.code)}`;
   }
   // #endif
+}
+
+/** 价格单位分 → 元（整数不显示小数，与平台首页一致） */
+function yuan(cents: number): string {
+  const n = Number(cents) || 0;
+  return (n / 100).toFixed(n % 100 === 0 ? 0 : 2);
+}
+
+/** 商品直达：带所属店铺上下文进入商品详情（slug 路由；无 slug 时回退店铺首页） */
+function openProduct(p: any) {
+  // #ifdef H5
+  if (!p?.slug) {
+    window.location.href = `/?tenant=${encodeURIComponent(p.shopCode)}`;
+    return;
+  }
+  window.location.href = `/?tenant=${encodeURIComponent(p.shopCode)}#/pkg-product/pages/detail?slug=${encodeURIComponent(p.slug)}`;
+  // #endif
+}
+
+/** 商品分组头部「进店」：复用店铺跳转逻辑 */
+function openShopByCode(g: any) {
+  openShop({ code: g.shopCode });
 }
 
 function redirectWaimai() {
@@ -633,6 +713,63 @@ onReachBottom(() => {
     border-radius: 999rpx;
 
     &.on { color: #fff; background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%); font-weight: 600; }
+  }
+}
+
+.cg-goods {
+  margin: 20rpx 24rpx 0;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 4rpx 24rpx 8rpx;
+
+  &__group {
+    padding-top: 16rpx;
+    border-bottom: 1rpx solid #f5f5f5;
+
+    &:last-child { border-bottom: none; }
+  }
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8rpx 0;
+  }
+  &__shop { font-size: 26rpx; font-weight: 600; color: #222; }
+  &__enter { font-size: 22rpx; color: #ff5a3c; }
+  &__grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16rpx;
+    padding-bottom: 16rpx;
+  }
+  &__item { width: calc((100% - 32rpx) / 3); }
+  &__cover {
+    width: 100%;
+    height: 160rpx;
+    border-radius: 14rpx;
+    overflow: hidden;
+    background: #f5f6f8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  &__img { width: 100%; height: 100%; }
+  &__char { color: #bbb; font-size: 40rpx; font-weight: 700; }
+  &__name {
+    display: block;
+    margin-top: 8rpx;
+    font-size: 22rpx;
+    color: #333;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__price {
+    display: block;
+    margin-top: 4rpx;
+    font-size: 24rpx;
+    color: #ff5a3c;
+    font-weight: 600;
   }
 }
 
