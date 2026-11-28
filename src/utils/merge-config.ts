@@ -255,7 +255,8 @@ export interface PlatformNotice {
 }
 
 export interface PlatformPageConfig {
-  banner?: { slides?: PlatformBannerSlide[] };
+  /** Banner：轮播条目 + 轮播间隔（毫秒，默认 4000，夹紧 2000–10000） */
+  banner?: { slides?: PlatformBannerSlide[]; interval?: number };
   nav?: { items?: PlatformNavItem[] };
   /** 神券位：标题 + 更多入口（留空不展示该入口）+ 券列表（空列表自动隐藏区块） */
   coupon?: { title?: string; moreLink?: string; items?: PlatformCouponItem[] };

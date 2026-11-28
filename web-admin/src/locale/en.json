@@ -5775,6 +5775,8 @@
     "hotCitySaved": "Hot cities saved",
     "bannerSection": "Home banners",
     "bannerHint": "Carousel at the top of the platform home. Uses the image when set, otherwise falls back to the gradient.",
+    "bannerIntervalLabel": "Carousel interval (sec)",
+    "bannerIntervalHint": "2–10 seconds, default 4; no carousel with a single banner.",
     "bannerAdd": "Add banner",
     "bannerEmpty": "No banners; the carousel is hidden on the home page when empty",
     "bannerTitle": "Title",

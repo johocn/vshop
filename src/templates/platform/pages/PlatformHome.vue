@@ -83,7 +83,7 @@
       :style="{ order: moduleOrderIndex.banner }"
       autoplay
       circular
-      :interval="4000"
+      :interval="bannerInterval"
       :indicator-dots="slides.length > 1"
       indicator-color="rgba(255,255,255,.4)"
       indicator-active-color="#ffffff"
@@ -372,6 +372,11 @@ const slides = computed<PlatformBannerSlide[]>(() => {
     if (!Number.isNaN(end) && now > end) return false;
     return true;
   });
+});
+/** Banner 轮播间隔：后台可配（毫秒），非法回退 4000，夹紧 2000–10000 */
+const bannerInterval = computed(() => {
+  const n = Math.floor(Number(cfg.value.banner?.interval));
+  return Number.isFinite(n) && n > 0 ? Math.min(10000, Math.max(2000, n)) : 4000;
 });
 /** 金刚区：过滤显式关闭的入口（enabled=false），配置保留在后台便于随时恢复 */
 const navItems = computed<PlatformNavItem[]>(() =>

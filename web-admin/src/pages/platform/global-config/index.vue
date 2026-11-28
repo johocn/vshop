@@ -123,6 +123,16 @@
         <text class="kk-add" @tap="addBannerSlide">{{ $t('platformGlobalConfig.bannerAdd') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.bannerHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.bannerIntervalLabel') }}</text>
+        <input
+          class="in"
+          type="number"
+          :value="bannerIntervalSec"
+          @input="bannerIntervalSec = ($event as any).detail.value"
+        />
+        <text class="muted">{{ $t('platformGlobalConfig.bannerIntervalHint') }}</text>
+      </view>
       <text v-if="!bannerSlides.length" class="muted">{{ $t('platformGlobalConfig.bannerEmpty') }}</text>
       <view v-for="(s, i) in bannerSlides" :key="i" class="kk-row">
         <view class="kk-line">
@@ -791,6 +801,9 @@ const hotMore = computed(() => hotCities.value.length - hotPreview.value.length)
    均走结构化编辑，保存时并入 defaults；不进入 JSON 高级框） ---------------- */
 const navItems = ref<NavItemForm[]>([]);
 const bannerSlides = ref<BannerSlideForm[]>([]);
+/** Banner 轮播间隔（秒，defaults.platform.banner.interval 存毫秒；2–10，默认 4） */
+const BANNER_INTERVAL_SEC_DEFAULT = 4;
+const bannerIntervalSec = ref(String(BANNER_INTERVAL_SEC_DEFAULT));
 const couponItems = ref<CouponForm[]>([]);
 /** 神券位标题与「更多」入口（defaults.platform.coupon.title/moreLink） */
 const couponTitle = ref('神券');
@@ -1028,6 +1041,7 @@ function extractPlatformFromDefs() {
   if (!p || typeof p !== 'object' || Array.isArray(p)) {
     navItems.value = normalizeNavItems(undefined);
     bannerSlides.value = normalizeBannerSlides(undefined);
+    bannerIntervalSec.value = String(BANNER_INTERVAL_SEC_DEFAULT);
     couponItems.value = normalizeCoupons(undefined);
     couponTitle.value = '神券';
     couponMoreLink.value = '';
@@ -1065,6 +1079,7 @@ function extractPlatformFromDefs() {
   bannerSlides.value = normalizeBannerSlides(
     src.banner && typeof src.banner === 'object' && Array.isArray(src.banner.slides) ? src.banner.slides : undefined,
   );
+  bannerIntervalSec.value = String(clampInt(String(Math.round(Number(src.banner?.interval) / 1000)), BANNER_INTERVAL_SEC_DEFAULT, 2, 10));
   couponItems.value = normalizeCoupons(itemsOf('coupon'));
   couponTitle.value = typeof src.coupon?.title === 'string' && src.coupon.title ? src.coupon.title : '神券';
   couponMoreLink.value = typeof src.coupon?.moreLink === 'string' ? src.coupon.moreLink : '';
@@ -1638,7 +1653,7 @@ function collectDefaults(): Record<string, any> {
         ...(s.enabled ? {} : { enabled: false }),
       }))
       .filter((s) => s.title);
-    base.banner = { slides };
+    base.banner = { slides, interval: clampInt(bannerIntervalSec.value, BANNER_INTERVAL_SEC_DEFAULT, 2, 10) * 1000 };
 
     base.coupon = {
       ...(couponTitle.value.trim() ? { title: couponTitle.value.trim() } : {}),

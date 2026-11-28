@@ -5772,6 +5772,8 @@
     "hotCitySaved": "热门城市已保存",
     "bannerSection": "首页 Banner",
     "bannerHint": "平台聚合首页顶部轮播；有图用图，无图回退渐变背景色。",
+    "bannerIntervalLabel": "轮播间隔（秒）",
+    "bannerIntervalHint": "2–10 秒，默认 4 秒；仅一张 Banner 时不轮播。",
     "bannerAdd": "添加 Banner",
     "bannerEmpty": "暂无 Banner；清空后首页不显示轮播",
     "bannerTitle": "标题",
