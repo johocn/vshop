@@ -149,6 +149,20 @@ export type HomeLayout = (typeof KNOWN_LAYOUTS)[number];
 export const PLATFORM_GROUPS = ['food', 'leisure', 'life', 'other'] as const;
 export type PlatformGroup = (typeof PLATFORM_GROUPS)[number];
 
+/** 平台首页可显隐的区块 key（运营可整体下架某一区块，未配置视为显示） */
+export const PLATFORM_MODULE_KEYS = [
+  'notice',
+  'nav',
+  'banner',
+  'coupon',
+  'ad',
+  'channels',
+  'nearby',
+  'hot',
+  'recommend',
+] as const;
+export type PlatformModuleKey = (typeof PLATFORM_MODULE_KEYS)[number];
+
 export interface PlatformBannerSlide {
   title: string;
   subtitle?: string;
@@ -242,6 +256,8 @@ export interface PlatformPageConfig {
     /** 运营屏蔽店铺 code 列表：从「附近店铺」「猜你喜欢」中过滤掉 */
     hidden?: string[];
   };
+  /** 首页模块显示开关：false 隐藏对应区块；未配置视为显示（仅控制整块显隐，不改变块内数据） */
+  modules?: Partial<Record<PlatformModuleKey, boolean>>;
 }
 
 /** L0：平台首页内建默认（无任何后台配置时即按此渲染） */
@@ -283,6 +299,17 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
   ad: { title: '精选推广', items: [] },
   search: { hotKeywords: [] },
   notice: { enabled: false, text: '' },
+  modules: {
+    notice: true,
+    nav: true,
+    banner: true,
+    coupon: true,
+    ad: true,
+    channels: true,
+    nearby: true,
+    hot: true,
+    recommend: true,
+  },
 };
 
 /** 平台首页五级合并：L0 内建 ← L1 defaults.platform ← L2 pages.platform ← L3 platformContent */

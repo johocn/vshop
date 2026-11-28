@@ -41,7 +41,7 @@
     </view>
 
     <!-- 运营公告条：后台可配文案/链接/排期/启停，空文案或停用自动隐藏，可手动关闭 -->
-    <view v-if="noticeVisible" class="pf-notice">
+    <view v-if="modules.notice && noticeVisible" class="pf-notice">
       <text class="pf-notice__tag">公告</text>
       <text class="pf-notice__text" @click="openNotice">{{ noticeText }}</text>
       <text v-if="noticeLink" class="pf-notice__go" @click="openNotice">›</text>
@@ -49,7 +49,7 @@
     </view>
 
     <!-- 金刚区（L0 内建 ← L1 ← L2 ← L3 合并） -->
-    <view v-if="navItems.length" class="pf-nav">
+    <view v-if="modules.nav && navItems.length" class="pf-nav">
       <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openNav(it)">
         <view class="pf-nav__icon" :style="iconStyle(i)">
           <!-- 首字垫底：图片加载前/失败时都有可见图标，加载成功后图片渐显覆盖 -->
@@ -72,7 +72,7 @@
 
     <!-- Banner -->
     <swiper
-      v-if="slides.length"
+      v-if="modules.banner && slides.length"
       class="pf-banner"
       autoplay
       circular
@@ -93,7 +93,7 @@
     </swiper>
 
     <!-- 神券 -->
-    <view v-if="coupons.length" class="pf-coupon">
+    <view v-if="modules.coupon && coupons.length" class="pf-coupon">
       <view v-for="(c, i) in coupons" :key="i" class="pf-coupon__item" @click="openCoupon(c)">
         <text class="pf-coupon__amount">{{ c.amount }}</text>
         <view class="pf-coupon__meta">
@@ -105,7 +105,7 @@
     </view>
 
     <!-- 精选推广（首页广告位投放：按排期/启停过滤，点击埋点进入后台投放统计） -->
-    <view v-if="ads.length" class="pf-section">
+    <view v-if="modules.ad && ads.length" class="pf-section">
       <view class="pf-section__head">
         <text class="pf-section__title">{{ adTitle }}</text>
       </view>
@@ -127,7 +127,7 @@
     </view>
 
     <!-- 三行业频道卡（餐饮不建卡，统一走外卖入口；空分组自动隐藏） -->
-    <view v-if="channelCards.length" class="pf-channels">
+    <view v-if="modules.channels && channelCards.length" class="pf-channels">
       <view
         v-for="c in channelCards"
         :key="c.group"
@@ -145,7 +145,7 @@
     </view>
 
     <!-- 附近店铺 -->
-    <view class="pf-section">
+    <view v-if="modules.nearby" class="pf-section">
       <view class="pf-section__head">
         <text class="pf-section__title">附近店铺</text>
         <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
@@ -197,7 +197,7 @@
     </view>
 
     <!-- 今日热销（跨店商品流，按近 30 天销量排序） -->
-    <view v-if="hotProducts.length" class="pf-section">
+    <view v-if="modules.hot && hotProducts.length" class="pf-section">
       <view class="pf-section__head">
         <text class="pf-section__title">今日热销</text>
         <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
@@ -224,7 +224,7 @@
     </view>
 
     <!-- 猜你喜欢 -->
-    <view class="pf-section">
+    <view v-if="modules.recommend" class="pf-section">
       <view class="pf-section__head">
         <text class="pf-section__title">猜你喜欢</text>
       </view>
@@ -269,6 +269,7 @@ import { rememberRecommendClick } from '../../../utils/recommend-attribution';
 import { cdnImage } from '../../../utils/image';
 import { useSearchHistory } from '../../../composables/useSearchHistory';
 import SearchSuggest from '../../../components/SearchSuggest.vue';
+import { PLATFORM_MODULE_KEYS } from '../../../utils/merge-config';
 import type {
   PlatformPageConfig,
   PlatformBannerSlide,
@@ -277,6 +278,7 @@ import type {
   PlatformCouponItem,
   PlatformChannelCard,
   PlatformGroup,
+  PlatformModuleKey,
 } from '../../../utils/merge-config';
 
 const store = useTenantStore();
@@ -324,6 +326,13 @@ const ICON_BACKGROUNDS = [
 ];
 
 const cfg = computed<PlatformPageConfig>(() => store.platformConfig || {});
+/** 模块显示开关：未配置视为显示（运营关闭后整块不渲染，块内数据与排期逻辑不变） */
+const modules = computed<Record<PlatformModuleKey, boolean>>(() => {
+  const raw = cfg.value.modules || {};
+  const out = {} as Record<PlatformModuleKey, boolean>;
+  for (const k of PLATFORM_MODULE_KEYS) out[k] = raw[k] !== false;
+  return out;
+});
 /** Banner 定时上下线：未配置时间即长期有效，配置后按当前时间过滤 */
 const slides = computed<PlatformBannerSlide[]>(() => {
   const now = Date.now();

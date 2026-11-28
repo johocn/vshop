@@ -323,6 +323,19 @@
 
     <view v-if="app === 'vshop'" class="card">
       <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.modulesSection') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.modulesHint') }}</text>
+      <view class="mod-grid">
+        <view v-for="k in PLATFORM_MODULE_KEYS" :key="k" class="mod-row">
+          <text class="mod-lbl">{{ $t('platformGlobalConfig.' + MODULE_LABEL_KEY[k]) }}</text>
+          <switch :checked="platformModules[k]" color="#4f8cff" @change="platformModules[k] = !!($event as any).detail.value" />
+        </view>
+      </view>
+    </view>
+
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
         <text class="sec kk-sec">{{ $t('platformGlobalConfig.noticeSection') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.noticeHint') }}</text>
@@ -641,6 +654,42 @@ const shopPinned = ref<string[]>([]);
 const shopHidden = ref<string[]>([]);
 /** 店铺候选（渠道列表 code + 店名）；加载失败时回退手动输入 code */
 const tenantShops = ref<{ code: string; name: string }[]>([]);
+/** 首页模块显示开关（defaults.platform.modules）：关闭后前台整块隐藏，未配置默认显示 */
+const PLATFORM_MODULE_KEYS = [
+  'notice',
+  'nav',
+  'banner',
+  'coupon',
+  'ad',
+  'channels',
+  'nearby',
+  'hot',
+  'recommend',
+] as const;
+type PlatformModuleKey = (typeof PLATFORM_MODULE_KEYS)[number];
+const MODULE_LABEL_KEY: Record<PlatformModuleKey, string> = {
+  notice: 'moduleNotice',
+  nav: 'moduleNav',
+  banner: 'moduleBanner',
+  coupon: 'moduleCoupon',
+  ad: 'moduleAd',
+  channels: 'moduleChannels',
+  nearby: 'moduleNearby',
+  hot: 'moduleHot',
+  recommend: 'moduleRecommend',
+};
+function allModulesOn(): Record<PlatformModuleKey, boolean> {
+  const out = {} as Record<PlatformModuleKey, boolean>;
+  for (const k of PLATFORM_MODULE_KEYS) out[k] = true;
+  return out;
+}
+const platformModules = ref<Record<PlatformModuleKey, boolean>>(allModulesOn());
+/** 仅 false 视为关闭；缺省/其他值一律显示（与 C 端 modules[k] !== false 口径一致） */
+function normalizeModules(raw: any): Record<PlatformModuleKey, boolean> {
+  const out = {} as Record<PlatformModuleKey, boolean>;
+  for (const k of PLATFORM_MODULE_KEYS) out[k] = !(raw && raw[k] === false);
+  return out;
+}
 
 function normalizeNavItems(raw: any): NavItemForm[] {
   if (raw === undefined) return DEFAULT_NAV_ITEMS.map((x) => ({ ...x }));
@@ -760,6 +809,7 @@ function extractPlatformFromDefs() {
     noticeEndAt.value = '';
     shopPinned.value = [];
     shopHidden.value = [];
+    platformModules.value = normalizeModules(undefined);
     return;
   }
   const src = p as Record<string, any>;
@@ -784,6 +834,7 @@ function extractPlatformFromDefs() {
   noticeEndAt.value = typeof notice?.endAt === 'string' ? notice.endAt : '';
   shopPinned.value = normalizeShopCodes(src.shop?.pinned);
   shopHidden.value = normalizeShopCodes(src.shop?.hidden);
+  platformModules.value = normalizeModules(src.modules);
 
   const nextPlatform = { ...src };
   delete nextPlatform.nav;
@@ -793,6 +844,7 @@ function extractPlatformFromDefs() {
   delete nextPlatform.ad;
   delete nextPlatform.search;
   delete nextPlatform.notice;
+  delete nextPlatform.modules;
   if (Object.keys(nextPlatform).length) {
     defs.value = { ...defs.value, platform: nextPlatform };
   } else {
@@ -1268,6 +1320,12 @@ function collectDefaults(): Record<string, any> {
     ? { ...defaults.platform }
     : {};
   if (app.value === 'vshop') {
+    // 模块显示开关：仅落关闭项（默认显示），与 L0 全开默认及 C 端 `modules[k] !== false` 口径一致
+    base.modules = PLATFORM_MODULE_KEYS.reduce<Record<string, boolean>>((acc, k) => {
+      if (!platformModules.value[k]) acc[k] = false;
+      return acc;
+    }, {});
+
     const items = navItems.value
       .map((x) => ({
         label: x.label.trim(),
@@ -1819,6 +1877,11 @@ async function genPreview() {
 .os-state.is-expired { background: #f2f3f7; color: #8a94a6; }
 .os-state.is-off { background: #fff1f0; color: #e64340; }
 .os-meta-hint { flex: 1; min-width: 0; margin-bottom: 0; }
+
+/* 首页模块显示开关（9 个区块的显隐） */
+.mod-grid { display: flex; flex-wrap: wrap; margin: 8rpx -8rpx 0; }
+.mod-row { flex: 0 0 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 12rpx 8rpx; }
+.mod-lbl { font-size: 26rpx; color: #333; }
 
 /* 首页店铺运营干预（置顶 / 屏蔽） */
 .shop-sub-head { margin-top: 16rpx; margin-bottom: 12rpx; }
