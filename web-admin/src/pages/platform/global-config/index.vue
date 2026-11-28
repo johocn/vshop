@@ -356,17 +356,27 @@
         <text class="sec kk-sec">{{ $t('platformGlobalConfig.noticeSection') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.noticeHint') }}</text>
+      <view class="row head shop-sub-head">
+        <text class="sub-sec">{{ $t('platformGlobalConfig.noticeItemsTitle') }}</text>
+        <text class="kk-add" @tap="addNoticeItem">{{ $t('platformGlobalConfig.noticeAdd') }}</text>
+      </view>
+      <text v-if="!noticeItems.length" class="muted">{{ $t('platformGlobalConfig.noticeEmpty') }}</text>
+      <view v-for="(n, i) in noticeItems" :key="i" class="kk-row">
+        <view class="kk-line">
+          <view class="kk-main">
+            <input class="in" type="text" :value="n.text" :placeholder="$t('platformGlobalConfig.noticeTextPh')" @input="n.text = ($event as any).detail.value" />
+            <input class="in" type="text" :value="n.link" :placeholder="$t('platformGlobalConfig.noticeLinkPh')" @input="n.link = ($event as any).detail.value" />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="moveNoticeItem(i, -1)">↑</text>
+            <text class="kk-op" @tap="moveNoticeItem(i, 1)">↓</text>
+            <text class="kk-op" @tap="removeNoticeItem(i)">✕</text>
+          </view>
+        </view>
+      </view>
       <view class="kk-sub ad-enabled">
         <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.noticeEnabled') }}</text>
         <switch :checked="noticeEnabled" color="#4f8cff" @change="noticeEnabled = !!($event as any).detail.value" />
-      </view>
-      <view class="field">
-        <text class="label">{{ $t('platformGlobalConfig.noticeText') }}</text>
-        <input class="in" type="text" :value="noticeText" :placeholder="$t('platformGlobalConfig.noticeTextPh')" @input="noticeText = ($event as any).detail.value" />
-      </view>
-      <view class="field">
-        <text class="label">{{ $t('platformGlobalConfig.noticeLink') }}</text>
-        <input class="in" type="text" :value="noticeLink" :placeholder="$t('platformGlobalConfig.noticeLinkPh')" @input="noticeLink = ($event as any).detail.value" />
       </view>
       <view class="kk-sub">
         <input class="in" type="datetime-local" :value="noticeStartAt" :placeholder="$t('platformGlobalConfig.bannerStartAt')" @input="noticeStartAt = ($event as any).detail.value" />
@@ -676,9 +686,10 @@ const adItems = ref<AdItemForm[]>([]);
 const hotKeywords = ref<string[]>([]);
 const HOT_KEYWORD_LIMIT = 10;
 /** 首页公告条（defaults.platform.notice）：启用 + 文案 + 排期 */
+/** 首页公告条（defaults.platform.notice）：启用 + 多条文案轮播 + 排期 */
+type NoticeItemForm = { text: string; link: string };
 const noticeEnabled = ref(false);
-const noticeText = ref('');
-const noticeLink = ref('');
+const noticeItems = ref<NoticeItemForm[]>([]);
 const noticeStartAt = ref('');
 const noticeEndAt = ref('');
 /** 首页店铺运营干预（defaults.platform.shop.pinned/hidden）：置顶顺序 + 屏蔽列表 */
@@ -844,6 +855,17 @@ function normalizeHotKeywords(raw: any): string[] {
     .slice(0, HOT_KEYWORD_LIMIT);
 }
 
+/** 公告多条：优先 items；老配置只有 text/link 时收敛为单条 */
+function normalizeNoticeItems(raw: any, fallbackText?: any, fallbackLink?: any): NoticeItemForm[] {
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((x) => x && typeof x === 'object' && typeof x.text === 'string')
+      .map((x) => ({ text: x.text, link: typeof x.link === 'string' ? x.link : '' }));
+  }
+  const text = typeof fallbackText === 'string' ? fallbackText : '';
+  return text ? [{ text, link: typeof fallbackLink === 'string' ? fallbackLink : '' }] : [];
+}
+
 /** 投放状态：与 C 端过滤口径一致（时间留空不限；启停开关见 enabled） */
 type SlotState = 'live' | 'pending' | 'expired' | 'off';
 function scheduleState(startAt: string, endAt: string, enabled = true): SlotState {
@@ -877,8 +899,7 @@ function extractPlatformFromDefs() {
     adItems.value = [];
     hotKeywords.value = [];
     noticeEnabled.value = false;
-    noticeText.value = '';
-    noticeLink.value = '';
+    noticeItems.value = [];
     noticeStartAt.value = '';
     noticeEndAt.value = '';
     shopPinned.value = [];
@@ -905,8 +926,7 @@ function extractPlatformFromDefs() {
   hotKeywords.value = normalizeHotKeywords(src.search?.hotKeywords);
   const notice = src.notice && typeof src.notice === 'object' && !Array.isArray(src.notice) ? src.notice : null;
   noticeEnabled.value = notice?.enabled === true;
-  noticeText.value = typeof notice?.text === 'string' ? notice.text : '';
-  noticeLink.value = typeof notice?.link === 'string' ? notice.link : '';
+  noticeItems.value = normalizeNoticeItems(notice?.items, notice?.text, notice?.link);
   noticeStartAt.value = typeof notice?.startAt === 'string' ? notice.startAt : '';
   noticeEndAt.value = typeof notice?.endAt === 'string' ? notice.endAt : '';
   shopPinned.value = normalizeShopCodes(src.shop?.pinned);
@@ -969,8 +989,11 @@ function platformSlotsError(): string | null {
     if (a.startAt && a.endAt && Date.parse(a.startAt) > Date.parse(a.endAt)) return 'adTimeInvalid';
   }
   if (noticeEnabled.value) {
-    if (!noticeText.value.trim()) return 'noticeTextRequired';
-    if (noticeLink.value.trim() && !/^(https?:\/\/|\/)/.test(noticeLink.value.trim())) return 'slotBadLink';
+    const items = noticeItems.value.filter((n) => n.text.trim());
+    if (!items.length) return 'noticeTextRequired';
+    for (const n of items) {
+      if (n.link.trim() && !/^(https?:\/\/|\/)/.test(n.link.trim())) return 'slotBadLink';
+    }
     if (noticeStartAt.value && noticeEndAt.value && Date.parse(noticeStartAt.value) > Date.parse(noticeEndAt.value)) {
       return 'noticeTimeInvalid';
     }
@@ -1134,6 +1157,22 @@ function moveAdItem(i: number, dir: -1 | 1) {
   const next = [...adItems.value];
   [next[i], next[j]] = [next[j], next[i]];
   adItems.value = next;
+}
+
+function addNoticeItem() {
+  noticeItems.value = [...noticeItems.value, { text: '', link: '' }];
+}
+
+function removeNoticeItem(i: number) {
+  noticeItems.value = noticeItems.value.filter((_, idx) => idx !== i);
+}
+
+function moveNoticeItem(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= noticeItems.value.length) return;
+  const next = [...noticeItems.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  noticeItems.value = next;
 }
 
 function addHotKeyword() {
@@ -1486,11 +1525,19 @@ function collectDefaults(): Record<string, any> {
         .slice(0, HOT_KEYWORD_LIMIT),
     };
 
-    // 公告条：启用开关 + 文案/链接/排期按需下发；关闭时保留 enabled=false 供前台判断
+    // 公告条：多条按序轮播；同时下发首条 text/link 兼容旧版 C 端，排期/启停照旧
+    const noticeOut = noticeItems.value
+      .map((n) => ({ text: n.text.trim(), link: n.link.trim() }))
+      .filter((n) => n.text);
     base.notice = {
       enabled: noticeEnabled.value,
-      ...(noticeText.value.trim() ? { text: noticeText.value.trim() } : {}),
-      ...(noticeLink.value.trim() ? { link: noticeLink.value.trim() } : {}),
+      ...(noticeOut.length
+        ? {
+            items: noticeOut.map((n) => ({ text: n.text, ...(n.link ? { link: n.link } : {}) })),
+            text: noticeOut[0].text,
+            ...(noticeOut[0].link ? { link: noticeOut[0].link } : {}),
+          }
+        : {}),
       ...(noticeStartAt.value ? { startAt: noticeStartAt.value } : {}),
       ...(noticeEndAt.value ? { endAt: noticeEndAt.value } : {}),
     };

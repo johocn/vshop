@@ -233,12 +233,21 @@ export interface PlatformAdItem {
   enabled?: boolean;
 }
 
-/** 首页公告条（运营位）：文案 + 跳转 + 排期 + 启停；未启用或文案为空时不展示 */
+/** 公告单条（多条按序轮播） */
+export interface PlatformNoticeItem {
+  text: string;
+  /** 点击跳转：站内路由 / 外链 / `/?tenant=<code>`；留空不可点击 */
+  link?: string;
+}
+
+/** 首页公告条（运营位）：文案 + 跳转 + 排期 + 启停；未启用或无有效文案时不展示 */
 export interface PlatformNotice {
   enabled?: boolean;
   text?: string;
   /** 点击跳转：站内路由 / 外链 / `/?tenant=<code>`；留空不可点击 */
   link?: string;
+  /** 多条公告按序轮播；为空时回退 text/link 单条 */
+  items?: PlatformNoticeItem[];
   /** 投放开始时间（ISO/`YYYY-MM-DDTHH:mm`），留空表示立即生效 */
   startAt?: string;
   /** 投放结束时间（同上），留空表示长期有效 */

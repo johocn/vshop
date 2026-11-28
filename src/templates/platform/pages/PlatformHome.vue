@@ -269,7 +269,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel';
 import { track, flush, reportError } from '../../../utils/telemetry';
@@ -397,19 +397,30 @@ const ads = computed<PlatformAdItem[]>(() => {
 });
 const adTitle = computed(() => cfg.value.ad?.title || '精选推广');
 
-/** 公告条：启用 + 文案非空 + 在排期内才展示；用户关闭后本次会话不再显示 */
+/** 公告条：启用 + 至少一条文案非空 + 在排期内才展示；多条按序轮播，用户关闭后本次会话不再显示 */
 const noticeClosed = ref(false);
-const activeNotice = computed(() => {
+const noticeIndex = ref(0);
+const NOTICE_ROTATE_MS = 4000;
+let noticeTimer: ReturnType<typeof setInterval> | null = null;
+const activeNotices = computed<{ text: string; link: string }[]>(() => {
   const n = cfg.value.notice;
-  if (!n || n.enabled !== true) return null;
-  const text = String(n.text || '').trim();
-  if (!text) return null;
+  if (!n || n.enabled !== true) return [];
   const now = Date.now();
   const start = n.startAt ? Date.parse(n.startAt) : NaN;
   const end = n.endAt ? Date.parse(n.endAt) : NaN;
-  if (!Number.isNaN(start) && now < start) return null;
-  if (!Number.isNaN(end) && now > end) return null;
-  return { text, link: String(n.link || '').trim() };
+  if (!Number.isNaN(start) && now < start) return [];
+  if (!Number.isNaN(end) && now > end) return [];
+  const list = (Array.isArray(n.items) ? n.items : [])
+    .map((it) => ({ text: String(it?.text || '').trim(), link: String(it?.link || '').trim() }))
+    .filter((it) => it.text);
+  if (list.length) return list;
+  // 兼容单条旧配置
+  const text = String(n.text || '').trim();
+  return text ? [{ text, link: String(n.link || '').trim() }] : [];
+});
+const activeNotice = computed(() => {
+  const list = activeNotices.value;
+  return list.length ? list[noticeIndex.value % list.length] : null;
 });
 const noticeVisible = computed(() => !!activeNotice.value && !noticeClosed.value);
 const noticeText = computed(() => activeNotice.value?.text ?? '');
@@ -745,6 +756,11 @@ async function onLocate() {
 }
 
 onMounted(async () => {
+  // 公告多条按序轮播（间隔 4s；仅一条时保持不动）
+  noticeTimer = setInterval(() => {
+    const total = activeNotices.value.length;
+    if (total > 1) noticeIndex.value = (noticeIndex.value + 1) % total;
+  }, NOTICE_ROTATE_MS);
   await loadShops();
   // 附近优先：定位成功则按距离重排「附近店铺」，失败保持综合排序
   void getLocationWithTimeout(3000);
@@ -765,6 +781,11 @@ onMounted(async () => {
   for (const a of ads.value) {
     track('platform_ad_impression', { id: a.id, title: a.title });
   }
+});
+
+onUnmounted(() => {
+  if (noticeTimer) clearInterval(noticeTimer);
+  noticeTimer = null;
 });
 </script>
 
