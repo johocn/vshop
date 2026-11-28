@@ -174,6 +174,14 @@
         <text class="kk-add" @tap="addCouponItem">{{ $t('platformGlobalConfig.couponAdd') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.couponHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.couponBlockTitle') }}</text>
+        <input class="in" type="text" :value="couponTitle" :placeholder="$t('platformGlobalConfig.couponBlockTitlePh')" @input="couponTitle = ($event as any).detail.value" />
+      </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.couponMoreLink') }}</text>
+        <input class="in" type="text" :value="couponMoreLink" :placeholder="$t('platformGlobalConfig.couponMoreLinkPh')" @input="couponMoreLink = ($event as any).detail.value" />
+      </view>
       <text v-if="!couponItems.length" class="muted">{{ $t('platformGlobalConfig.couponEmpty') }}</text>
       <view v-for="(c, i) in couponItems" :key="i" class="kk-row">
         <view class="kk-line">
@@ -679,6 +687,9 @@ const hotMore = computed(() => hotCities.value.length - hotPreview.value.length)
 const navItems = ref<NavItemForm[]>([]);
 const bannerSlides = ref<BannerSlideForm[]>([]);
 const couponItems = ref<CouponForm[]>([]);
+/** 神券位标题与「更多」入口（defaults.platform.coupon.title/moreLink） */
+const couponTitle = ref('神券');
+const couponMoreLink = ref('');
 const channelCards = ref<ChannelCardForm[]>([]);
 const adTitle = ref('精选推广');
 const adItems = ref<AdItemForm[]>([]);
@@ -894,6 +905,8 @@ function extractPlatformFromDefs() {
     navItems.value = normalizeNavItems(undefined);
     bannerSlides.value = normalizeBannerSlides(undefined);
     couponItems.value = normalizeCoupons(undefined);
+    couponTitle.value = '神券';
+    couponMoreLink.value = '';
     channelCards.value = normalizeChannelCards(undefined);
     adTitle.value = '精选推广';
     adItems.value = [];
@@ -920,6 +933,8 @@ function extractPlatformFromDefs() {
     src.banner && typeof src.banner === 'object' && Array.isArray(src.banner.slides) ? src.banner.slides : undefined,
   );
   couponItems.value = normalizeCoupons(itemsOf('coupon'));
+  couponTitle.value = typeof src.coupon?.title === 'string' && src.coupon.title ? src.coupon.title : '神券';
+  couponMoreLink.value = typeof src.coupon?.moreLink === 'string' ? src.coupon.moreLink : '';
   channelCards.value = normalizeChannelCards(itemsOf('channelCards'));
   adTitle.value = typeof src.ad?.title === 'string' && src.ad.title ? src.ad.title : '精选推广';
   adItems.value = normalizeAdItems(src.ad?.items);
@@ -1475,6 +1490,8 @@ function collectDefaults(): Record<string, any> {
     base.banner = { slides };
 
     base.coupon = {
+      ...(couponTitle.value.trim() ? { title: couponTitle.value.trim() } : {}),
+      ...(couponMoreLink.value.trim() ? { moreLink: couponMoreLink.value.trim() } : {}),
       items: couponItems.value
         .map((c) => ({
           amount: c.amount.trim(),

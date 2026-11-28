@@ -257,7 +257,8 @@ export interface PlatformNotice {
 export interface PlatformPageConfig {
   banner?: { slides?: PlatformBannerSlide[] };
   nav?: { items?: PlatformNavItem[] };
-  coupon?: { items?: PlatformCouponItem[] };
+  /** 神券位：标题 + 更多入口（留空不展示该入口）+ 券列表（空列表自动隐藏区块） */
+  coupon?: { title?: string; moreLink?: string; items?: PlatformCouponItem[] };
   channelCards?: { items?: PlatformChannelCard[] };
   /** 首页广告位投放：标题 + 投放列表（空列表自动隐藏区块） */
   ad?: { title?: string; items?: PlatformAdItem[] };
@@ -301,6 +302,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
     ],
   },
   coupon: {
+    title: '神券',
     items: [
       { amount: '¥10', title: '新客立减', desc: '满 30 可用', link: '/pkg-promotion/pages/coupons' },
       { amount: '¥20', title: '店铺专享', desc: '满 100 可用', link: '/pkg-promotion/pages/coupons' },

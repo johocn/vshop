@@ -99,15 +99,21 @@
       </swiper-item>
     </swiper>
 
-    <!-- 神券 -->
-    <view v-if="modules.coupon && coupons.length" class="pf-coupon" :style="{ order: moduleOrderIndex.coupon }">
-      <view v-for="(c, i) in coupons" :key="i" class="pf-coupon__item" @click="openCoupon(c)">
-        <text class="pf-coupon__amount">{{ c.amount }}</text>
-        <view class="pf-coupon__meta">
-          <text class="pf-coupon__title">{{ c.title }}</text>
-          <text v-if="c.desc" class="pf-coupon__desc">{{ c.desc }}</text>
+    <!-- 神券（区块标题与「更多」入口由后台配置；空列表自动隐藏） -->
+    <view v-if="modules.coupon && coupons.length" class="pf-coupon-block" :style="{ order: moduleOrderIndex.coupon }">
+      <view v-if="couponTitle || couponMoreLink" class="pf-coupon-head">
+        <text class="pf-coupon-head__title">{{ couponTitle }}</text>
+        <text v-if="couponMoreLink" class="pf-coupon-head__more" @click="openLink(couponMoreLink)">更多 ›</text>
+      </view>
+      <view class="pf-coupon">
+        <view v-for="(c, i) in coupons" :key="i" class="pf-coupon__item" @click="openCoupon(c)">
+          <text class="pf-coupon__amount">{{ c.amount }}</text>
+          <view class="pf-coupon__meta">
+            <text class="pf-coupon__title">{{ c.title }}</text>
+            <text v-if="c.desc" class="pf-coupon__desc">{{ c.desc }}</text>
+          </view>
+          <text v-if="c.link" class="pf-coupon__go">›</text>
         </view>
-        <text v-if="c.link" class="pf-coupon__go">›</text>
       </view>
     </view>
 
@@ -384,6 +390,9 @@ const coupons = computed<PlatformCouponItem[]>(() => {
 });
 
 /** 广告位投放：启用 + 排期窗口过滤（留空不限；与 Banner 的定时口径一致） */
+const couponTitle = computed(() => String(cfg.value.coupon?.title || '神券').trim());
+const couponMoreLink = computed(() => String(cfg.value.coupon?.moreLink || '').trim());
+
 const ads = computed<PlatformAdItem[]>(() => {
   const now = Date.now();
   return (cfg.value.ad?.items ?? []).filter((a) => {
@@ -979,10 +988,20 @@ onUnmounted(() => {
   &__sub { color: rgba(255, 255, 255, .9); font-size: 26rpx; margin-top: 12rpx; }
 }
 
+.pf-coupon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20rpx 24rpx 0;
+
+  &__title { font-size: 32rpx; font-weight: 700; color: #222; }
+  &__more { font-size: 24rpx; color: #ff5a3c; }
+}
+
 .pf-coupon {
   display: flex;
   gap: 16rpx;
-  margin: 20rpx 24rpx 0;
+  margin: 16rpx 24rpx 0;
 
   &__item {
     flex: 1;
