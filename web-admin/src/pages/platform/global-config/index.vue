@@ -216,6 +216,63 @@
       </view>
     </view>
 
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.adSection') }}</text>
+        <text class="kk-add" @tap="addAdItem">{{ $t('platformGlobalConfig.adAdd') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.adHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.adBlockTitle') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="adTitle"
+          :placeholder="$t('platformGlobalConfig.adBlockTitlePh')"
+          @input="adTitle = ($event as any).detail.value"
+        />
+      </view>
+      <text v-if="!adItems.length" class="muted">{{ $t('platformGlobalConfig.adEmpty') }}</text>
+      <view v-for="(a, i) in adItems" :key="a.id" class="kk-row">
+        <view class="kk-line">
+          <view class="os-pv os-ad-pv">
+            <image v-if="a.image" :src="a.image" class="kk-img" mode="aspectFill" />
+            <text v-else class="os-pv-bg" :style="{ background: DEFAULT_BANNER_BG }">{{ (a.title || '广').slice(0, 1) }}</text>
+          </view>
+          <view class="kk-main">
+            <input class="in" type="text" :value="a.title" :placeholder="$t('platformGlobalConfig.adTitle')" @input="a.title = ($event as any).detail.value" />
+            <input class="in" type="text" :value="a.subtitle" :placeholder="$t('platformGlobalConfig.adSubtitle')" @input="a.subtitle = ($event as any).detail.value" />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="moveAdItem(i, -1)">↑</text>
+            <text class="kk-op" @tap="moveAdItem(i, 1)">↓</text>
+            <text class="kk-op" @tap="removeAdItem(i)">✕</text>
+          </view>
+        </view>
+        <view class="kk-sub">
+          <input class="in kk-url" type="text" :value="a.image" :placeholder="$t('platformGlobalConfig.adImage')" @input="a.image = ($event as any).detail.value" />
+          <view class="kk-up" :class="{ off: !!adUploading[i] }" @tap="pickAdImage(i)">
+            {{ adUploading[i] ? $t('platformGlobalConfig.imgUploading') : $t('platformGlobalConfig.imgUpload') }}
+          </view>
+          <text v-if="a.image" class="kk-clear" @tap="a.image = ''">{{ $t('platformGlobalConfig.kingKongClear') }}</text>
+        </view>
+        <view class="kk-sub2">
+          <input class="in" type="text" :value="a.link" :placeholder="$t('platformGlobalConfig.adLink')" @input="a.link = ($event as any).detail.value" />
+        </view>
+        <view class="kk-sub">
+          <input class="in" type="datetime-local" :value="a.startAt" :placeholder="$t('platformGlobalConfig.bannerStartAt')" @input="a.startAt = ($event as any).detail.value" />
+          <input class="in" type="datetime-local" :value="a.endAt" :placeholder="$t('platformGlobalConfig.bannerEndAt')" @input="a.endAt = ($event as any).detail.value" />
+        </view>
+        <view class="kk-sub ad-enabled">
+          <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.adEnabled') }}</text>
+          <switch :checked="a.enabled" color="#4f8cff" @change="a.enabled = !!($event as any).detail.value" />
+          <text class="muted ad-id">{{ a.id }}</text>
+        </view>
+        <text class="muted">{{ $t('platformGlobalConfig.adTimeHint') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.adLinkHint') }}</text>
+    </view>
+
     <view class="card">
       <view class="row head">
         <text class="sec hot-sec">{{ $t('platformGlobalConfig.hotCitySection') }}</text>
@@ -371,6 +428,18 @@ const PLATFORM_GROUP_OPTS = [
 ] as const;
 const DEFAULT_BANNER_BG = 'linear-gradient(135deg, #ff7a45 0%, #ff4d4f 100%)';
 
+/** 广告位投放（defaults.platform.ad）：id 为投放统计维度，排期/启停在前台过滤 */
+type AdItemForm = {
+  id: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  link: string;
+  startAt: string;
+  endAt: string;
+  enabled: boolean;
+};
+
 const APP_OPTS = computed(() => [
   { key: 'nshop', label: locale.t('platformTemplates.appNshop') },
   { key: 'vshop', label: locale.t('platformTemplates.appVshop') },
@@ -407,6 +476,8 @@ const navItems = ref<NavItemForm[]>([]);
 const bannerSlides = ref<BannerSlideForm[]>([]);
 const couponItems = ref<CouponForm[]>([]);
 const channelCards = ref<ChannelCardForm[]>([]);
+const adTitle = ref('精选推广');
+const adItems = ref<AdItemForm[]>([]);
 
 function normalizeNavItems(raw: any): NavItemForm[] {
   if (raw === undefined) return DEFAULT_NAV_ITEMS.map((x) => ({ ...x }));
@@ -449,6 +520,27 @@ function normalizeChannelCards(raw: any): ChannelCardForm[] {
     .map((x) => ({ group: x.group, label: x.label, sub: x.sub || '', link: x.link }));
 }
 
+/** 广告位 ID：新增时生成稳定短 ID（埋点/统计维度）；老数据缺 id 时按序号补齐 */
+function newAdId(index: number): string {
+  return `ad-${Date.now().toString(36)}${index}${Math.random().toString(36).slice(2, 5)}`;
+}
+
+function normalizeAdItems(raw: any): AdItemForm[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => x && typeof x === 'object' && typeof x.title === 'string' && typeof x.link === 'string')
+    .map((x, i) => ({
+      id: typeof x.id === 'string' && x.id ? x.id : `ad-legacy-${i + 1}`,
+      title: x.title,
+      subtitle: x.subtitle || '',
+      image: x.image || '',
+      link: x.link,
+      startAt: x.startAt || '',
+      endAt: x.endAt || '',
+      enabled: x.enabled !== false,
+    }));
+}
+
 /** 从 defs.platform 中剥离结构化编辑的四个运营位（避免重复出现在 JSON 高级框，防止两处编辑分叉） */
 function extractPlatformFromDefs() {
   const p = defs.value.platform;
@@ -457,6 +549,8 @@ function extractPlatformFromDefs() {
     bannerSlides.value = normalizeBannerSlides(undefined);
     couponItems.value = normalizeCoupons(undefined);
     channelCards.value = normalizeChannelCards(undefined);
+    adTitle.value = '精选推广';
+    adItems.value = [];
     return;
   }
   const src = p as Record<string, any>;
@@ -470,12 +564,15 @@ function extractPlatformFromDefs() {
   );
   couponItems.value = normalizeCoupons(itemsOf('coupon'));
   channelCards.value = normalizeChannelCards(itemsOf('channelCards'));
+  adTitle.value = typeof src.ad?.title === 'string' && src.ad.title ? src.ad.title : '精选推广';
+  adItems.value = normalizeAdItems(src.ad?.items);
 
   const nextPlatform = { ...src };
   delete nextPlatform.nav;
   delete nextPlatform.banner;
   delete nextPlatform.coupon;
   delete nextPlatform.channelCards;
+  delete nextPlatform.ad;
   if (Object.keys(nextPlatform).length) {
     defs.value = { ...defs.value, platform: nextPlatform };
   } else {
@@ -509,6 +606,12 @@ function platformSlotsError(): string | null {
   for (const c of channelCards.value) {
     if (!c.label.trim() || !c.link.trim()) return 'channelCardRequired';
     if (!/^(https?:\/\/|\/)/.test(c.link.trim())) return 'slotBadLink';
+  }
+  for (const a of adItems.value) {
+    if (!a.title.trim() || !a.link.trim()) return 'adRequired';
+    if (!/^(https?:\/\/|\/)/.test(a.link.trim())) return 'slotBadLink';
+    if (a.image.trim() && !/^(https?:\/\/|\/)/.test(a.image.trim())) return 'slotBadImage';
+    if (a.startAt && a.endAt && Date.parse(a.startAt) > Date.parse(a.endAt)) return 'adTimeInvalid';
   }
   return null;
 }
@@ -638,6 +741,34 @@ function moveChannelCard(i: number, dir: -1 | 1) {
   const next = [...channelCards.value];
   [next[i], next[j]] = [next[j], next[i]];
   channelCards.value = next;
+}
+
+function addAdItem() {
+  adItems.value = [
+    ...adItems.value,
+    {
+      id: newAdId(adItems.value.length),
+      title: '新投放',
+      subtitle: '',
+      image: '',
+      link: '/pages/category-group/index?group=all',
+      startAt: '',
+      endAt: '',
+      enabled: true,
+    },
+  ];
+}
+
+function removeAdItem(i: number) {
+  adItems.value = adItems.value.filter((_, idx) => idx !== i);
+}
+
+function moveAdItem(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= adItems.value.length) return;
+  const next = [...adItems.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  adItems.value = next;
 }
 
 /* ---- 金刚区图标上传（复用 Vendure 资产库 createAssets） ---- */
@@ -783,7 +914,39 @@ async function uploadSlideImage(i: number, tf: any) {
   }
 }
 
-/** 汇总 defaults：热门城市 + 平台首页运营位（仅 vshop 写入 platform.nav/banner/coupon/channelCards） */
+/* ---- 广告位素材上传（与 Banner 同一条资产上传链路） ---- */
+const adUploading = ref<Record<number, boolean>>({});
+
+function pickAdImage(i: number) {
+  if (adUploading.value[i]) return;
+  uni.chooseImage({
+    count: 1,
+    sizeType: ['compressed'],
+    sourceType: ['album', 'camera'],
+    success: (r: any) => {
+      const tf = (r.tempFiles && r.tempFiles[0]) || r.tempFilePaths?.[0];
+      if (tf) uploadAdImage(i, tf);
+    },
+  });
+}
+
+async function uploadAdImage(i: number, tf: any) {
+  adUploading.value = { ...adUploading.value, [i]: true };
+  try {
+    const url = await uploadPicked(tf, { maxDim: BANNER_IMAGE_DIM, quality: 0.82 });
+    if (adItems.value[i]) adItems.value[i].image = url;
+    uni.showToast({ title: locale.t('platformGlobalConfig.imgUploaded'), icon: 'success' });
+  } catch (e: any) {
+    // 失败时保留原素材，只弹窗说明原因
+    notifyUploadError(e);
+  } finally {
+    const next = { ...adUploading.value };
+    delete next[i];
+    adUploading.value = next;
+  }
+}
+
+/** 汇总 defaults：热门城市 + 平台首页运营位（仅 vshop 写入 platform.nav/banner/coupon/channelCards/ad） */
 function collectDefaults(): Record<string, any> {
   const defaults: Record<string, any> = { ...defs.value, hotCities: hotCities.value };
   const base = defaults.platform && typeof defaults.platform === 'object' && !Array.isArray(defaults.platform)
@@ -832,6 +995,23 @@ function collectDefaults(): Record<string, any> {
           link: c.link.trim(),
         }))
         .filter((c) => c.label && c.link),
+    };
+
+    // 广告位投放：id 必须保留（埋点统计维度），排期/启停原样下发，前台按当前时间过滤
+    base.ad = {
+      title: adTitle.value.trim() || '精选推广',
+      items: adItems.value
+        .map((a) => ({
+          id: a.id,
+          title: a.title.trim(),
+          ...(a.subtitle.trim() ? { subtitle: a.subtitle.trim() } : {}),
+          ...(a.image.trim() ? { image: a.image.trim() } : {}),
+          link: a.link.trim(),
+          ...(a.startAt ? { startAt: a.startAt } : {}),
+          ...(a.endAt ? { endAt: a.endAt } : {}),
+          ...(a.enabled ? {} : { enabled: false }),
+        }))
+        .filter((a) => a.title && a.link),
     };
   }
   if (Object.keys(base).length) defaults.platform = base;
@@ -1279,7 +1459,11 @@ async function genPreview() {
 
 /* 运营位（Banner / 神券 / 频道卡）预览 */
 .os-pv { flex: 0 0 auto; width: 120rpx; height: 68rpx; border-radius: 12rpx; overflow: hidden; background: #f5f6f8; display: flex; align-items: center; justify-content: center; }
+.os-ad-pv { width: 160rpx; height: 80rpx; }
 .os-pv-bg { width: 100%; height: 100%; color: #fff; font-size: 26rpx; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.ad-enabled { align-items: center; }
+.ad-enabled-lbl { margin-bottom: 0; margin-right: 12rpx; }
+.ad-id { margin-left: auto; margin-bottom: 0; font-family: Consolas, Monaco, monospace; font-size: 20rpx; }
 .os-coupon-pv { width: 92rpx; height: 92rpx; border-radius: 16rpx; background: #fff1f0; }
 .os-coupon-amt { color: #e64340; font-size: 26rpx; font-weight: 700; padding: 0 6rpx; text-align: center; }
 

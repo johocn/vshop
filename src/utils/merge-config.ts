@@ -185,11 +185,31 @@ export interface PlatformChannelCard {
   link: string;
 }
 
+/** 首页广告位投放（运营售卖位）：素材 + 跳转 + 排期 + 启停 */
+export interface PlatformAdItem {
+  /** 投放 ID：埋点与后台统计维度（新增时自动生成，老数据缺省时按序号补齐） */
+  id: string;
+  title: string;
+  subtitle?: string;
+  /** 素材图（无图回退主题色底 + 标题） */
+  image?: string;
+  /** 点击跳转：站内路由 / 外链 / `/waimai/` / `/?tenant=<code>` 店铺首页 */
+  link: string;
+  /** 投放开始时间（ISO/`YYYY-MM-DDTHH:mm`），留空表示立即生效 */
+  startAt?: string;
+  /** 投放结束时间（同上），留空表示长期有效 */
+  endAt?: string;
+  /** 是否启用（默认 true；暂停投放不影响已记录统计） */
+  enabled?: boolean;
+}
+
 export interface PlatformPageConfig {
   banner?: { slides?: PlatformBannerSlide[] };
   nav?: { items?: PlatformNavItem[] };
   coupon?: { items?: PlatformCouponItem[] };
   channelCards?: { items?: PlatformChannelCard[] };
+  /** 首页广告位投放：标题 + 投放列表（空列表自动隐藏区块） */
+  ad?: { title?: string; items?: PlatformAdItem[] };
   shop?: { nearbyLimit?: number; recommendLimit?: number };
 }
 
@@ -229,6 +249,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
     ],
   },
   shop: { nearbyLimit: 6, recommendLimit: 12 },
+  ad: { title: '精选推广', items: [] },
 };
 
 /** 平台首页五级合并：L0 内建 ← L1 defaults.platform ← L2 pages.platform ← L3 platformContent */

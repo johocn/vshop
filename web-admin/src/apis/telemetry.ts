@@ -68,12 +68,21 @@ export interface PlatformAdRecommendStat {
   revenue: number;
 }
 
+/** 平台首页广告位投放：单个投放的曝光/点击（id 为投放维度） */
+export interface PlatformAdItemStat {
+  id: string;
+  title: string;
+  impressions: number;
+  clicks: number;
+}
+
 export interface PlatformAdStats {
   totalImpressions: number;
   totalClicks: number;
   groups: PlatformAdGroupStat[];
   banners: PlatformAdBannerStat[];
   recommends: PlatformAdRecommendStat[];
+  ads: PlatformAdItemStat[];
 }
 
 export async function fetchTrackStats(): Promise<TrackEventStats> {
@@ -128,6 +137,7 @@ export async function fetchPlatformAdStats(take = 5000): Promise<PlatformAdStats
         groups { group impressions clicks }
         banners { title clicks }
         recommends { module impressions clicks orders revenue }
+        ads { id title impressions clicks }
       }
     }`,
     { take },

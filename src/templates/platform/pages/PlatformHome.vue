@@ -95,6 +95,28 @@
       </view>
     </view>
 
+    <!-- 精选推广（首页广告位投放：按排期/启停过滤，点击埋点进入后台投放统计） -->
+    <view v-if="ads.length" class="pf-section">
+      <view class="pf-section__head">
+        <text class="pf-section__title">{{ adTitle }}</text>
+      </view>
+      <scroll-view scroll-x class="pf-ads" :show-scrollbar="false">
+        <view class="pf-ads__track">
+          <view v-for="a in ads" :key="a.id" class="pf-ads__card" @click="openAd(a)">
+            <view class="pf-ads__cover" :style="a.image ? undefined : defaultBannerBg">
+              <image v-if="a.image" :src="cdnImage(a.image, { width: 560 })" class="pf-ads__img" mode="aspectFill" />
+              <text v-else class="pf-ads__ph">{{ a.title }}</text>
+              <text class="pf-ads__tag">推广</text>
+            </view>
+            <view class="pf-ads__body">
+              <text class="pf-ads__title">{{ a.title }}</text>
+              <text v-if="a.subtitle" class="pf-ads__sub">{{ a.subtitle }}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
     <!-- 三行业频道卡（餐饮不建卡，统一走外卖入口；空分组自动隐藏） -->
     <view v-if="channelCards.length" class="pf-channels">
       <view
@@ -241,6 +263,7 @@ import SearchSuggest from '../../../components/SearchSuggest.vue';
 import type {
   PlatformPageConfig,
   PlatformBannerSlide,
+  PlatformAdItem,
   PlatformNavItem,
   PlatformCouponItem,
   PlatformChannelCard,
@@ -305,6 +328,20 @@ const slides = computed<PlatformBannerSlide[]>(() => {
 });
 const navItems = computed<PlatformNavItem[]>(() => cfg.value.nav?.items ?? []);
 const coupons = computed<PlatformCouponItem[]>(() => cfg.value.coupon?.items ?? []);
+
+/** 广告位投放：启用 + 排期窗口过滤（留空不限；与 Banner 的定时口径一致） */
+const ads = computed<PlatformAdItem[]>(() => {
+  const now = Date.now();
+  return (cfg.value.ad?.items ?? []).filter((a) => {
+    if (!a || !a.id || a.enabled === false) return false;
+    const start = a.startAt ? Date.parse(a.startAt) : NaN;
+    const end = a.endAt ? Date.parse(a.endAt) : NaN;
+    if (!Number.isNaN(start) && now < start) return false;
+    if (!Number.isNaN(end) && now > end) return false;
+    return true;
+  });
+});
+const adTitle = computed(() => cfg.value.ad?.title || '精选推广');
 
 const groupCounts = computed<Record<PlatformGroup, number>>(() => {
   const counts: Record<PlatformGroup, number> = { food: 0, leisure: 0, life: 0, other: 0 };
@@ -500,8 +537,8 @@ function onSearchBlur() {
 function openLink(link?: string) {
   if (!link) return;
   // #ifdef H5
-  // 外卖子应用 / 外部地址整页跳转（重置租户上下文）；站内页走 uni 路由
-  if (link.startsWith('http') || link.startsWith('/waimai')) {
+  // 外卖子应用 / 外部地址 / 店铺切换（?tenant=）整页跳转（重置租户上下文）；站内页走 uni 路由
+  if (link.startsWith('http') || link.startsWith('/waimai') || link.startsWith('/?')) {
     window.location.href = link;
     return;
   }
@@ -584,6 +621,13 @@ function openChannel(c: PlatformChannelCard) {
   openLink(c.link);
 }
 
+/** 广告位点击埋点：id 为投放维度（后台按投放统计曝光/点击/CTR 与 GMV 无关，纯投放效果） */
+function openAd(a: PlatformAdItem) {
+  track('platform_ad_click', { id: a.id, title: a.title, link: a.link || '' });
+  flush();
+  openLink(a.link);
+}
+
 async function onLocate() {
   const loc = await getLocationWithTimeout(3000);
   uni.showToast({ title: loc ? '已按距离推荐附近店铺' : '定位失败，已展示综合推荐', icon: 'none' });
@@ -605,6 +649,10 @@ onMounted(async () => {
   if (likesItems > 0) track('platform_recommend_impression', { module: 'likes', items: likesItems });
   if (hotProducts.value.length > 0) {
     track('platform_recommend_impression', { module: 'hot', items: hotProducts.value.length });
+  }
+  // 广告位曝光：按投放逐条上报（id 为统计维度，后台聚合曝光/点击/CTR）
+  for (const a of ads.value) {
+    track('platform_ad_impression', { id: a.id, title: a.title });
   }
 });
 </script>
@@ -950,6 +998,84 @@ onMounted(async () => {
 
 .pf-hot__shop { display: block; margin-top: 6rpx; font-size: 20rpx; color: #999; }
 .pf-hot__price { display: block; margin-top: 8rpx; font-size: 26rpx; color: #ff5a3c; font-weight: 700; }
+
+.pf-ads {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.pf-ads__track {
+  display: flex;
+  gap: 16rpx;
+}
+
+.pf-ads__card {
+  flex: 0 0 400rpx;
+  background: #fff;
+  border: 1rpx solid #f3f3f3;
+  border-radius: 20rpx;
+  overflow: hidden;
+}
+
+.pf-ads__cover {
+  position: relative;
+  height: 200rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pf-ads__img {
+  width: 100%;
+  height: 100%;
+}
+
+.pf-ads__ph {
+  padding: 0 20rpx;
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-ads__tag {
+  position: absolute;
+  left: 12rpx;
+  top: 12rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(0, 0, 0, .35);
+  color: #fff;
+  font-size: 18rpx;
+}
+
+.pf-ads__body {
+  padding: 14rpx 16rpx 18rpx;
+}
+
+.pf-ads__title {
+  display: block;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #222;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-ads__sub {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  color: #999;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .pf-card {
   width: calc(50% - 8rpx);

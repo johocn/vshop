@@ -3502,7 +3502,9 @@
     "colCtr": "CTR",
     "colOrder": "Orders",
     "colRevenue": "Revenue",
-    "hint": "Aggregated server-side from the latest 5000 tracking events; impressions count each card shown per platform-home visit."
+    "adTitle": "Ad placements",
+    "colAd": "Placement",
+    "hint": "Aggregated server-side from the latest 5000 tracking events; impressions count each card shown per platform-home visit; ad placements are counted per placement."
   },
   "campusMonitor": {
     "title": "System Monitor",
@@ -5792,7 +5794,22 @@
     "imgUploaded": "Image uploaded",
     "imgUploadFailed": "Image upload failed",
     "imgUploadFailedTitle": "Upload failed",
-    "kingKongDragHint": "Drag by ⋮⋮ to reorder (↑↓ still work for fine-tuning)"
+    "kingKongDragHint": "Drag by ⋮⋮ to reorder (↑↓ still work for fine-tuning)",
+    "adSection": "Home ad placements",
+    "adHint": "Placements of the home “Featured” block; filtered by schedule and switch, with impressions/clicks in Ad stats.",
+    "adAdd": "Add placement",
+    "adBlockTitle": "Block title",
+    "adBlockTitlePh": "Featured",
+    "adEmpty": "No placements; the block is hidden when empty",
+    "adTitle": "Placement title",
+    "adSubtitle": "Subtitle (optional)",
+    "adImage": "Creative image URL",
+    "adLink": "Target link (/pages/…, https://…, /?tenant=<shop code>)",
+    "adEnabled": "Enabled",
+    "adTimeHint": "Leave the schedule empty for immediate / unlimited delivery; end before start is rejected.",
+    "adLinkHint": "Promote a shop with /?tenant=<shop code>; promote a product with an in-app /pages/… route.",
+    "adRequired": "Please fill in the placement title and target link",
+    "adTimeInvalid": "The end time cannot be earlier than the start time"
   },
   "platformProductApproval": {
     "tabPending": "Pending",

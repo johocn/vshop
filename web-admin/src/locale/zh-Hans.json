@@ -3499,7 +3499,9 @@
     "colCtr": "点击率",
     "colOrder": "下单",
     "colRevenue": "成交额",
-    "hint": "统计基于最近 5000 条埋点；曝光按每次进入平台首页的频道卡集合计，点击按实际点击计。"
+    "adTitle": "广告位投放",
+    "colAd": "投放",
+    "hint": "统计基于最近 5000 条埋点；曝光按每次进入平台首页的频道卡集合计，点击按实际点击计；广告位按投放逐条计入曝光与点击。"
   },
   "campusMonitor": {
     "title": "系统监控",
@@ -5789,7 +5791,22 @@
     "imgUploaded": "图片已上传",
     "imgUploadFailed": "图片上传失败",
     "imgUploadFailedTitle": "上传失败",
-    "kingKongDragHint": "按住 ⋮⋮ 拖动可调整排序（也可用 ↑↓ 微调）"
+    "kingKongDragHint": "按住 ⋮⋮ 拖动可调整排序（也可用 ↑↓ 微调）",
+    "adSection": "首页广告位投放",
+    "adHint": "首页「精选推广」区块的投放位；按排期与启停过滤，曝光/点击在投放统计中按投放查看。",
+    "adAdd": "添加投放",
+    "adBlockTitle": "区块标题",
+    "adBlockTitlePh": "精选推广",
+    "adEmpty": "暂无投放；清空后首页不显示推广位",
+    "adTitle": "投放标题",
+    "adSubtitle": "副标题（可留空）",
+    "adImage": "素材图地址",
+    "adLink": "跳转链接（/pages/…、https://…、/?tenant=店铺编码）",
+    "adEnabled": "启用",
+    "adTimeHint": "排期留空表示立即生效 / 长期有效；结束早于开始会被拦截",
+    "adLinkHint": "店铺推广可直接填 /?tenant=<店铺编码>；商品推广填 /pages/… 站内路由。",
+    "adRequired": "请补全投放的标题与跳转链接",
+    "adTimeInvalid": "投放的结束时间不能早于开始时间"
   },
   "platformProductApproval": {
     "tabPending": "待审",

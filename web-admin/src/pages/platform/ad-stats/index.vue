@@ -86,6 +86,25 @@
         <text v-else class="muted">{{ $t('adStats.empty') }}</text>
       </view>
 
+      <view class="card">
+        <text class="sec">{{ $t('adStats.adTitle') }}</text>
+        <view v-if="adRows.length">
+          <view class="trow th">
+            <text class="tname">{{ $t('adStats.colAd') }}</text>
+            <text class="tval">{{ $t('adStats.colImpression') }}</text>
+            <text class="tval">{{ $t('adStats.colClick') }}</text>
+            <text class="tval">{{ $t('adStats.colCtr') }}</text>
+          </view>
+          <view v-for="r in adRows" :key="r.id" class="trow">
+            <text class="tname">{{ r.title }}</text>
+            <text class="tval">{{ r.impressions }}</text>
+            <text class="tval">{{ r.clicks }}</text>
+            <text class="tval">{{ r.ctr }}</text>
+          </view>
+        </view>
+        <text v-else class="muted">{{ $t('adStats.empty') }}</text>
+      </view>
+
       <text class="hint">{{ $t('adStats.hint') }}</text>
     </template>
   </view>
@@ -121,6 +140,7 @@ const stats = ref<PlatformAdStats>({
   groups: [],
   banners: [],
   recommends: [],
+  ads: [],
 });
 
 function ctr(impressions: number, clicks: number): string {
@@ -152,9 +172,14 @@ const recommendRows = computed(() =>
     .sort((a, b) => b.clicks - a.clicks),
 );
 
-const overallCtr = computed(() => ctr(stats.value.totalImpressions, stats.value.totalClicks));
+/** 广告位投放：按点击降序；CTR 同其他表口径 */
+const adRows = computed(() =>
+  [...stats.value.ads]
+    .map((r) => ({ ...r, ctr: ctr(r.impressions, r.clicks) }))
+    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions),
+);
 
-async function load() {
+const overallCtr = computed(() => ctr(stats.value.totalImpressions, stats.value.totalClicks));async function load() {
   loading.value = true;
   err.value = '';
   try {
