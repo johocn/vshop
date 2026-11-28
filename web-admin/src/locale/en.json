@@ -5822,6 +5822,7 @@
     "channelCardSub": "Subtitle (optional)",
     "channelCardLink": "Link",
     "channelCardEnabled": "Enable this card",
+    "channelShowCount": "Show \"N shops\" count text",
     "channelCardRequired": "Please fill in the card name and link",
     "groupLeisure": "Leisure",
     "groupLife": "Life services",

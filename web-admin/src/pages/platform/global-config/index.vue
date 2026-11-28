@@ -252,6 +252,10 @@
         <text class="kk-add" @tap="addChannelCard">{{ $t('platformGlobalConfig.channelCardAdd') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.channelCardHint') }}</text>
+      <view class="kk-sub ad-enabled">
+        <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.channelShowCount') }}</text>
+        <switch :checked="channelShowCount" color="#4f8cff" @change="channelShowCount = !!($event as any).detail.value" />
+      </view>
       <text v-if="!channelCards.length" class="muted">{{ $t('platformGlobalConfig.channelCardEmpty') }}</text>
       <view v-for="(c, i) in channelCards" :key="i" class="kk-row">
         <view class="kk-line">
@@ -848,6 +852,8 @@ const couponItems = ref<CouponForm[]>([]);
 const couponTitle = ref('神券');
 const couponMoreLink = ref('');
 const channelCards = ref<ChannelCardForm[]>([]);
+/** 频道卡是否显示「N 家店铺」数量文案（defaults.platform.channelCards.showCount；未配置视为显示） */
+const channelShowCount = ref(true);
 const adTitle = ref('精选推广');
 const adItems = ref<AdItemForm[]>([]);
 /** 搜索建议热词（defaults.platform.search.hotKeywords；留空由前台按行业与店铺名自动生成） */
@@ -1091,6 +1097,7 @@ function extractPlatformFromDefs() {
     couponTitle.value = '神券';
     couponMoreLink.value = '';
     channelCards.value = normalizeChannelCards(undefined);
+    channelShowCount.value = true;
     adTitle.value = '精选推广';
     adItems.value = [];
     hotKeywords.value = [];
@@ -1133,6 +1140,7 @@ function extractPlatformFromDefs() {
   couponTitle.value = typeof src.coupon?.title === 'string' && src.coupon.title ? src.coupon.title : '神券';
   couponMoreLink.value = typeof src.coupon?.moreLink === 'string' ? src.coupon.moreLink : '';
   channelCards.value = normalizeChannelCards(itemsOf('channelCards'));
+  channelShowCount.value = src.channelCards?.showCount !== false;
   adTitle.value = typeof src.ad?.title === 'string' && src.ad.title ? src.ad.title : '精选推广';
   adItems.value = normalizeAdItems(src.ad?.items);
   hotKeywords.value = normalizeHotKeywords(src.search?.hotKeywords);
@@ -1729,6 +1737,7 @@ function collectDefaults(): Record<string, any> {
     };
 
     base.channelCards = {
+      ...(channelShowCount.value ? {} : { showCount: false }),
       items: channelCards.value
         .map((c) => ({
           group: c.group,

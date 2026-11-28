@@ -151,7 +151,7 @@
         <view class="pf-channels__info">
           <text class="pf-channels__label">{{ c.label }}</text>
           <text v-if="c.sub" class="pf-channels__sub">{{ c.sub }}</text>
-          <text class="pf-channels__count">{{ groupCounts[c.group] || 0 }} 家店铺</text>
+          <text v-if="showChannelCount" class="pf-channels__count">{{ groupCounts[c.group] || 0 }} 家店铺</text>
         </view>
         <view class="pf-channels__badge">{{ c.label.slice(0, 1) }}</view>
       </view>
@@ -488,6 +488,9 @@ const groupCounts = computed<Record<PlatformGroup, number>>(() => {
 });
 
 /** 行业频道卡：food 不建卡（走外卖入口）；停用的卡与店铺数为 0 的分组自动隐藏 */
+/** 频道卡「N 家店铺」数量文案开关（默认展示，后台显式关闭才隐藏） */
+const showChannelCount = computed(() => cfg.value.channelCards?.showCount !== false);
+
 const channelCards = computed<PlatformChannelCard[]>(() =>
   (cfg.value.channelCards?.items ?? []).filter(
     c => c.enabled !== false && (groupCounts.value[c.group] || 0) > 0,

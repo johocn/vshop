@@ -264,7 +264,8 @@ export interface PlatformPageConfig {
   nav?: { items?: PlatformNavItem[] };
   /** 神券位：标题 + 更多入口（留空不展示该入口）+ 券列表（空列表自动隐藏区块） */
   coupon?: { title?: string; moreLink?: string; items?: PlatformCouponItem[] };
-  channelCards?: { items?: PlatformChannelCard[] };
+  /** 行业频道卡：是否展示「N 家店铺」数量文案（默认 true）+ 卡片列表 */
+  channelCards?: { showCount?: boolean; items?: PlatformChannelCard[] };
   /** 首页广告位投放：标题 + 投放列表（空列表自动隐藏区块） */
   ad?: { title?: string; items?: PlatformAdItem[] };
   /** 搜索建议热词（运营可配置；留空时前端按行业与店铺名自动生成）+ 搜索框占位文案 */
@@ -325,6 +326,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
     ],
   },
   channelCards: {
+    showCount: true,
     items: [
       { group: 'leisure', label: '休闲娱乐', sub: 'KTV · 洗浴 · 酒店民宿', link: '/pages/category-group/index?group=leisure' },
       { group: 'life', label: '生活服务', sub: '维修 · 家政 · 教育培训', link: '/pages/category-group/index?group=life' },
