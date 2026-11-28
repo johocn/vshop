@@ -204,7 +204,7 @@
               </view>
             </view>
           </view>
-          <text class="pf-shop__go">{{ s.industryGroup === 'food' ? '去点单' : '进店' }} ›</text>
+          <text class="pf-shop__go">{{ shopActionText(s) }} ›</text>
         </view>
       </view>
     </view>
@@ -498,6 +498,13 @@ const showChannelCount = computed(() => cfg.value.channelCards?.showCount !== fa
 
 /** 店铺卡片距离文案开关（默认展示；后台关闭或无距离数据时不展示） */
 const showShopDistance = computed(() => cfg.value.shop?.showDistance !== false);
+
+/** 店铺卡片入口按钮文案（外卖默认「去点单」，其他默认「进店」；后台可配） */
+function shopActionText(s: any): string {
+  const t = cfg.value.shop?.actionText;
+  const custom = s.industryGroup === 'food' ? t?.food : t?.other;
+  return custom && custom.trim() ? custom.trim() : (s.industryGroup === 'food' ? '去点单' : '进店');
+}
 
 const channelCards = computed<PlatformChannelCard[]>(() =>
   (cfg.value.channelCards?.items ?? []).filter(

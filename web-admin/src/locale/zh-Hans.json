@@ -5823,6 +5823,8 @@
     "shopShowDistance": "店铺卡片显示距离",
     "noticeTagLabel": "公告角标文案",
     "noticeTagPh": "留空回退「公告」",
+    "shopFoodAction": "外卖店铺按钮文案",
+    "shopOtherAction": "其他店铺按钮文案",
     "channelCardRequired": "请补全频道卡的名称与跳转链接",
     "groupLeisure": "休闲娱乐",
     "groupLife": "生活服务",

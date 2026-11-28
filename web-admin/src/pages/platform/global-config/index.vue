@@ -588,6 +588,17 @@
         <switch :checked="shopShowDistance" color="#4f8cff" @change="shopShowDistance = !!($event as any).detail.value" />
       </view>
 
+      <view class="kk-sub2">
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.shopFoodAction') }}</text>
+          <input class="in" type="text" :value="shopFoodAction" :placeholder="$t('platformGlobalConfig.shopFoodAction')" @input="shopFoodAction = ($event as any).detail.value" />
+        </view>
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.shopOtherAction') }}</text>
+          <input class="in" type="text" :value="shopOtherAction" :placeholder="$t('platformGlobalConfig.shopOtherAction')" @input="shopOtherAction = ($event as any).detail.value" />
+        </view>
+      </view>
+
       <view class="row head shop-sub-head">
         <text class="sub-sec">{{ $t('platformGlobalConfig.shopPinnedTitle') }}</text>
         <text class="kk-add" @tap="addPinnedShop">{{ $t('platformGlobalConfig.shopPinAdd') }}</text>
@@ -916,6 +927,9 @@ const shopSortBy = ref<(typeof SHOP_SORT_OPTS)[number]>('distance');
 const goodsPerShop = ref('3');
 /** 店铺卡片是否展示距离（defaults.platform.shop.showDistance；未配置视为展示） */
 const shopShowDistance = ref(true);
+/** 店铺卡片右下入口文案（defaults.platform.shop.actionText；外卖默认「去点单」，其他默认「进店」） */
+const shopFoodAction = ref('去点单');
+const shopOtherAction = ref('进店');
 const GOODS_PER_SHOP_DEFAULT = 3;
 /** 正整数收敛：非法/<=0 回默认值，超出区间夹紧 */
 function clampInt(raw: string, fallback: number, min: number, max: number): number {
@@ -1141,6 +1155,8 @@ function extractPlatformFromDefs() {
     shopSortBy.value = 'distance';
     goodsPerShop.value = String(GOODS_PER_SHOP_DEFAULT);
     shopShowDistance.value = true;
+    shopFoodAction.value = '去点单';
+    shopOtherAction.value = '进店';
     platformModules.value = normalizeModules(undefined);
     platformModuleOrder.value = normalizeModuleOrder(undefined);
     return;
@@ -1195,6 +1211,10 @@ function extractPlatformFromDefs() {
     src.shop?.sortBy === 'recommend' || src.shop?.sortBy === 'rating' ? src.shop.sortBy : 'distance';
   goodsPerShop.value = String(clampInt(src.shop?.goodsPerShop, GOODS_PER_SHOP_DEFAULT, 1, 3));
   shopShowDistance.value = src.shop?.showDistance !== false;
+  shopFoodAction.value =
+    typeof src.shop?.actionText?.food === 'string' && src.shop.actionText.food ? src.shop.actionText.food : '去点单';
+  shopOtherAction.value =
+    typeof src.shop?.actionText?.other === 'string' && src.shop.actionText.other ? src.shop.actionText.other : '进店';
   platformModules.value = normalizeModules(src.modules);
   platformModuleOrder.value = normalizeModuleOrder(src.modulesOrder);
 
@@ -1850,6 +1870,10 @@ function collectDefaults(): Record<string, any> {
       sortBy: shopSortBy.value,
       goodsPerShop: clampInt(goodsPerShop.value, GOODS_PER_SHOP_DEFAULT, 1, 3),
       showDistance: shopShowDistance.value,
+      actionText: {
+        food: shopFoodAction.value.trim() || '去点单',
+        other: shopOtherAction.value.trim() || '进店',
+      },
     };
   }
   if (Object.keys(base).length) defaults.platform = base;

@@ -5826,6 +5826,8 @@
     "shopShowDistance": "Show distance on shop cards",
     "noticeTagLabel": "Notice badge text",
     "noticeTagPh": "Empty falls back to \"Notice\"",
+    "shopFoodAction": "Takeaway shop button text",
+    "shopOtherAction": "Other shop button text",
     "channelCardRequired": "Please fill in the card name and link",
     "groupLeisure": "Leisure",
     "groupLife": "Life services",
