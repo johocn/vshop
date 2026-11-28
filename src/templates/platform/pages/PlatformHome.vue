@@ -17,7 +17,7 @@
           class="pf-search__input"
           type="text"
           confirm-type="search"
-          placeholder="搜索店铺、商品"
+          :placeholder="searchPlaceholder"
           placeholder-class="pf-search__ph"
           @focus="searchFocused = true"
           @blur="onSearchBlur"
@@ -628,6 +628,9 @@ const suggestShops = computed(() =>
     .filter((t) => t.industryType !== 'catering')
     .map((t) => ({ code: t.code, name: t.name || (t.isDefault ? '平台自营店' : t.code) })),
 );
+
+/** 搜索框占位文案：运营可配置，留空回退默认 */
+const searchPlaceholder = computed(() => String(cfg.value.search?.placeholder || '搜索店铺、商品').trim());
 
 /** 热门搜索：运营配置优先；留空时按行业名与店铺名自动生成（数据驱动，无需前端写死） */
 const hotKeywords = computed(() => {

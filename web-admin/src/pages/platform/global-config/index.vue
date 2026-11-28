@@ -321,6 +321,16 @@
         <text class="kk-add" @tap="addHotKeyword">{{ $t('platformGlobalConfig.searchAdd') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.searchHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.searchPlaceholderLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="searchPlaceholder"
+          :placeholder="$t('platformGlobalConfig.searchPlaceholderPh')"
+          @input="searchPlaceholder = ($event as any).detail.value"
+        />
+      </view>
       <text v-if="!hotKeywords.length" class="muted">{{ $t('platformGlobalConfig.searchEmpty') }}</text>
       <view v-for="(k, i) in hotKeywords" :key="'hot-' + i" class="kk-row">
         <view class="kk-line">
@@ -790,6 +800,8 @@ const adTitle = ref('精选推广');
 const adItems = ref<AdItemForm[]>([]);
 /** 搜索建议热词（defaults.platform.search.hotKeywords；留空由前台按行业与店铺名自动生成） */
 const hotKeywords = ref<string[]>([]);
+/** 搜索框占位文案（defaults.platform.search.placeholder；留空回退「搜索店铺、商品」） */
+const searchPlaceholder = ref('搜索店铺、商品');
 const HOT_KEYWORD_LIMIT = 10;
 /** 今日热销（defaults.platform.hot）：区块标题 + 展示数量（1–20） */
 const hotTitle = ref('今日热销');
@@ -1023,6 +1035,7 @@ function extractPlatformFromDefs() {
     adTitle.value = '精选推广';
     adItems.value = [];
     hotKeywords.value = [];
+    searchPlaceholder.value = '搜索店铺、商品';
     hotTitle.value = '今日热销';
     hotLimit.value = String(HOT_LIMIT_DEFAULT);
     recommendTitle.value = '猜你喜欢';
@@ -1059,6 +1072,10 @@ function extractPlatformFromDefs() {
   adTitle.value = typeof src.ad?.title === 'string' && src.ad.title ? src.ad.title : '精选推广';
   adItems.value = normalizeAdItems(src.ad?.items);
   hotKeywords.value = normalizeHotKeywords(src.search?.hotKeywords);
+  searchPlaceholder.value =
+    typeof src.search?.placeholder === 'string' && src.search.placeholder
+      ? src.search.placeholder
+      : '搜索店铺、商品';
   hotTitle.value = typeof src.hot?.title === 'string' && src.hot.title ? src.hot.title : '今日热销';
   hotLimit.value = String(clampInt(src.hot?.limit, HOT_LIMIT_DEFAULT, 1, 20));
   recommendTitle.value =
@@ -1674,6 +1691,7 @@ function collectDefaults(): Record<string, any> {
         .map((k) => k.trim())
         .filter(Boolean)
         .slice(0, HOT_KEYWORD_LIMIT),
+      placeholder: searchPlaceholder.value.trim() || '搜索店铺、商品',
     };
 
     // 今日热销：标题留空回退默认，展示数量夹紧 1–20

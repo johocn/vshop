@@ -5845,6 +5845,8 @@
     "searchEmpty": "暂未配置，将按行业与店铺名自动生成",
     "searchHint": "配置后展示在首页与分类页的搜索建议中；留空则按行业与店铺名自动生成，最多 10 个。",
     "searchHotPh": "热词，如 火锅 / 酒店",
+    "searchPlaceholderLabel": "搜索框占位文案",
+    "searchPlaceholderPh": "搜索店铺、商品",
     "hotSection": "今日热销",
     "hotHint": "配置首页「今日热销」区块的标题与最多展示商品数（1–20）；商品按近 30 天销量自动取数排序。",
     "hotTitleLabel": "区块标题",
