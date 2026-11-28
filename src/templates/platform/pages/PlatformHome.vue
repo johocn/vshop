@@ -953,6 +953,10 @@ onUnmounted(() => {
     font-size: 34rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -1086,7 +1090,7 @@ onUnmounted(() => {
     background-size: 220% 100%;
     animation: pfNavSkeleton 1.1s ease-in-out infinite;
   }
-  &__label { margin-top: 12rpx; font-size: 24rpx; color: #333; }
+  &__label { margin-top: 12rpx; font-size: 24rpx; color: #333; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 @keyframes pfNavSkeleton {
@@ -1110,8 +1114,8 @@ onUnmounted(() => {
   }
   &__img { width: 100%; height: 100%; }
   &__text { display: flex; flex-direction: column; }
-  &__title { color: #fff; font-size: 40rpx; font-weight: 700; letter-spacing: 2rpx; }
-  &__sub { color: rgba(255, 255, 255, .9); font-size: 26rpx; margin-top: 12rpx; }
+  &__title { color: #fff; font-size: 40rpx; font-weight: 700; letter-spacing: 2rpx; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__sub { color: rgba(255, 255, 255, .9); font-size: 26rpx; margin-top: 12rpx; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 .pf-coupon-head {
@@ -1120,8 +1124,8 @@ onUnmounted(() => {
   justify-content: space-between;
   margin: 20rpx 24rpx 0;
 
-  &__title { font-size: 32rpx; font-weight: 700; color: #222; }
-  &__more { font-size: 24rpx; color: #ff5a3c; }
+  &__title { flex: 1; min-width: 0; margin-right: 12rpx; font-size: 32rpx; font-weight: 700; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__more { flex: 0 0 auto; font-size: 24rpx; color: #ff5a3c; white-space: nowrap; }
 }
 
 .pf-coupon {
@@ -1141,8 +1145,8 @@ onUnmounted(() => {
   }
   &__amount { color: #ff4d4f; font-size: 34rpx; font-weight: 700; }
   &__meta { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-  &__title { font-size: 24rpx; color: #333; font-weight: 600; white-space: nowrap; }
-  &__desc { font-size: 20rpx; color: #999; margin-top: 4rpx; white-space: nowrap; }
+  &__title { font-size: 24rpx; color: #333; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &__desc { font-size: 20rpx; color: #999; margin-top: 4rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__go { flex: 0 0 auto; font-size: 26rpx; color: #bbb; }
 }
 
@@ -1166,7 +1170,7 @@ onUnmounted(() => {
     &.is-other { background: linear-gradient(135deg, #ff9a44 0%, #ff6a3c 100%); }
   }
   &__info { display: flex; flex-direction: column; min-width: 0; }
-  &__label { font-size: 30rpx; font-weight: 700; }
+  &__label { font-size: 30rpx; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__sub { font-size: 20rpx; opacity: .9; margin-top: 8rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__count { font-size: 20rpx; opacity: .8; margin-top: 10rpx; }
   &__badge {
@@ -1196,8 +1200,18 @@ onUnmounted(() => {
     justify-content: space-between;
     margin-bottom: 16rpx;
   }
-  &__title { font-size: 32rpx; font-weight: 700; color: #222; }
-  &__more { font-size: 24rpx; color: #ff5a3c; }
+  &__title {
+    flex: 1;
+    min-width: 0;
+    margin-right: 12rpx;
+    font-size: 32rpx;
+    font-weight: 700;
+    color: #222;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__more { flex: 0 0 auto; font-size: 24rpx; color: #ff5a3c; white-space: nowrap; }
 }
 
 .pf-shops { display: flex; flex-direction: column; }
@@ -1249,8 +1263,8 @@ onUnmounted(() => {
   &__dot { color: #ccc; margin: 0 8rpx; font-size: 20rpx; }
   &__status { font-size: 22rpx; color: #52c41a; &.closed { color: #999; } }
   &__dist { font-size: 22rpx; color: #4f8cff; }
-  &__hours { font-size: 22rpx; color: #999; }
-  &__go { flex: 0 0 auto; font-size: 24rpx; color: #ff5a3c; }
+  &__hours { max-width: 180rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22rpx; color: #999; }
+  &__go { flex: 0 0 auto; max-width: 160rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24rpx; color: #ff5a3c; }
   &__goods { display: flex; gap: 12rpx; margin-top: 12rpx; }
   &__good { width: 96rpx; }
   &__good-img {
@@ -1288,6 +1302,8 @@ onUnmounted(() => {
 
 .pf-hot__card {
   width: calc(50% - 8rpx);
+  display: flex;
+  flex-direction: column;
   background: #fff;
   border: 1rpx solid #f3f3f3;
   border-radius: 20rpx;
@@ -1317,7 +1333,7 @@ onUnmounted(() => {
   font-size: 20rpx;
 }
 
-.pf-hot__body { padding: 14rpx 16rpx 18rpx; }
+.pf-hot__body { flex: 1; display: flex; flex-direction: column; padding: 14rpx 16rpx 18rpx; }
 
 .pf-hot__name {
   display: block;
@@ -1329,8 +1345,8 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.pf-hot__shop { display: block; margin-top: 6rpx; font-size: 20rpx; color: #999; }
-.pf-hot__price { display: block; margin-top: 8rpx; font-size: 26rpx; color: #ff5a3c; font-weight: 700; }
+.pf-hot__shop { display: block; margin-top: 6rpx; font-size: 20rpx; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-hot__price { display: block; margin-top: auto; padding-top: 8rpx; font-size: 26rpx; color: #ff5a3c; font-weight: 700; }
 
 .pf-ads {
   width: 100%;
@@ -1387,6 +1403,7 @@ onUnmounted(() => {
 }
 
 .pf-ads__body {
+  min-height: 100rpx;
   padding: 14rpx 16rpx 18rpx;
 }
 
@@ -1412,6 +1429,8 @@ onUnmounted(() => {
 
 .pf-card {
   width: calc(50% - 8rpx);
+  display: flex;
+  flex-direction: column;
   background: #fafafa;
   border-radius: 20rpx;
   overflow: hidden;
@@ -1440,7 +1459,7 @@ onUnmounted(() => {
     color: #fff;
     font-size: 20rpx;
   }
-  &__body { padding: 14rpx 16rpx 18rpx; }
+  &__body { flex: 1; display: flex; flex-direction: column; padding: 14rpx 16rpx 18rpx; }
   &__name {
     display: block;
     font-size: 26rpx;
@@ -1450,8 +1469,8 @@ onUnmounted(() => {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  &__sub { display: block; font-size: 20rpx; color: #999; margin-top: 8rpx; }
-  &__goods { display: flex; gap: 10rpx; margin-top: 10rpx; flex-wrap: wrap; }
+  &__sub { display: block; font-size: 20rpx; color: #999; margin-top: 8rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__goods { display: flex; gap: 10rpx; margin-top: auto; padding-top: 10rpx; flex-wrap: wrap; }
   &__good {
     display: flex;
     align-items: center;
