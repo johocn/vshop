@@ -179,7 +179,7 @@
               <text class="pf-shop__status" :class="{ closed: s.businessStatus === 'closed' }">
                 {{ s.businessStatus === 'closed' ? '休息中' : '营业中' }}
               </text>
-              <template v-if="distanceText(s)">
+              <template v-if="showShopDistance && distanceText(s)">
                 <text class="pf-shop__dot">·</text>
                 <text class="pf-shop__dist">{{ distanceText(s) }}</text>
               </template>
@@ -490,6 +490,9 @@ const groupCounts = computed<Record<PlatformGroup, number>>(() => {
 /** 行业频道卡：food 不建卡（走外卖入口）；停用的卡与店铺数为 0 的分组自动隐藏 */
 /** 频道卡「N 家店铺」数量文案开关（默认展示，后台显式关闭才隐藏） */
 const showChannelCount = computed(() => cfg.value.channelCards?.showCount !== false);
+
+/** 店铺卡片距离文案开关（默认展示；后台关闭或无距离数据时不展示） */
+const showShopDistance = computed(() => cfg.value.shop?.showDistance !== false);
 
 const channelCards = computed<PlatformChannelCard[]>(() =>
   (cfg.value.channelCards?.items ?? []).filter(

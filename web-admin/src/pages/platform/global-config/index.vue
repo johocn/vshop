@@ -573,6 +573,11 @@
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.shopSortHint') }}</text>
 
+      <view class="kk-sub ad-enabled">
+        <text class="label ad-enabled-lbl">{{ $t('platformGlobalConfig.shopShowDistance') }}</text>
+        <switch :checked="shopShowDistance" color="#4f8cff" @change="shopShowDistance = !!($event as any).detail.value" />
+      </view>
+
       <view class="row head shop-sub-head">
         <text class="sub-sec">{{ $t('platformGlobalConfig.shopPinnedTitle') }}</text>
         <text class="kk-add" @tap="addPinnedShop">{{ $t('platformGlobalConfig.shopPinAdd') }}</text>
@@ -897,6 +902,8 @@ const SHOP_SORT_OPTS = ['distance', 'recommend', 'rating'] as const;
 const shopSortBy = ref<(typeof SHOP_SORT_OPTS)[number]>('distance');
 /** 店铺卡片推荐商品数量（defaults.platform.shop.goodsPerShop）：1–3，默认 3 */
 const goodsPerShop = ref('3');
+/** 店铺卡片是否展示距离（defaults.platform.shop.showDistance；未配置视为展示） */
+const shopShowDistance = ref(true);
 const GOODS_PER_SHOP_DEFAULT = 3;
 /** 正整数收敛：非法/<=0 回默认值，超出区间夹紧 */
 function clampInt(raw: string, fallback: number, min: number, max: number): number {
@@ -1120,6 +1127,7 @@ function extractPlatformFromDefs() {
     recommendLimit.value = String(RECOMMEND_LIMIT_DEFAULT);
     shopSortBy.value = 'distance';
     goodsPerShop.value = String(GOODS_PER_SHOP_DEFAULT);
+    shopShowDistance.value = true;
     platformModules.value = normalizeModules(undefined);
     platformModuleOrder.value = normalizeModuleOrder(undefined);
     return;
@@ -1172,6 +1180,7 @@ function extractPlatformFromDefs() {
   shopSortBy.value =
     src.shop?.sortBy === 'recommend' || src.shop?.sortBy === 'rating' ? src.shop.sortBy : 'distance';
   goodsPerShop.value = String(clampInt(src.shop?.goodsPerShop, GOODS_PER_SHOP_DEFAULT, 1, 3));
+  shopShowDistance.value = src.shop?.showDistance !== false;
   platformModules.value = normalizeModules(src.modules);
   platformModuleOrder.value = normalizeModuleOrder(src.modulesOrder);
 
@@ -1825,6 +1834,7 @@ function collectDefaults(): Record<string, any> {
       recommendLimit: clampInt(recommendLimit.value, RECOMMEND_LIMIT_DEFAULT, 1, 60),
       sortBy: shopSortBy.value,
       goodsPerShop: clampInt(goodsPerShop.value, GOODS_PER_SHOP_DEFAULT, 1, 3),
+      showDistance: shopShowDistance.value,
     };
   }
   if (Object.keys(base).length) defaults.platform = base;

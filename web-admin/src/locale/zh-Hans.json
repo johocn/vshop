@@ -5820,6 +5820,7 @@
     "channelCardLink": "跳转链接",
     "channelCardEnabled": "启用该频道卡",
     "channelShowCount": "显示「N 家店铺」数量文案",
+    "shopShowDistance": "店铺卡片显示距离",
     "channelCardRequired": "请补全频道卡的名称与跳转链接",
     "groupLeisure": "休闲娱乐",
     "groupLife": "生活服务",

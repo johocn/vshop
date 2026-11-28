@@ -285,6 +285,8 @@ export interface PlatformPageConfig {
     sortBy?: 'distance' | 'recommend' | 'rating';
     /** 店铺卡片推荐商品数量：1–3，默认 3（服务端最多返回 3 个） */
     goodsPerShop?: number;
+    /** 店铺卡片是否展示距离文案（默认 true；无定位/无距离数据时本身不展示） */
+    showDistance?: boolean;
     /** 运营置顶店铺 code 列表：按顺序排在「附近店铺」「猜你喜欢」最前，不在列表中的忽略 */
     pinned?: string[];
     /** 运营屏蔽店铺 code 列表：从「附近店铺」「猜你喜欢」中过滤掉 */
@@ -333,7 +335,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
       { group: 'other', label: '商超购物', sub: '零售 · 生鲜 · 其他', link: '/pages/category-group/index?group=other' },
     ],
   },
-  shop: { nearbyLimit: 6, recommendLimit: 12, pinned: [], hidden: [] },
+  shop: { nearbyLimit: 6, recommendLimit: 12, showDistance: true, pinned: [], hidden: [] },
   ad: { title: '精选推广', items: [] },
   search: { hotKeywords: [] },
   notice: { enabled: false, text: '' },
