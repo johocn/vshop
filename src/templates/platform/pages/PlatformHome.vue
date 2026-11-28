@@ -251,7 +251,7 @@
           </view>
           <view class="pf-card__body">
             <text class="pf-card__name">{{ s.displayName }}</text>
-            <text class="pf-card__sub">{{ groupLabel(s.industryGroup) }} · 同城好店</text>
+            <text class="pf-card__sub">{{ groupLabel(s.industryGroup) }} · {{ recommendCardSubtitle }}</text>
             <!-- 推荐商品：卡片内最多 2 个，点击直达商品详情 -->
             <view v-if="shopGoods(s).length" class="pf-card__goods">
               <view
@@ -419,6 +419,10 @@ const recommendMoreLink = computed(() => String(cfg.value.recommend?.moreLink ||
 /** 猜你喜欢空态文案（后台可配；留空回退默认） */
 const recommendEmptyText = computed(
   () => String(cfg.value.recommend?.emptyText || '').trim() || '暂无推荐店铺',
+);
+/** 猜你喜欢卡片副标题后缀（后台可配；留空回退「同城好店」） */
+const recommendCardSubtitle = computed(
+  () => String(cfg.value.recommend?.cardSubtitle || '').trim() || '同城好店',
 );
 
 /** 首页底部文案（后台可配；留空回退「已经到底啦」） */

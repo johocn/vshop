@@ -5837,6 +5837,8 @@
     "searchButtonPh": "留空回退「搜索」",
     "shopOpenText": "营业中状态文案",
     "shopClosedText": "休息中状态文案",
+    "recommendCardSubLabel": "卡片副标题后缀",
+    "recommendCardSubPh": "留空回退「同城好店」",
     "channelCardRequired": "请补全频道卡的名称与跳转链接",
     "groupLeisure": "休闲娱乐",
     "groupLife": "生活服务",

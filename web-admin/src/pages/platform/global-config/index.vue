@@ -488,6 +488,16 @@
           @input="recommendEmptyText = ($event as any).detail.value"
         />
       </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.recommendCardSubLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="recommendCardSub"
+          :placeholder="$t('platformGlobalConfig.recommendCardSubPh')"
+          @input="recommendCardSub = ($event as any).detail.value"
+        />
+      </view>
     </view>
 
     <view v-if="app === 'vshop'" class="card">
@@ -948,7 +958,10 @@ const recommendTitle = ref('猜你喜欢');
 const recommendMoreLink = ref('');
 /** 猜你喜欢空态文案（defaults.platform.recommend.emptyText；留空回退默认） */
 const RECOMMEND_EMPTY_DEFAULT = '暂无推荐店铺';
+/** 猜你喜欢卡片副标题后缀（defaults.platform.recommend.cardSubtitle；留空回退「同城好店」） */
+const RECOMMEND_CARD_SUB_DEFAULT = '同城好店';
 const recommendEmptyText = ref(RECOMMEND_EMPTY_DEFAULT);
+const recommendCardSub = ref(RECOMMEND_CARD_SUB_DEFAULT);
 /** 首页底部文案（defaults.platform.footer.text；留空回退「已经到底啦」） */
 const FOOTER_TEXT_DEFAULT = '已经到底啦';
 const footerText = ref(FOOTER_TEXT_DEFAULT);
@@ -1204,6 +1217,7 @@ function extractPlatformFromDefs() {
     recommendTitle.value = '猜你喜欢';
     recommendMoreLink.value = '';
     recommendEmptyText.value = RECOMMEND_EMPTY_DEFAULT;
+    recommendCardSub.value = RECOMMEND_CARD_SUB_DEFAULT;
     footerText.value = FOOTER_TEXT_DEFAULT;
     nearbyTitle.value = '附近店铺';
     nearbyMoreLink.value = DEFAULT_NEARBY_MORE_LINK;
@@ -1265,6 +1279,10 @@ function extractPlatformFromDefs() {
     typeof src.recommend?.emptyText === 'string' && src.recommend.emptyText
       ? src.recommend.emptyText
       : RECOMMEND_EMPTY_DEFAULT;
+  recommendCardSub.value =
+    typeof src.recommend?.cardSubtitle === 'string' && src.recommend.cardSubtitle
+      ? src.recommend.cardSubtitle
+      : RECOMMEND_CARD_SUB_DEFAULT;
   footerText.value =
     typeof src.footer?.text === 'string' && src.footer.text ? src.footer.text : FOOTER_TEXT_DEFAULT;
   nearbyTitle.value = typeof src.nearby?.title === 'string' && src.nearby.title ? src.nearby.title : '附近店铺';
@@ -1916,6 +1934,7 @@ function collectDefaults(): Record<string, any> {
       title: recommendTitle.value.trim() || '猜你喜欢',
       ...(recommendMoreLink.value.trim() ? { moreLink: recommendMoreLink.value.trim() } : {}),
       emptyText: recommendEmptyText.value.trim() || RECOMMEND_EMPTY_DEFAULT,
+      cardSubtitle: recommendCardSub.value.trim() || RECOMMEND_CARD_SUB_DEFAULT,
     };
 
     // 首页底部文案：留空回退默认

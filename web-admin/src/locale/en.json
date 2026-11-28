@@ -5840,6 +5840,8 @@
     "searchButtonPh": "Empty falls back to \"Search\"",
     "shopOpenText": "Open status text",
     "shopClosedText": "Closed status text",
+    "recommendCardSubLabel": "Card subtitle suffix",
+    "recommendCardSubPh": "Empty falls back to \"Local picks\"",
     "channelCardRequired": "Please fill in the card name and link",
     "groupLeisure": "Leisure",
     "groupLife": "Life services",
