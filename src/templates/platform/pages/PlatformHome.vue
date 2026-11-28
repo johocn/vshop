@@ -718,9 +718,16 @@ function openShop(shop: any) {
   // #endif
 }
 
-/** 店铺推荐商品（服务端已按「人工精选 → 销量 → 上架顺序」排序，最多 3 个） */
+/** 店铺卡片推荐商品数量：后台可配（1–3），默认 3 */
+const goodsPerShop = computed(() => {
+  const n = Math.floor(Number(cfg.value.shop?.goodsPerShop));
+  return Number.isFinite(n) && n > 0 ? Math.min(3, n) : 3;
+});
+
+/** 店铺推荐商品（服务端已按「人工精选 → 销量 → 上架顺序」排序，最多 3 个；按配置截取） */
 function shopGoods(s: any): any[] {
-  return Array.isArray(s?.topProducts) ? s.topProducts : [];
+  const list = Array.isArray(s?.topProducts) ? s.topProducts : [];
+  return list.slice(0, goodsPerShop.value);
 }
 
 /** 价格单位分 → 元（整数不显示小数） */

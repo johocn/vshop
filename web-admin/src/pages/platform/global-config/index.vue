@@ -437,6 +437,10 @@
           <text class="label">{{ $t('platformGlobalConfig.shopRecommendLimit') }}</text>
           <input class="in" type="number" :value="recommendLimit" @input="recommendLimit = ($event as any).detail.value" />
         </view>
+        <view class="field shop-limit">
+          <text class="label">{{ $t('platformGlobalConfig.shopGoodsPerShop') }}</text>
+          <input class="in" type="number" :value="goodsPerShop" @input="goodsPerShop = ($event as any).detail.value" />
+        </view>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.shopLimitHint') }}</text>
 
@@ -755,6 +759,9 @@ const RECOMMEND_LIMIT_DEFAULT = 12;
 /** 附近店铺排序策略（defaults.platform.shop.sortBy）：距离 / 综合 / 评分，置顶店铺始终最前 */
 const SHOP_SORT_OPTS = ['distance', 'recommend', 'rating'] as const;
 const shopSortBy = ref<(typeof SHOP_SORT_OPTS)[number]>('distance');
+/** 店铺卡片推荐商品数量（defaults.platform.shop.goodsPerShop）：1–3，默认 3 */
+const goodsPerShop = ref('3');
+const GOODS_PER_SHOP_DEFAULT = 3;
 /** 正整数收敛：非法/<=0 回默认值，超出区间夹紧 */
 function clampInt(raw: string, fallback: number, min: number, max: number): number {
   const n = Math.floor(Number(raw));
@@ -966,6 +973,7 @@ function extractPlatformFromDefs() {
     nearbyLimit.value = String(NEARBY_LIMIT_DEFAULT);
     recommendLimit.value = String(RECOMMEND_LIMIT_DEFAULT);
     shopSortBy.value = 'distance';
+    goodsPerShop.value = String(GOODS_PER_SHOP_DEFAULT);
     platformModules.value = normalizeModules(undefined);
     platformModuleOrder.value = normalizeModuleOrder(undefined);
     return;
@@ -999,6 +1007,7 @@ function extractPlatformFromDefs() {
   recommendLimit.value = String(clampInt(src.shop?.recommendLimit, RECOMMEND_LIMIT_DEFAULT, 1, 60));
   shopSortBy.value =
     src.shop?.sortBy === 'recommend' || src.shop?.sortBy === 'rating' ? src.shop.sortBy : 'distance';
+  goodsPerShop.value = String(clampInt(src.shop?.goodsPerShop, GOODS_PER_SHOP_DEFAULT, 1, 3));
   platformModules.value = normalizeModules(src.modules);
   platformModuleOrder.value = normalizeModuleOrder(src.modulesOrder);
 
@@ -1629,6 +1638,7 @@ function collectDefaults(): Record<string, any> {
       nearbyLimit: clampInt(nearbyLimit.value, NEARBY_LIMIT_DEFAULT, 1, 30),
       recommendLimit: clampInt(recommendLimit.value, RECOMMEND_LIMIT_DEFAULT, 1, 60),
       sortBy: shopSortBy.value,
+      goodsPerShop: clampInt(goodsPerShop.value, GOODS_PER_SHOP_DEFAULT, 1, 3),
     };
   }
   if (Object.keys(base).length) defaults.platform = base;
