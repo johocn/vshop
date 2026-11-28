@@ -5851,7 +5851,7 @@
     "noticeTextRequired": "Notice is enabled; please enter the notice text",
     "noticeTimeInvalid": "The notice end time cannot be earlier than the start time",
     "modulesSection": "Home module visibility",
-    "modulesHint": "Turned off, the block (including its title) is hidden entirely; existing data and schedules are kept and shown again when re-enabled.",
+    "modulesHint": "Turned off, the block (including its title) is hidden entirely; existing data and schedules are kept. Use ↑↓ to reorder blocks; re-enabling restores display.",
     "moduleNotice": "Notice bar",
     "moduleNav": "Quick links",
     "moduleBanner": "Banner",

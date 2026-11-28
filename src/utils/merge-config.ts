@@ -258,6 +258,8 @@ export interface PlatformPageConfig {
   };
   /** 首页模块显示开关：false 隐藏对应区块；未配置视为显示（仅控制整块显隐，不改变块内数据） */
   modules?: Partial<Record<PlatformModuleKey, boolean>>;
+  /** 首页模块展示顺序：仅影响区块视觉顺序；缺失的 key 按默认顺序补到末尾，未知 key 忽略 */
+  modulesOrder?: PlatformModuleKey[];
 }
 
 /** L0：平台首页内建默认（无任何后台配置时即按此渲染） */
@@ -310,6 +312,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
     hot: true,
     recommend: true,
   },
+  modulesOrder: [...PLATFORM_MODULE_KEYS],
 };
 
 /** 平台首页五级合并：L0 内建 ← L1 defaults.platform ← L2 pages.platform ← L3 platformContent */

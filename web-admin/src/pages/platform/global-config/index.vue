@@ -327,8 +327,12 @@
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.modulesHint') }}</text>
       <view class="mod-grid">
-        <view v-for="k in PLATFORM_MODULE_KEYS" :key="k" class="mod-row">
+        <view v-for="(k, i) in platformModuleOrder" :key="k" class="mod-row">
           <text class="mod-lbl">{{ $t('platformGlobalConfig.' + MODULE_LABEL_KEY[k]) }}</text>
+          <view class="mod-ops">
+            <text class="mod-op" @tap="moveModule(i, -1)">↑</text>
+            <text class="mod-op" @tap="moveModule(i, 1)">↓</text>
+          </view>
           <switch :checked="platformModules[k]" color="#4f8cff" @change="platformModules[k] = !!($event as any).detail.value" />
         </view>
       </view>
@@ -690,6 +694,29 @@ function normalizeModules(raw: any): Record<PlatformModuleKey, boolean> {
   for (const k of PLATFORM_MODULE_KEYS) out[k] = !(raw && raw[k] === false);
   return out;
 }
+/** 模块顺序（defaults.platform.modulesOrder）：未知 key 忽略，缺失 key 按默认顺序补到末尾 */
+const platformModuleOrder = ref<PlatformModuleKey[]>([...PLATFORM_MODULE_KEYS]);
+function normalizeModuleOrder(raw: any): PlatformModuleKey[] {
+  const order: PlatformModuleKey[] = [];
+  if (Array.isArray(raw)) {
+    for (const k of raw) {
+      if (PLATFORM_MODULE_KEYS.includes(k as PlatformModuleKey) && !order.includes(k as PlatformModuleKey)) {
+        order.push(k as PlatformModuleKey);
+      }
+    }
+  }
+  for (const k of PLATFORM_MODULE_KEYS) {
+    if (!order.includes(k)) order.push(k);
+  }
+  return order;
+}
+function moveModule(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= platformModuleOrder.value.length) return;
+  const next = [...platformModuleOrder.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  platformModuleOrder.value = next;
+}
 
 function normalizeNavItems(raw: any): NavItemForm[] {
   if (raw === undefined) return DEFAULT_NAV_ITEMS.map((x) => ({ ...x }));
@@ -810,6 +837,7 @@ function extractPlatformFromDefs() {
     shopPinned.value = [];
     shopHidden.value = [];
     platformModules.value = normalizeModules(undefined);
+    platformModuleOrder.value = normalizeModuleOrder(undefined);
     return;
   }
   const src = p as Record<string, any>;
@@ -835,6 +863,7 @@ function extractPlatformFromDefs() {
   shopPinned.value = normalizeShopCodes(src.shop?.pinned);
   shopHidden.value = normalizeShopCodes(src.shop?.hidden);
   platformModules.value = normalizeModules(src.modules);
+  platformModuleOrder.value = normalizeModuleOrder(src.modulesOrder);
 
   const nextPlatform = { ...src };
   delete nextPlatform.nav;
@@ -845,6 +874,7 @@ function extractPlatformFromDefs() {
   delete nextPlatform.search;
   delete nextPlatform.notice;
   delete nextPlatform.modules;
+  delete nextPlatform.modulesOrder;
   if (Object.keys(nextPlatform).length) {
     defs.value = { ...defs.value, platform: nextPlatform };
   } else {
@@ -1325,6 +1355,8 @@ function collectDefaults(): Record<string, any> {
       if (!platformModules.value[k]) acc[k] = false;
       return acc;
     }, {});
+    // 模块顺序：始终下发完整顺序，前台按此排列（缺失/未知 key 由前台兜底）
+    base.modulesOrder = [...platformModuleOrder.value];
 
     const items = navItems.value
       .map((x) => ({
@@ -1878,10 +1910,12 @@ async function genPreview() {
 .os-state.is-off { background: #fff1f0; color: #e64340; }
 .os-meta-hint { flex: 1; min-width: 0; margin-bottom: 0; }
 
-/* 首页模块显示开关（9 个区块的显隐） */
-.mod-grid { display: flex; flex-wrap: wrap; margin: 8rpx -8rpx 0; }
-.mod-row { flex: 0 0 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 12rpx 8rpx; }
-.mod-lbl { font-size: 26rpx; color: #333; }
+/* 首页模块（9 个区块的显隐与顺序） */
+.mod-grid { display: flex; flex-direction: column; margin-top: 8rpx; }
+.mod-row { display: flex; align-items: center; gap: 16rpx; padding: 12rpx 0; border-bottom: 1px solid #f5f5f5; }
+.mod-lbl { flex: 1; font-size: 26rpx; color: #333; }
+.mod-ops { display: flex; align-items: center; gap: 8rpx; }
+.mod-op { width: 48rpx; height: 48rpx; line-height: 48rpx; text-align: center; border-radius: 8rpx; background: #f2f3f7; color: #666; font-size: 24rpx; }
 
 /* 首页店铺运营干预（置顶 / 屏蔽） */
 .shop-sub-head { margin-top: 16rpx; margin-bottom: 12rpx; }

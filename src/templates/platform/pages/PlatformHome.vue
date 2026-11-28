@@ -40,8 +40,10 @@
       />
     </view>
 
+    <!-- 运营区块容器：模块顺序由后台配置（CSS order 排序，DOM 结构不变） -->
+    <view class="pf-body">
     <!-- 运营公告条：后台可配文案/链接/排期/启停，空文案或停用自动隐藏，可手动关闭 -->
-    <view v-if="modules.notice && noticeVisible" class="pf-notice">
+    <view v-if="modules.notice && noticeVisible" class="pf-notice" :style="{ order: moduleOrderIndex.notice }">
       <text class="pf-notice__tag">公告</text>
       <text class="pf-notice__text" @click="openNotice">{{ noticeText }}</text>
       <text v-if="noticeLink" class="pf-notice__go" @click="openNotice">›</text>
@@ -49,7 +51,7 @@
     </view>
 
     <!-- 金刚区（L0 内建 ← L1 ← L2 ← L3 合并） -->
-    <view v-if="modules.nav && navItems.length" class="pf-nav">
+    <view v-if="modules.nav && navItems.length" class="pf-nav" :style="{ order: moduleOrderIndex.nav }">
       <view v-for="(it, i) in navItems" :key="it.label" class="pf-nav__item" @click="openNav(it)">
         <view class="pf-nav__icon" :style="iconStyle(i)">
           <!-- 首字垫底：图片加载前/失败时都有可见图标，加载成功后图片渐显覆盖 -->
@@ -74,6 +76,7 @@
     <swiper
       v-if="modules.banner && slides.length"
       class="pf-banner"
+      :style="{ order: moduleOrderIndex.banner }"
       autoplay
       circular
       :interval="4000"
@@ -93,7 +96,7 @@
     </swiper>
 
     <!-- 神券 -->
-    <view v-if="modules.coupon && coupons.length" class="pf-coupon">
+    <view v-if="modules.coupon && coupons.length" class="pf-coupon" :style="{ order: moduleOrderIndex.coupon }">
       <view v-for="(c, i) in coupons" :key="i" class="pf-coupon__item" @click="openCoupon(c)">
         <text class="pf-coupon__amount">{{ c.amount }}</text>
         <view class="pf-coupon__meta">
@@ -105,7 +108,7 @@
     </view>
 
     <!-- 精选推广（首页广告位投放：按排期/启停过滤，点击埋点进入后台投放统计） -->
-    <view v-if="modules.ad && ads.length" class="pf-section">
+    <view v-if="modules.ad && ads.length" class="pf-section" :style="{ order: moduleOrderIndex.ad }">
       <view class="pf-section__head">
         <text class="pf-section__title">{{ adTitle }}</text>
       </view>
@@ -127,7 +130,7 @@
     </view>
 
     <!-- 三行业频道卡（餐饮不建卡，统一走外卖入口；空分组自动隐藏） -->
-    <view v-if="modules.channels && channelCards.length" class="pf-channels">
+    <view v-if="modules.channels && channelCards.length" class="pf-channels" :style="{ order: moduleOrderIndex.channels }">
       <view
         v-for="c in channelCards"
         :key="c.group"
@@ -145,7 +148,7 @@
     </view>
 
     <!-- 附近店铺 -->
-    <view v-if="modules.nearby" class="pf-section">
+    <view v-if="modules.nearby" class="pf-section" :style="{ order: moduleOrderIndex.nearby }">
       <view class="pf-section__head">
         <text class="pf-section__title">附近店铺</text>
         <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
@@ -197,7 +200,7 @@
     </view>
 
     <!-- 今日热销（跨店商品流，按近 30 天销量排序） -->
-    <view v-if="modules.hot && hotProducts.length" class="pf-section">
+    <view v-if="modules.hot && hotProducts.length" class="pf-section" :style="{ order: moduleOrderIndex.hot }">
       <view class="pf-section__head">
         <text class="pf-section__title">今日热销</text>
         <text class="pf-section__more" @click="openLink('/pages/category-group/index?group=all')">全部 ›</text>
@@ -224,7 +227,7 @@
     </view>
 
     <!-- 猜你喜欢 -->
-    <view v-if="modules.recommend" class="pf-section">
+    <view v-if="modules.recommend" class="pf-section" :style="{ order: moduleOrderIndex.recommend }">
       <view class="pf-section__head">
         <text class="pf-section__title">猜你喜欢</text>
       </view>
@@ -254,6 +257,7 @@
         </view>
       </view>
       <view v-else-if="!loading" class="pf-empty">暂无推荐店铺</view>
+    </view>
     </view>
 
     <view class="pf-footer">— 已经到底啦 —</view>
@@ -331,6 +335,19 @@ const modules = computed<Record<PlatformModuleKey, boolean>>(() => {
   const raw = cfg.value.modules || {};
   const out = {} as Record<PlatformModuleKey, boolean>;
   for (const k of PLATFORM_MODULE_KEYS) out[k] = raw[k] !== false;
+  return out;
+});
+/** 模块展示顺序索引：按配置顺序归一化（未知 key 忽略，缺失 key 按默认顺序补到末尾） */
+const moduleOrderIndex = computed<Record<PlatformModuleKey, number>>(() => {
+  const order: PlatformModuleKey[] = [];
+  for (const k of cfg.value.modulesOrder || []) {
+    if (PLATFORM_MODULE_KEYS.includes(k) && !order.includes(k)) order.push(k);
+  }
+  for (const k of PLATFORM_MODULE_KEYS) {
+    if (!order.includes(k)) order.push(k);
+  }
+  const out = {} as Record<PlatformModuleKey, number>;
+  order.forEach((k, i) => { out[k] = i; });
   return out;
 });
 /** Banner 定时上下线：未配置时间即长期有效，配置后按当前时间过滤 */
@@ -746,6 +763,12 @@ onMounted(async () => {
   min-height: 100vh;
   background: $bg-color;
   padding-bottom: 40rpx;
+}
+
+/* 运营区块容器：flex 列布局，各区块用 style.order 控制视觉顺序（DOM 不变） */
+.pf-body {
+  display: flex;
+  flex-direction: column;
 }
 
 .pf-head {

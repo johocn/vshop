@@ -5848,7 +5848,7 @@
     "noticeTextRequired": "已启用公告，请填写公告文案",
     "noticeTimeInvalid": "公告的结束时间不能早于开始时间",
     "modulesSection": "首页模块开关",
-    "modulesHint": "关闭后对应区块整体隐藏（含标题），不影响块内已有数据与排期；重新打开即恢复展示。",
+    "modulesHint": "关闭后对应区块整体隐藏（含标题），不影响块内已有数据与排期；用 ↑↓ 调整展示顺序，重新打开即恢复展示。",
     "moduleNotice": "公告条",
     "moduleNav": "金刚区",
     "moduleBanner": "Banner",
