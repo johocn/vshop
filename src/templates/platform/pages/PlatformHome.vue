@@ -236,10 +236,11 @@
       </view>
     </view>
 
-    <!-- 猜你喜欢 -->
+    <!-- 猜你喜欢（标题与「更多」入口由后台配置） -->
     <view v-if="modules.recommend" class="pf-section" :style="{ order: moduleOrderIndex.recommend }">
       <view class="pf-section__head">
-        <text class="pf-section__title">猜你喜欢</text>
+        <text class="pf-section__title">{{ recommendTitle }}</text>
+        <text v-if="recommendMoreLink" class="pf-section__more" @click="openLink(recommendMoreLink)">更多 ›</text>
       </view>
       <view v-if="recommend.length" class="pf-grid">
         <view v-for="s in recommend" :key="s.code" class="pf-card" @click="openShop(s)">
@@ -400,6 +401,10 @@ const hotLimit = computed(() => {
   return Number.isFinite(n) && n > 0 ? Math.min(20, n) : 10;
 });
 const hotList = computed<any[]>(() => hotProducts.value.slice(0, hotLimit.value));
+
+/** 猜你喜欢：标题 + 更多入口（入口链接留空时不展示） */
+const recommendTitle = computed(() => String(cfg.value.recommend?.title || '猜你喜欢').trim());
+const recommendMoreLink = computed(() => String(cfg.value.recommend?.moreLink || '').trim());
 
 const ads = computed<PlatformAdItem[]>(() => {
   const now = Date.now();

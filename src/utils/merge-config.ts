@@ -266,6 +266,8 @@ export interface PlatformPageConfig {
   search?: { hotKeywords?: string[] };
   /** 今日热销：区块标题 + 最多展示商品数（留空回退「今日热销」/10；数量夹紧 1–20） */
   hot?: { title?: string; limit?: number };
+  /** 猜你喜欢：区块标题 + 更多入口（入口链接留空时不展示） */
+  recommend?: { title?: string; moreLink?: string };
   /** 首页公告条（启停 + 文案 + 排期） */
   notice?: PlatformNotice;
   shop?: {

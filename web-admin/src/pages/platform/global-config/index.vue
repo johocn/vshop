@@ -367,6 +367,33 @@
 
     <view v-if="app === 'vshop'" class="card">
       <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.recommendSection') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.recommendHint') }}</text>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.recommendTitleLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="recommendTitle"
+          :placeholder="$t('platformGlobalConfig.recommendTitlePh')"
+          @input="recommendTitle = ($event as any).detail.value"
+        />
+      </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.recommendMoreLinkLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="recommendMoreLink"
+          :placeholder="$t('platformGlobalConfig.recommendMoreLinkPh')"
+          @input="recommendMoreLink = ($event as any).detail.value"
+        />
+      </view>
+    </view>
+
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
         <text class="sec kk-sec">{{ $t('platformGlobalConfig.modulesSection') }}</text>
       </view>
       <text class="muted">{{ $t('platformGlobalConfig.modulesHint') }}</text>
@@ -741,6 +768,9 @@ const HOT_KEYWORD_LIMIT = 10;
 const hotTitle = ref('今日热销');
 const hotLimit = ref('10');
 const HOT_LIMIT_DEFAULT = 10;
+/** 猜你喜欢（defaults.platform.recommend）：区块标题 + 更多入口（链接留空不展示） */
+const recommendTitle = ref('猜你喜欢');
+const recommendMoreLink = ref('');
 /** 首页公告条（defaults.platform.notice）：启用 + 文案 + 排期 */
 /** 首页公告条（defaults.platform.notice）：启用 + 多条文案轮播 + 排期 */
 type NoticeItemForm = { text: string; link: string };
@@ -964,6 +994,8 @@ function extractPlatformFromDefs() {
     hotKeywords.value = [];
     hotTitle.value = '今日热销';
     hotLimit.value = String(HOT_LIMIT_DEFAULT);
+    recommendTitle.value = '猜你喜欢';
+    recommendMoreLink.value = '';
     noticeEnabled.value = false;
     noticeItems.value = [];
     noticeStartAt.value = '';
@@ -996,6 +1028,9 @@ function extractPlatformFromDefs() {
   hotKeywords.value = normalizeHotKeywords(src.search?.hotKeywords);
   hotTitle.value = typeof src.hot?.title === 'string' && src.hot.title ? src.hot.title : '今日热销';
   hotLimit.value = String(clampInt(src.hot?.limit, HOT_LIMIT_DEFAULT, 1, 20));
+  recommendTitle.value =
+    typeof src.recommend?.title === 'string' && src.recommend.title ? src.recommend.title : '猜你喜欢';
+  recommendMoreLink.value = typeof src.recommend?.moreLink === 'string' ? src.recommend.moreLink : '';
   const notice = src.notice && typeof src.notice === 'object' && !Array.isArray(src.notice) ? src.notice : null;
   noticeEnabled.value = notice?.enabled === true;
   noticeItems.value = normalizeNoticeItems(notice?.items, notice?.text, notice?.link);
@@ -1019,6 +1054,7 @@ function extractPlatformFromDefs() {
   delete nextPlatform.ad;
   delete nextPlatform.search;
   delete nextPlatform.hot;
+  delete nextPlatform.recommend;
   delete nextPlatform.notice;
   delete nextPlatform.modules;
   delete nextPlatform.modulesOrder;
@@ -1607,6 +1643,12 @@ function collectDefaults(): Record<string, any> {
     base.hot = {
       title: hotTitle.value.trim() || '今日热销',
       limit: clampInt(hotLimit.value, HOT_LIMIT_DEFAULT, 1, 20),
+    };
+
+    // 猜你喜欢：标题留空回退默认，更多入口链接留空则不展示
+    base.recommend = {
+      title: recommendTitle.value.trim() || '猜你喜欢',
+      ...(recommendMoreLink.value.trim() ? { moreLink: recommendMoreLink.value.trim() } : {}),
     };
 
     // 公告条：多条按序轮播；同时下发首条 text/link 兼容旧版 C 端，排期/启停照旧
