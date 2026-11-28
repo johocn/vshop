@@ -3490,6 +3490,8 @@
     "kpiCtr": "整体点击率",
     "channelTitle": "行业频道卡",
     "bannerTitle": "Banner 点击",
+    "recommendTitle": "推荐商品点击率",
+    "colModule": "模块",
     "colName": "频道",
     "colBanner": "Banner",
     "colImpression": "曝光",

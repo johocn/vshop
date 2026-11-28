@@ -150,7 +150,7 @@
                 v-for="p in shopGoods(s)"
                 :key="p.id"
                 class="pf-shop__good"
-                @click.stop="openProduct(s, p)"
+                @click.stop="openProduct(s, p, 'nearby')"
               >
                 <view class="pf-shop__good-img">
                   <image v-if="p.image" :src="cdnImage(p.image, { width: 160 })" class="pf-shop__good-pic" mode="aspectFill" />
@@ -213,7 +213,7 @@
                 v-for="p in shopGoods(s).slice(0, 2)"
                 :key="p.id"
                 class="pf-card__good"
-                @click.stop="openProduct(s, p)"
+                @click.stop="openProduct(s, p, 'likes')"
               >
                 <image v-if="p.image" :src="cdnImage(p.image, { width: 120 })" class="pf-card__good-pic" mode="aspectFill" />
                 <text class="pf-card__good-price">¥{{ yuan(p.price) }}</text>
@@ -233,7 +233,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel';
-import { track, reportError } from '../../../utils/telemetry';
+import { track, flush, reportError } from '../../../utils/telemetry';
 import { cdnImage } from '../../../utils/image';
 import { useSearchHistory } from '../../../composables/useSearchHistory';
 import SearchSuggest from '../../../components/SearchSuggest.vue';
@@ -534,8 +534,10 @@ function yuan(cents: number): string {
 }
 
 /** 首页商品直达：先切到店铺租户上下文，再进入商品详情（slug 路由） */
-function openProduct(shop: any, p: any) {
-  track('platform_shop_product_click', { code: shop.code, productId: p.id, slug: p.slug });
+function openProduct(shop: any, p: any, module: 'nearby' | 'likes' = 'nearby') {
+  track('platform_shop_product_click', { code: shop.code, productId: p.id, slug: p.slug, module });
+  // 跳转前先冲队列，保证点击埋点不因页面卸载丢失
+  flush();
   // #ifdef H5
   if (!p?.slug) {
     window.location.href = `/?tenant=${encodeURIComponent(shop.code)}`;
@@ -548,6 +550,8 @@ function openProduct(shop: any, p: any) {
 /** 今日热销商品点击：带所属店铺上下文直达商品详情 */
 function openHotProduct(p: any) {
   track('platform_hot_product_click', { code: p.shopCode, productId: p.id, slug: p.slug });
+  // 跳转前先冲队列，保证点击埋点不因页面卸载丢失
+  flush();
   // #ifdef H5
   if (!p?.slug) {
     window.location.href = `/?tenant=${encodeURIComponent(p.shopCode)}`;
@@ -587,6 +591,16 @@ onMounted(async () => {
   // 投放曝光：每次进入平台首页各记一条（拼接串由后台拆开统计 CTR）
   track('platform_channel_impression', { groups: channelCards.value.map(c => c.group).join('|') });
   track('platform_banner_impression', { titles: slides.value.map(s => s.title).join('|') });
+  // 推荐商品曝光：按模块各记一条，items 为该模块本次曝光的商品数（后台据此计算点击率）
+  const goodsCount = (list: any[]) =>
+    list.reduce((n: number, s: any) => n + shopGoods(s).length, 0);
+  const nearbyItems = goodsCount(nearby.value);
+  const likesItems = goodsCount(recommend.value);
+  if (nearbyItems > 0) track('platform_recommend_impression', { module: 'nearby', items: nearbyItems });
+  if (likesItems > 0) track('platform_recommend_impression', { module: 'likes', items: likesItems });
+  if (hotProducts.value.length > 0) {
+    track('platform_recommend_impression', { module: 'hot', items: hotProducts.value.length });
+  }
 });
 </script>
 

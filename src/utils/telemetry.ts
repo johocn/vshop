@@ -88,12 +88,30 @@ export function flush(): void {
     if (flushing || !queue.length) return;
     flushing = true;
     const batch = queue.splice(0, MAX_QUEUE);
+    const payload = { query: TRACK_MUTATION, variables: { input: { events: batch } } };
     try {
+        // #ifdef H5
+        // H5 用 fetch keepalive：点击商品后立即跳转时普通请求会被卸载中断，导致点击埋点丢失
+        if (typeof fetch === 'function') {
+            fetch(getShopApiUrl(), {
+                method: 'POST',
+                headers: headers(),
+                body: JSON.stringify(payload),
+                keepalive: true,
+            })
+                .catch(() => undefined)
+                .finally(() => {
+                    flushing = false;
+                    if (queue.length) schedule();
+                });
+            return;
+        }
+        // #endif
         uni.request({
             url: getShopApiUrl(),
             method: 'POST',
             header: headers(),
-            data: { query: TRACK_MUTATION, variables: { input: { events: batch } } },
+            data: payload,
             complete: () => {
                 flushing = false;
                 if (queue.length) schedule();
@@ -183,6 +201,14 @@ export function installTelemetry(): void {
     }
     if (typeof (uni as any).onError === 'function') {
         (uni as any).onError((message: string, stack?: string) => reportError({ message, stack }));
+    }
+
+    // 页面卸载/切后台前冲一次队列（配合 flush 的 keepalive，避免跳转丢失埋点）
+    if (typeof window !== 'undefined' && typeof (window as any).addEventListener === 'function') {
+        (window as any).addEventListener('pagehide', () => flush());
+        (window as any).addEventListener('visibilitychange', () => {
+            if ((window as any).document?.visibilityState === 'hidden') flush();
+        });
     }
 
     // 2) 页面访问：导航完成后统一采一次（延迟让 getCurrentPages 反映目标页）

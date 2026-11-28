@@ -59,11 +59,19 @@ export interface PlatformAdBannerStat {
   clicks: number;
 }
 
+/** 平台首页推荐商品曝光/点击（module = nearby / likes / hot） */
+export interface PlatformAdRecommendStat {
+  module: string;
+  impressions: number;
+  clicks: number;
+}
+
 export interface PlatformAdStats {
   totalImpressions: number;
   totalClicks: number;
   groups: PlatformAdGroupStat[];
   banners: PlatformAdBannerStat[];
+  recommends: PlatformAdRecommendStat[];
 }
 
 export async function fetchTrackStats(): Promise<TrackEventStats> {
@@ -117,6 +125,7 @@ export async function fetchPlatformAdStats(take = 5000): Promise<PlatformAdStats
         totalImpressions totalClicks
         groups { group impressions clicks }
         banners { title clicks }
+        recommends { module impressions clicks }
       }
     }`,
     { take },

@@ -63,6 +63,25 @@
         <text v-else class="muted">{{ $t('adStats.empty') }}</text>
       </view>
 
+      <view class="card">
+        <text class="sec">{{ $t('adStats.recommendTitle') }}</text>
+        <view v-if="recommendRows.length">
+          <view class="trow th">
+            <text class="tname">{{ $t('adStats.colModule') }}</text>
+            <text class="tval">{{ $t('adStats.colImpression') }}</text>
+            <text class="tval">{{ $t('adStats.colClick') }}</text>
+            <text class="tval">{{ $t('adStats.colCtr') }}</text>
+          </view>
+          <view v-for="r in recommendRows" :key="r.module" class="trow">
+            <text class="tname">{{ r.label }}</text>
+            <text class="tval">{{ r.impressions }}</text>
+            <text class="tval">{{ r.clicks }}</text>
+            <text class="tval">{{ r.ctr }}</text>
+          </view>
+        </view>
+        <text v-else class="muted">{{ $t('adStats.empty') }}</text>
+      </view>
+
       <text class="hint">{{ $t('adStats.hint') }}</text>
     </template>
   </view>
@@ -81,6 +100,13 @@ const GROUP_LABEL: Record<string, string> = {
   other: '商超购物',
 };
 
+/** 推荐商品模块：C 端上报的 module 值 → 展示名 */
+const MODULE_LABEL: Record<string, string> = {
+  nearby: '附近店铺',
+  likes: '猜你喜欢',
+  hot: '今日热销',
+};
+
 const loading = ref(true);
 const err = ref('');
 const stats = ref<PlatformAdStats>({
@@ -88,6 +114,7 @@ const stats = ref<PlatformAdStats>({
   totalClicks: 0,
   groups: [],
   banners: [],
+  recommends: [],
 });
 
 function ctr(impressions: number, clicks: number): string {
@@ -106,6 +133,16 @@ const channelRows = computed(() =>
 );
 
 const bannerRows = computed(() => [...stats.value.banners].sort((a, b) => b.clicks - a.clicks));
+
+const recommendRows = computed(() =>
+  [...stats.value.recommends]
+    .map((r) => ({
+      ...r,
+      label: MODULE_LABEL[r.module] || r.module,
+      ctr: ctr(r.impressions, r.clicks),
+    }))
+    .sort((a, b) => b.clicks - a.clicks),
+);
 
 const overallCtr = computed(() => ctr(stats.value.totalImpressions, stats.value.totalClicks));
 

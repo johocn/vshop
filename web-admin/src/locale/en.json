@@ -3493,6 +3493,8 @@
     "kpiCtr": "Overall CTR",
     "channelTitle": "Channel cards",
     "bannerTitle": "Banner clicks",
+    "recommendTitle": "Recommended products CTR",
+    "colModule": "Module",
     "colName": "Channel",
     "colBanner": "Banner",
     "colImpression": "Impr.",
