@@ -463,8 +463,12 @@ const suggestShops = computed(() =>
     .map((t) => ({ code: t.code, name: t.name || (t.isDefault ? '平台自营店' : t.code) })),
 );
 
-/** 热门搜索：行业名优先，其次店铺名（均来自运行时租户表，无需前端写死） */
+/** 热门搜索：运营配置优先；留空时按行业名与店铺名自动生成（数据驱动，无需前端写死） */
 const hotKeywords = computed(() => {
+  const configured = (cfg.value.search?.hotKeywords ?? [])
+    .map((k) => String(k || '').trim())
+    .filter(Boolean);
+  if (configured.length) return [...new Set(configured)].slice(0, 10);
   const set = new Set<string>();
   for (const t of store.shopChannels ?? []) {
     if (t.industryType === 'catering') continue;

@@ -212,6 +212,8 @@ export interface PlatformPageConfig {
   channelCards?: { items?: PlatformChannelCard[] };
   /** 首页广告位投放：标题 + 投放列表（空列表自动隐藏区块） */
   ad?: { title?: string; items?: PlatformAdItem[] };
+  /** 搜索建议热词（运营可配置；留空时前端按行业与店铺名自动生成） */
+  search?: { hotKeywords?: string[] };
   shop?: { nearbyLimit?: number; recommendLimit?: number };
 }
 
@@ -252,6 +254,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
   },
   shop: { nearbyLimit: 6, recommendLimit: 12 },
   ad: { title: '精选推广', items: [] },
+  search: { hotKeywords: [] },
 };
 
 /** 平台首页五级合并：L0 内建 ← L1 defaults.platform ← L2 pages.platform ← L3 platformContent */

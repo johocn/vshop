@@ -5831,7 +5831,12 @@
     "adTimeHint": "Leave the schedule empty for immediate / unlimited delivery; end before start is rejected.",
     "adLinkHint": "Promote a shop with /?tenant=<shop code>; promote a product with an in-app /pages/… route.",
     "adRequired": "Please fill in the placement title and target link",
-    "adTimeInvalid": "The end time cannot be earlier than the start time"
+    "adTimeInvalid": "The end time cannot be earlier than the start time",
+    "searchSection": "Search hot words",
+    "searchAdd": "Add",
+    "searchEmpty": "Not configured yet; generated from industries and shop names",
+    "searchHint": "Shown in search suggestions on the home and category pages. Leave empty to auto-generate from industries and shop names, up to 10.",
+    "searchHotPh": "e.g. hotpot / hotel"
   },
   "platformProductApproval": {
     "tabPending": "Pending",

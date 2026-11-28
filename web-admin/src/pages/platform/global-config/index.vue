@@ -282,6 +282,33 @@
       <text class="muted">{{ $t('platformGlobalConfig.adLinkHint') }}</text>
     </view>
 
+    <view v-if="app === 'vshop'" class="card">
+      <view class="row head">
+        <text class="sec kk-sec">{{ $t('platformGlobalConfig.searchSection') }}</text>
+        <text class="kk-add" @tap="addHotKeyword">{{ $t('platformGlobalConfig.searchAdd') }}</text>
+      </view>
+      <text class="muted">{{ $t('platformGlobalConfig.searchHint') }}</text>
+      <text v-if="!hotKeywords.length" class="muted">{{ $t('platformGlobalConfig.searchEmpty') }}</text>
+      <view v-for="(k, i) in hotKeywords" :key="'hot-' + i" class="kk-row">
+        <view class="kk-line">
+          <view class="kk-main">
+            <input
+              class="in"
+              type="text"
+              :value="k"
+              :placeholder="$t('platformGlobalConfig.searchHotPh')"
+              @input="hotKeywords[i] = ($event as any).detail.value"
+            />
+          </view>
+          <view class="kk-ops">
+            <text class="kk-op" @tap="moveHotKeyword(i, -1)">↑</text>
+            <text class="kk-op" @tap="moveHotKeyword(i, 1)">↓</text>
+            <text class="kk-op" @tap="removeHotKeyword(i)">✕</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <view class="card">
       <view class="row head">
         <text class="sec hot-sec">{{ $t('platformGlobalConfig.hotCitySection') }}</text>
@@ -487,6 +514,9 @@ const couponItems = ref<CouponForm[]>([]);
 const channelCards = ref<ChannelCardForm[]>([]);
 const adTitle = ref('精选推广');
 const adItems = ref<AdItemForm[]>([]);
+/** 搜索建议热词（defaults.platform.search.hotKeywords；留空由前台按行业与店铺名自动生成） */
+const hotKeywords = ref<string[]>([]);
+const HOT_KEYWORD_LIMIT = 10;
 
 function normalizeNavItems(raw: any): NavItemForm[] {
   if (raw === undefined) return DEFAULT_NAV_ITEMS.map((x) => ({ ...x }));
@@ -550,6 +580,15 @@ function normalizeAdItems(raw: any): AdItemForm[] {
     }));
 }
 
+function normalizeHotKeywords(raw: any): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => typeof x === 'string')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, HOT_KEYWORD_LIMIT);
+}
+
 /** 投放状态：与 C 端过滤口径一致（时间留空不限；启用开关仅广告位有） */
 type SlotState = 'live' | 'pending' | 'expired' | 'off';
 function scheduleState(startAt: string, endAt: string, enabled = true): SlotState {
@@ -581,6 +620,7 @@ function extractPlatformFromDefs() {
     channelCards.value = normalizeChannelCards(undefined);
     adTitle.value = '精选推广';
     adItems.value = [];
+    hotKeywords.value = [];
     return;
   }
   const src = p as Record<string, any>;
@@ -596,6 +636,7 @@ function extractPlatformFromDefs() {
   channelCards.value = normalizeChannelCards(itemsOf('channelCards'));
   adTitle.value = typeof src.ad?.title === 'string' && src.ad.title ? src.ad.title : '精选推广';
   adItems.value = normalizeAdItems(src.ad?.items);
+  hotKeywords.value = normalizeHotKeywords(src.search?.hotKeywords);
 
   const nextPlatform = { ...src };
   delete nextPlatform.nav;
@@ -603,6 +644,7 @@ function extractPlatformFromDefs() {
   delete nextPlatform.coupon;
   delete nextPlatform.channelCards;
   delete nextPlatform.ad;
+  delete nextPlatform.search;
   if (Object.keys(nextPlatform).length) {
     defs.value = { ...defs.value, platform: nextPlatform };
   } else {
@@ -800,6 +842,23 @@ function moveAdItem(i: number, dir: -1 | 1) {
   const next = [...adItems.value];
   [next[i], next[j]] = [next[j], next[i]];
   adItems.value = next;
+}
+
+function addHotKeyword() {
+  if (hotKeywords.value.length >= HOT_KEYWORD_LIMIT) return;
+  hotKeywords.value = [...hotKeywords.value, ''];
+}
+
+function removeHotKeyword(i: number) {
+  hotKeywords.value = hotKeywords.value.filter((_, idx) => idx !== i);
+}
+
+function moveHotKeyword(i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= hotKeywords.value.length) return;
+  const next = [...hotKeywords.value];
+  [next[i], next[j]] = [next[j], next[i]];
+  hotKeywords.value = next;
 }
 
 /* ---- 金刚区图标上传（复用 Vendure 资产库 createAssets） ---- */
@@ -1044,6 +1103,14 @@ function collectDefaults(): Record<string, any> {
           ...(a.enabled ? {} : { enabled: false }),
         }))
         .filter((a) => a.title && a.link),
+    };
+
+    // 搜索热词：过滤空值、限 10 个；为空时同步下发空数组，前台回退自动热词
+    base.search = {
+      hotKeywords: hotKeywords.value
+        .map((k) => k.trim())
+        .filter(Boolean)
+        .slice(0, HOT_KEYWORD_LIMIT),
     };
   }
   if (Object.keys(base).length) defaults.platform = base;

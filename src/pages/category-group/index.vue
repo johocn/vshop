@@ -262,8 +262,12 @@ const suggestShops = computed(() =>
   })),
 );
 
-/** 热门搜索：行业名优先，其次店铺名（数据驱动，无需前端写死） */
+/** 热门搜索：运营配置优先；留空时按行业名与店铺名自动生成（数据驱动，无需前端写死） */
 const hotKeywords = computed(() => {
+  const configured = (tenant.platformConfig?.search?.hotKeywords ?? [])
+    .map((k) => String(k || '').trim())
+    .filter(Boolean);
+  if (configured.length) return [...new Set(configured)].slice(0, 10);
   const set = new Set<string>();
   for (const t of tenant.shopChannels ?? []) {
     if (t.industryType === 'catering') continue;

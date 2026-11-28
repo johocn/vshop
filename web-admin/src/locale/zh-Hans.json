@@ -5828,7 +5828,12 @@
     "adTimeHint": "排期留空表示立即生效 / 长期有效；结束早于开始会被拦截",
     "adLinkHint": "店铺推广可直接填 /?tenant=<店铺编码>；商品推广填 /pages/… 站内路由。",
     "adRequired": "请补全投放的标题与跳转链接",
-    "adTimeInvalid": "投放的结束时间不能早于开始时间"
+    "adTimeInvalid": "投放的结束时间不能早于开始时间",
+    "searchSection": "搜索热词",
+    "searchAdd": "添加",
+    "searchEmpty": "暂未配置，将按行业与店铺名自动生成",
+    "searchHint": "配置后展示在首页与分类页的搜索建议中；留空则按行业与店铺名自动生成，最多 10 个。",
+    "searchHotPh": "热词，如 火锅 / 酒店"
   },
   "platformProductApproval": {
     "tabPending": "待审",
