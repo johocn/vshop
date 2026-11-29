@@ -181,44 +181,50 @@
       <view v-else-if="!nearby.length" class="pf-empty">{{ nearbyEmptyShown }}</view>
       <view v-else class="pf-shops">
         <view v-for="s in nearby" :key="s.code" class="pf-shop" @click="openShop(s)">
-          <view class="pf-shop__logo" :class="'is-' + s.industryGroup">
-            <image v-if="s.logo" :src="cdnImage(s.logo, { width: 160 })" class="pf-shop__img" mode="aspectFill" />
-            <text v-else class="pf-shop__char">{{ s.displayName.slice(0, 1) }}</text>
-          </view>
-          <view class="pf-shop__info">
-            <text class="pf-shop__name">{{ s.displayName }}</text>
-            <view class="pf-shop__meta">
-              <text class="pf-shop__tag">{{ industryLabel(s.industryType) }}</text>
-              <text class="pf-shop__dot">·</text>
-              <text class="pf-shop__status" :class="{ closed: s.businessStatus === 'closed' }">
-                {{ shopStatusText(s) }}
-              </text>
-              <template v-if="showShopDistance && distanceText(s)">
-                <text class="pf-shop__dot">·</text>
-                <text class="pf-shop__dist">{{ distanceText(s) }}</text>
-              </template>
-              <template v-if="s.businessHours">
-                <text class="pf-shop__dot">·</text>
-                <text class="pf-shop__hours">{{ s.businessHours }}</text>
-              </template>
+          <view class="pf-shop__head">
+            <view class="pf-shop__logo" :class="'is-' + s.industryGroup">
+              <image v-if="s.logo" :src="cdnImage(s.logo, { width: 160 })" class="pf-shop__img" mode="aspectFill" />
+              <text v-else class="pf-shop__char">{{ s.displayName.slice(0, 1) }}</text>
             </view>
-            <!-- 推荐商品：人工精选优先、销量自动补足；点击直达商品详情 -->
-            <view v-if="shopGoods(s).length" class="pf-shop__goods">
-              <view
-                v-for="p in shopGoods(s)"
-                :key="p.id"
-                class="pf-shop__good"
-                @click.stop="openProduct(s, p, 'nearby')"
-              >
-                <view class="pf-shop__good-img">
-                  <image v-if="p.image" :src="cdnImage(p.image, { width: 160 })" class="pf-shop__good-pic" mode="aspectFill" />
-                  <text v-else class="pf-shop__good-char">{{ (p.name || '?').slice(0, 1) }}</text>
-                </view>
+            <view class="pf-shop__info">
+              <text class="pf-shop__name">{{ s.displayName }}</text>
+              <view class="pf-shop__meta">
+                <text class="pf-shop__tag">{{ industryLabel(s.industryType) }}</text>
+                <text class="pf-shop__dot">·</text>
+                <text class="pf-shop__status" :class="{ closed: s.businessStatus === 'closed' }">
+                  {{ shopStatusText(s) }}
+                </text>
+                <template v-if="showShopDistance && distanceText(s)">
+                  <text class="pf-shop__dot">·</text>
+                  <text class="pf-shop__dist">{{ distanceText(s) }}</text>
+                </template>
+                <template v-if="s.businessHours">
+                  <text class="pf-shop__dot">·</text>
+                  <text class="pf-shop__hours">{{ s.businessHours }}</text>
+                </template>
+              </view>
+            </view>
+            <text class="pf-shop__go">{{ shopActionText(s) }} ›</text>
+          </view>
+          <!-- 推荐商品：名称 + 价格 + 购买入口；点击直达商品详情/规格 -->
+          <view v-if="shopGoods(s).length" class="pf-shop__goods">
+            <view
+              v-for="p in shopGoods(s)"
+              :key="p.id"
+              class="pf-shop__good"
+              @click.stop="openProduct(s, p, 'nearby')"
+            >
+              <view class="pf-shop__good-img">
+                <image v-if="p.image" :src="cdnImage(p.image, { width: 160 })" class="pf-shop__good-pic" mode="aspectFill" />
+                <text v-else class="pf-shop__good-char">{{ (p.name || '?').slice(0, 1) }}</text>
+              </view>
+              <text class="pf-shop__good-name">{{ p.name }}</text>
+              <view class="pf-shop__good-row">
                 <text class="pf-shop__good-price">¥{{ yuan(p.price) }}</text>
+                <text class="pf-shop__good-add">+</text>
               </view>
             </view>
           </view>
-          <text class="pf-shop__go">{{ shopActionText(s) }} ›</text>
         </view>
       </view>
     </view>
@@ -231,9 +237,10 @@
       </view>
       <view class="pf-hot">
         <view
-          v-for="p in hotList"
+          v-for="(p, idx) in hotList"
           :key="p.shopCode + '-' + p.id"
           class="pf-hot__card"
+          :class="{ 'pf-hot__card--wide': hotList.length % 2 === 1 && idx === hotList.length - 1 }"
           @click="openHotProduct(p)"
         >
           <view class="pf-hot__cover">
@@ -244,7 +251,10 @@
           <view class="pf-hot__body">
             <text class="pf-hot__name">{{ p.name }}</text>
             <text class="pf-hot__shop">{{ p.shopName }}</text>
-            <text class="pf-hot__price">¥{{ yuan(p.price) }}</text>
+            <view class="pf-hot__row">
+              <text class="pf-hot__price">¥{{ yuan(p.price) }}</text>
+              <text class="pf-hot__buy">抢购</text>
+            </view>
           </view>
         </view>
       </view>
@@ -1341,13 +1351,16 @@ $pf-gap: 24rpx;
 }
 
 .pf-shop {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
   padding: 20rpx 0;
   border-bottom: 1rpx solid #f5f5f5;
 
   &:last-child { border-bottom: none; }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 20rpx;
+  }
 
   &__logo {
     flex: 0 0 auto;
@@ -1389,13 +1402,31 @@ $pf-gap: 24rpx;
   &__status { font-size: 22rpx; color: #52c41a; &.closed { color: #999; } }
   &__dist { font-size: 22rpx; color: #4f8cff; }
   &__hours { max-width: 180rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22rpx; color: #999; }
-  &__go { flex: 0 0 auto; max-width: 160rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24rpx; color: #ff5a3c; }
-  &__goods { display: flex; gap: 12rpx; margin-top: 12rpx; }
-  &__good { width: 96rpx; }
-  &__good-img {
-    width: 96rpx;
-    height: 96rpx;
+  &__go {
+    flex: 0 0 auto;
+    align-self: center;
+    max-width: 160rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 8rpx 20rpx;
+    border: 1rpx solid #ff5a3c;
+    border-radius: 999rpx;
+    font-size: 22rpx;
+    color: #ff5a3c;
+  }
+  &__goods { display: flex; gap: 12rpx; margin-top: 14rpx; }
+  &__good {
+    flex: 1;
+    min-width: 0;
+    padding: 10rpx;
+    background: #fafafa;
     border-radius: 12rpx;
+  }
+  &__good-img {
+    width: 100%;
+    height: 120rpx;
+    border-radius: 10rpx;
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -1404,12 +1435,37 @@ $pf-gap: 24rpx;
   }
   &__good-pic { width: 100%; height: 100%; }
   &__good-char { font-size: 28rpx; color: #bbb; }
-  &__good-price {
+  &__good-name {
     display: block;
-    margin-top: 4rpx;
-    text-align: center;
+    margin-top: 8rpx;
     font-size: 20rpx;
+    color: #333;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__good-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6rpx;
+  }
+  &__good-price {
+    font-size: 22rpx;
     color: #ff5a3c;
+    font-weight: 600;
+  }
+  &__good-add {
+    flex: 0 0 auto;
+    width: 32rpx;
+    height: 32rpx;
+    line-height: 32rpx;
+    text-align: center;
+    border-radius: 50%;
+    background: #ff5a3c;
+    color: #fff;
+    font-size: 24rpx;
+    font-weight: 600;
   }
 }
 
@@ -1420,15 +1476,16 @@ $pf-gap: 24rpx;
 }
 
 .pf-hot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16rpx;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  /* 与区块左右留白（24rpx）保持一致，行列间距统一 */
+  gap: 24rpx;
 }
 
 .pf-hot__card {
-  width: calc(50% - 8rpx);
   display: flex;
   flex-direction: column;
+  min-width: 0;
   background: #fff;
   border: 1rpx solid #f3f3f3;
   border-radius: 20rpx;
@@ -1458,7 +1515,7 @@ $pf-gap: 24rpx;
   font-size: 20rpx;
 }
 
-.pf-hot__body { flex: 1; display: flex; flex-direction: column; padding: 14rpx 16rpx 18rpx; }
+.pf-hot__body { flex: 1; display: flex; flex-direction: column; padding: 16rpx; }
 
 .pf-hot__name {
   display: block;
@@ -1471,7 +1528,33 @@ $pf-gap: 24rpx;
 }
 
 .pf-hot__shop { display: block; margin-top: 6rpx; font-size: 20rpx; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-hot__price { display: block; margin-top: auto; padding-top: 8rpx; font-size: 26rpx; color: #ff5a3c; font-weight: 700; }
+.pf-hot__row { display: flex; align-items: center; justify-content: space-between; margin-top: 10rpx; }
+.pf-hot__price { font-size: 26rpx; color: #ff5a3c; font-weight: 700; }
+.pf-hot__buy {
+  flex: 0 0 auto;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: #ff5a3c;
+  color: #fff;
+  font-size: 20rpx;
+}
+
+/* 奇数末条通栏：右侧不再留白 */
+.pf-hot__card--wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+}
+.pf-hot__card--wide .pf-hot__cover {
+  flex: 0 0 200rpx;
+  width: 200rpx;
+  height: 200rpx;
+}
+.pf-hot__card--wide .pf-hot__body {
+  flex: 1;
+  min-width: 0;
+  padding: 16rpx;
+}
+.pf-hot__card--wide .pf-hot__row { margin-top: auto; padding-top: 10rpx; }
 
 .pf-ads {
   width: 100%;
