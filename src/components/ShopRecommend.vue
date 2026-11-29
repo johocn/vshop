@@ -34,37 +34,30 @@
         </view>
         <text class="srec-more" @click="goAllShops">更多 ›</text>
       </view>
-      <view v-for="s in similar" :key="s.code" class="srec-shop" @click="openShop(s)">
-        <view class="srec-shop__logo">
-          <image v-if="s.logo" :src="cdnImage(s.logo, { width: 160 })" class="srec-shop__img" mode="aspectFill" />
-          <text v-else class="srec-shop__char">{{ (s.name || '?').slice(0, 1) }}</text>
-        </view>
-        <view class="srec-shop__main">
-          <text class="srec-shop__name">{{ s.name || s.code }}</text>
-          <view class="srec-shop__meta">
-            <text class="srec-shop__tag">{{ industryLabel(s.industryType) }}</text>
-            <template v-if="typeof s.rating === 'number'">
-              <text class="srec-shop__dot">·</text>
-              <text class="srec-shop__rating">★ {{ s.rating.toFixed(1) }}</text>
-            </template>
-            <template v-if="s.businessHours">
-              <text class="srec-shop__dot">·</text>
-              <text class="srec-shop__hours">{{ s.businessHours }}</text>
-            </template>
+      <view class="srec-grid" :class="{ 'is-single': similar.length < 2 }">
+        <view v-for="s in similar" :key="s.code" class="srec-card" @click="openShop(s)">
+          <view class="srec-card__cover">
+            <image v-if="shopCover(s)" :src="shopCover(s)" class="srec-card__img" mode="aspectFill" />
+            <view v-else class="srec-card__ph">
+              <image v-if="s.logo" :src="cdnImage(s.logo, { width: 160 })" class="srec-card__logo" mode="aspectFill" />
+              <text v-else class="srec-card__char">{{ (s.name || '?').slice(0, 1) }}</text>
+            </view>
+            <text v-if="typeof s.rating === 'number'" class="srec-card__rate">★ {{ s.rating.toFixed(1) }}</text>
+            <text class="srec-card__go">进店 ›</text>
           </view>
-          <view v-if="shopGoods(s).length" class="srec-shop__goods">
-            <view
-              v-for="p in shopGoods(s)"
-              :key="p.id"
-              class="srec-shop__good"
-              @click.stop="openProduct(p, s, 'similar')"
-            >
-              <image v-if="p.image" :src="cdnImage(p.image, { width: 120 })" class="srec-shop__good-pic" mode="aspectFill" />
-              <text class="srec-shop__good-price">¥{{ yuan(p.price) }}</text>
+          <view class="srec-card__body">
+            <text class="srec-card__name">{{ s.name || s.code }}</text>
+            <text class="srec-card__meta">{{ shopMeta(s) }}</text>
+            <view v-if="shopGoods(s).length" class="srec-card__prices">
+              <text
+                v-for="p in shopGoods(s).slice(0, 2)"
+                :key="p.id"
+                class="srec-card__price"
+                @click.stop="openProduct(p, s, 'similar')"
+              >¥{{ yuan(p.price) }}</text>
             </view>
           </view>
         </view>
-        <text class="srec-shop__go">进店 ›</text>
       </view>
     </view>
   </view>
@@ -77,8 +70,11 @@ import { track, flush, reportError } from '../utils/telemetry';
 import { rememberRecommendClick } from '../utils/recommend-attribution';
 import { cdnImage } from '../utils/image';
 import { useTenantStore } from '../stores/tenant';
+import { usePlatformLocation } from '../composables/usePlatformLocation';
 
 const store = useTenantStore();
+const { coords: userLoc, approx: locApprox, hydrate: hydrateLocation, autoResolve } = usePlatformLocation();
+hydrateLocation();
 const hotProducts = ref<any[]>([]);
 const similar = ref<any[]>([]);
 
@@ -112,8 +108,48 @@ function yuan(cents: number): string {
   return (n / 100).toFixed(n % 100 === 0 ? 0 : 2);
 }
 
+/** 球面距离（km）：用户定位与店铺 geo 均为 GCJ-02 */
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6371;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const s =
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+function distanceOf(s: any): number | null {
+  if (!userLoc.value || !s?.geo) return null;
+  return haversineKm(userLoc.value, s.geo);
+}
+
+/** 距离文案：<1km 用米；城市中心等近似基准加「约」 */
+function distanceText(s: any): string {
+  const d = distanceOf(s);
+  if (d == null) return '';
+  const text = d < 1 ? `${Math.max(1, Math.round(d * 1000))}m` : `${d.toFixed(1)}km`;
+  return locApprox.value ? `约${text}` : text;
+}
+
 function shopGoods(s: any): any[] {
   return Array.isArray(s?.topProducts) ? s.topProducts : [];
+}
+
+/** 店铺卡封面：优先取首个有图商品的图片，缺图时回退 logo / 首字 */
+function shopCover(s: any): string {
+  const img = shopGoods(s).find((p: any) => p?.image)?.image;
+  return img ? cdnImage(img, { width: 480 }) : '';
+}
+
+/** 店铺卡副标题：行业 + 距离；取不到距离时回退营业时间/起价 */
+function shopMeta(s: any): string {
+  const parts = [industryLabel(s.industryType)];
+  const dist = distanceText(s);
+  if (dist) parts.push(dist);
+  else if (s.businessHours) parts.push(s.businessHours);
+  else if (s.minPrice != null) parts.push(`起价 ¥${s.minPrice}`);
+  return parts.filter(Boolean).join(' · ');
 }
 
 /**
@@ -168,6 +204,8 @@ function goAllShops() {
 }
 
 onMounted(async () => {
+  // 定位与推荐数据并行：距离就绪后卡片副标题自动刷新
+  if (canSwitchShop) void autoResolve();
   try {
     const res: any = await platformShopHotProducts(8);
     hotProducts.value = res?.platformShopHotProducts ?? [];
@@ -303,27 +341,33 @@ onMounted(async () => {
   }
 }
 
-.srec-shop {
-  display: flex;
-  align-items: center;
-  padding: 18rpx 0;
-  border-top: 1rpx solid #f5f5f5;
+.srec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
 
-  &:first-of-type {
-    border-top: none;
+  &.is-single {
+    grid-template-columns: 1fr;
+
+    .srec-card__cover {
+      height: 260rpx;
+    }
   }
+}
 
-  &__logo {
-    flex: 0 0 96rpx;
-    width: 96rpx;
-    height: 96rpx;
-    margin-right: 16rpx;
-    border-radius: 16rpx;
-    overflow: hidden;
-    background: #f3f4f6;
+.srec-card {
+  overflow: hidden;
+  border: 1rpx solid #f3f3f3;
+  border-radius: 16rpx;
+  background: #fff;
+
+  &__cover {
+    position: relative;
+    height: 200rpx;
     display: flex;
     align-items: center;
     justify-content: center;
+    background: #f3f4f6;
   }
 
   &__img {
@@ -331,15 +375,47 @@ onMounted(async () => {
     height: 100%;
   }
 
-  &__char {
-    font-size: 40rpx;
-    font-weight: 700;
-    color: #bbb;
+  &__ph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
   }
 
-  &__main {
-    flex: 1;
-    min-width: 0;
+  &__logo {
+    width: 96rpx;
+    height: 96rpx;
+    border-radius: 16rpx;
+  }
+
+  &__char {
+    font-size: 52rpx;
+    font-weight: 700;
+    color: #ccc;
+  }
+
+  &__rate,
+  &__go {
+    position: absolute;
+    bottom: 12rpx;
+    padding: 4rpx 14rpx;
+    border-radius: 999rpx;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 22rpx;
+  }
+
+  &__rate {
+    left: 12rpx;
+  }
+
+  &__go {
+    right: 12rpx;
+  }
+
+  &__body {
+    padding: 16rpx;
   }
 
   &__name {
@@ -353,62 +429,29 @@ onMounted(async () => {
   }
 
   &__meta {
-    display: flex;
-    align-items: center;
-    margin-top: 8rpx;
+    display: block;
+    margin-top: 6rpx;
     font-size: 22rpx;
     color: #9ca3af;
-  }
-
-  &__dot {
-    margin: 0 8rpx;
-  }
-
-  &__rating {
-    color: #f59e0b;
-  }
-
-  &__hours {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  &__goods {
+  &__prices {
     display: flex;
-    gap: 12rpx;
-    margin-top: 10rpx;
+    gap: 8rpx;
+    margin-top: 12rpx;
   }
 
-  &__good {
-    display: flex;
-    align-items: center;
-    padding: 4rpx 10rpx 4rpx 4rpx;
-    background: #fafafa;
+  &__price {
+    padding: 4rpx 12rpx;
     border-radius: 10rpx;
-  }
-
-  &__good-pic {
-    width: 44rpx;
-    height: 44rpx;
-    margin-right: 8rpx;
-    border-radius: 8rpx;
-  }
-
-  &__good-price {
+    background: #fafafa;
+    color: $price-color;
     font-size: 22rpx;
     font-weight: 600;
-    color: #ff5a3c;
-  }
-
-  &__go {
-    flex: 0 0 auto;
-    margin-left: 12rpx;
-    padding: 8rpx 18rpx;
-    font-size: 22rpx;
-    color: $brand-color;
-    background: rgba(255, 90, 60, 0.08);
-    border-radius: 999rpx;
+    white-space: nowrap;
   }
 }
 </style>

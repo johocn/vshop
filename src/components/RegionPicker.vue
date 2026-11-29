@@ -93,7 +93,15 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:visible', val: boolean): void;
-  (e: 'confirm', region: { province: string; city: string; district: string; adcode: string }): void;
+  (e: 'confirm', region: {
+    province: string;
+    city: string;
+    district: string;
+    adcode: string;
+    /** 所选层级中心点；静态兜底区划无 center 时为 null */
+    center: { lat: number; lng: number } | null;
+    level: string;
+  }): void;
 }>();
 
 const loading = ref(false);
@@ -223,7 +231,11 @@ function confirm() {
   const city = tempSelected.value.city?.name || '';
   const district = tempSelected.value.district?.name || '';
   const adcode = tempSelected.value.district?.adcode || tempSelected.value.city?.adcode || tempSelected.value.province?.adcode || '';
-  emit('confirm', { province, city, district, adcode });
+  const selected = tempSelected.value.district || tempSelected.value.city || tempSelected.value.province;
+  const center = selected?.center
+    ? { lat: Number(selected.center.lat), lng: Number(selected.center.lng) }
+    : null;
+  emit('confirm', { province, city, district, adcode, center, level: selected?.level || '' });
   emit('update:visible', false);
 }
 </script>

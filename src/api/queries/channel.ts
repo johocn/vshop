@@ -66,6 +66,19 @@ export async function resolveChannelByCode(code: string) {
     }`, { code });
 }
 
+/** 首页 UI 显隐开关（独立查询：旧后端未升级时整页初始化不受影响，失败按默认隐藏） */
+export async function resolveChannelUiSwitches(code: string) {
+    const client = getBootstrapClient();
+    return client.request(`query ResolveChannelUiSwitches($code: String!) {
+        resolveChannelByCode(code: $code) {
+            customFields {
+                showTenantSwitch
+                showDiyGallery
+            }
+        }
+    }`, { code });
+}
+
 /** 全部「可用店铺」（已停用渠道不返回）：店铺切换器 / 平台首页的公开数据源 */
 export async function listShopChannels() {
     const client = getBootstrapClient();
@@ -199,6 +212,7 @@ export async function similarShops(limit = 6) {
             businessHours
             businessStatus
             minPrice
+            geo { lat lng }
             topProducts { id name slug image price sales }
         }
     }`, { limit });

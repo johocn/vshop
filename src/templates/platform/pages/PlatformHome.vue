@@ -3,9 +3,13 @@
     <!-- 顶部：定位 + 搜索（仿美团） -->
     <view class="pf-head">
       <view class="pf-head__top">
-        <view class="pf-loc" @click="onLocate">
+        <view
+          class="pf-loc"
+          :class="{ 'is-locating': locStatus === 'locating', 'is-failed': locStatus === 'failed' }"
+          @click="onLocate"
+        >
           <text class="pf-loc__pin">◎</text>
-          <text class="pf-loc__city">{{ city }}</text>
+          <text class="pf-loc__city">{{ locText }}</text>
           <text class="pf-loc__arrow">⌄</text>
         </view>
         <text class="pf-head__title">{{ headerTitle }}</text>
@@ -296,6 +300,24 @@
     </view>
 
     <view class="pf-footer">— {{ footerText }} —</view>
+
+    <!-- 定位/城市选择 -->
+    <PlatformLocationSheet
+      v-model:visible="locSheetVisible"
+      :label="locText"
+      :source="locBase?.source || ''"
+      :status="locStatus"
+      :reason="locReason"
+      @relocate="onRelocate"
+      @pick-city="onPickCity"
+    />
+    <RegionPicker
+      v-model:visible="regionPickerVisible"
+      :init-province="locBase?.province || ''"
+      :init-city="locBase?.city || ''"
+      :init-district="locBase?.district || ''"
+      @confirm="onPickRegion"
+    />
   </view>
 </template>
 
@@ -309,6 +331,9 @@ import { rememberRecommendClick } from '../../../utils/recommend-attribution';
 import { cdnImage } from '../../../utils/image';
 import { useSearchHistory } from '../../../composables/useSearchHistory';
 import SearchSuggest from '../../../components/SearchSuggest.vue';
+import PlatformLocationSheet from '../../../components/PlatformLocationSheet.vue';
+import RegionPicker from '../../../components/RegionPicker.vue';
+import { usePlatformLocation } from '../../../composables/usePlatformLocation';
 import { PLATFORM_MODULE_KEYS } from '../../../utils/merge-config';
 import type {
   PlatformPageConfig,
@@ -329,7 +354,23 @@ const refreshing = ref(false);
 const shops = ref<any[]>([]);
 /** 今日热销：跨店商品流（服务端按近 30 天销量排序） */
 const hotProducts = ref<any[]>([]);
-const city = ref('同城');
+/** 定位基准（地址 > GPS > 手动城市）：首帧水合，刷新不闪 */
+const {
+  base: locBase,
+  coords: userLoc,
+  label: locText,
+  approx: locApprox,
+  status: locStatus,
+  reason: locReason,
+  hydrate: hydrateLocation,
+  autoResolve,
+  relocate: relocateGps,
+  applyRegion,
+} = usePlatformLocation();
+hydrateLocation();
+/** 定位/城市选择弹层 */
+const locSheetVisible = ref(false);
+const regionPickerVisible = ref(false);
 /** 搜索建议面板：聚焦时展示（失焦延迟收起，保证建议项点击能命中） */
 const searchFocused = ref(false);
 const { list: historyList, add: addHistory, clear: clearHistory } = useSearchHistory();
@@ -573,8 +614,7 @@ const channelCards = computed<PlatformChannelCard[]>(() =>
 
 const nearbyLimit = computed(() => cfg.value.shop?.nearbyLimit ?? 6);
 
-/** 用户定位（附近优先）；定位失败保持综合排序，不影响列表 */
-const userLoc = ref<{ lat: number; lng: number } | null>(null);
+/** 距离计算：userLoc 来自 usePlatformLocation（地址 > GPS > 手动城市） */
 
 function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6371;
@@ -594,41 +634,11 @@ function distanceOf(s: any): number | null {
 function distanceText(s: any): string {
   const d = distanceOf(s);
   if (d == null) return '';
-  return d < 1 ? `${Math.max(1, Math.round(d * 1000))}m` : `${d.toFixed(1)}km`;
+  const text = d < 1 ? `${Math.max(1, Math.round(d * 1000))}m` : `${d.toFixed(1)}km`;
+  return locApprox.value ? `约${text}` : text;
 }
 
-/** 定位（gcj02）带超时：失败/超时返回 null，调用方回退综合排序 */
-function getLocationWithTimeout(ms = 3000): Promise<{ lat: number; lng: number } | null> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (v: { lat: number; lng: number } | null) => {
-      if (settled) return;
-      settled = true;
-      resolve(v);
-    };
-    const timer = setTimeout(() => finish(null), ms);
-    try {
-      // H5 下 uni.getLocation 失败可能同时返回 rejected Promise，吞掉避免 unhandledrejection 误报
-      const ret: any = uni.getLocation({
-        type: 'gcj02',
-        success: (r: any) => {
-          clearTimeout(timer);
-          const loc = { lat: r.latitude, lng: r.longitude };
-          userLoc.value = loc;
-          finish(loc);
-        },
-        fail: () => {
-          clearTimeout(timer);
-          finish(null);
-        },
-      });
-      if (ret && typeof ret.catch === 'function') ret.catch(() => { clearTimeout(timer); finish(null); });
-    } catch {
-      clearTimeout(timer);
-      finish(null);
-    }
-  });
-}
+/** 定位由 usePlatformLocation 统一处理（地址 > GPS > 手动城市），此处仅保留排序逻辑 */
 
 /** 运营干预：先按屏蔽列表过滤，再把置顶店铺按配置顺序排到最前（pinned 中不在列表的自动忽略） */
 const shopSource = computed(() => {
@@ -959,9 +969,36 @@ function openAd(a: PlatformAdItem) {
   openLink(a.link);
 }
 
-async function onLocate() {
-  const loc = await getLocationWithTimeout(3000);
-  uni.showToast({ title: loc ? '已按距离推荐附近店铺' : '定位失败，已展示综合推荐', icon: 'none' });
+/** 顶部定位入口：打开定位/城市弹层（不再直接触发权限） */
+function onLocate() {
+  locSheetVisible.value = true;
+}
+
+/** 主动重新定位：强制 GPS，覆盖手动城市 */
+async function onRelocate() {
+  const loc = await relocateGps();
+  if (loc) {
+    uni.showToast({ title: '定位已更新', icon: 'none' });
+    return;
+  }
+  uni.showToast({
+    title: locReason.value === 'denied' ? '定位权限未开启，请在设置中允许' : '定位失败，请稍后重试',
+    icon: 'none',
+  });
+}
+
+/** 打开城市/区选择（与定位弹层互斥，避免双层遮罩） */
+function onPickCity() {
+  locSheetVisible.value = false;
+  regionPickerVisible.value = true;
+}
+
+function onPickRegion(region: any) {
+  if (!applyRegion(region)) {
+    uni.showToast({ title: '城市中心暂不可用（需配置地图服务）', icon: 'none' });
+    return;
+  }
+  uni.showToast({ title: '已切换位置', icon: 'none' });
 }
 
 onMounted(async () => {
@@ -979,8 +1016,8 @@ onMounted(async () => {
     }
   }, 1000);
   await loadShops();
-  // 附近优先：定位成功则按距离重排「附近店铺」，失败保持综合排序
-  void getLocationWithTimeout(3000);
+  // 附近优先：地址 > GPS > 手动城市；失败保持综合排序
+  void autoResolve();
   // 投放曝光：每次进入平台首页各记一条（拼接串由后台拆开统计 CTR）
   track('platform_channel_impression', { groups: channelCards.value.map(c => c.group).join('|') });
   track('platform_banner_impression', { titles: slides.value.map(s => s.title).join('|') });
@@ -1011,7 +1048,8 @@ onPullDownRefresh(async () => {
   let ok = false;
   try {
     const loaded = await loadShops(true);
-    await getLocationWithTimeout(1500);
+    // 手动选择的城市优先，不被下拉刷新覆盖
+    if (locBase.value?.source !== 'city') await autoResolve();
     if (!loaded) throw new Error('pull refresh failed');
     ok = true;
   } catch (e) {
@@ -1080,6 +1118,9 @@ $pf-gap: 24rpx;
   &__pin { font-size: 26rpx; }
   &__city { font-size: 28rpx; font-weight: 600; max-width: 220rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__arrow { font-size: 24rpx; opacity: .85; }
+
+  &.is-locating &__city { opacity: .85; }
+  &.is-failed &__city { text-decoration: underline; text-underline-offset: 4rpx; }
 }
 
 .pf-search {
