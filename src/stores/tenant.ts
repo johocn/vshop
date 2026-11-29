@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { i18n } from '../i18n';
 import { getActiveChannelConfig, getAuthMethods, getSsoProviders, resolveChannelByDomain, resolveChannelByCode, resolveChannelUiSwitches, listShopChannels, getShopTemplate, getShopGlobalConfig } from '../api/queries/channel';
 import { parseShopContent, ShopContent } from '../templates/shared/schema';
 import { mergeThemeTokens, mergePageConfig, mergePlatformConfig, parseThemeTokensOverride, resolveHomeLayout, ThemeTokens, type HomeLayout, type PlatformPageConfig } from '../utils/merge-config';
@@ -89,7 +90,13 @@ export const useTenantStore = defineStore('tenant', () => {
     /** 请求的租户不存在/已停用：记下原始 code 供 UI 明示（不再静默回退） */
     const tenantInvalid = ref<string | null>(null);
 
-    const tenantName = computed(() => shopName.value || tenantCode.value);
+    const tenantName = computed(() => {
+        if (shopName.value) return shopName.value;
+        const code = tenantCode.value;
+        // 平台默认渠道没有店铺名，回退展示平台自营名称，避免把内部 code 露给用户
+        if (!code || code.startsWith('__')) return i18n.global.t('category.defaultTenantName');
+        return code;
+    });
 
     // 运行时租户表（后端公开查询 shopChannels）：店铺切换器的真实数据源。
     // 不再硬编码租户清单，新增/启用渠道后本前端无需改代码重新构建。

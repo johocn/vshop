@@ -1,1 +1,0 @@
-import{aY as a,r as o,aP as n,aR as t,H as s}from"./index-CMLnd12g.js";const i=a("ui",()=>{const a=o(!1),i=o("");return{loading:a,toastMessage:i,showLoading:function(){a.value=!0,n({title:"加载中..."})},hideLoading:function(){a.value=!1,t()},showToast:function(a,o="none"){s({title:a,icon:o,duration:2e3})}}});export{i as u};
