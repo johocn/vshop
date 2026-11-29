@@ -448,11 +448,11 @@ async function scanSkuField(si: number, field: 'barcode' | 'internalCode') {
     uni.showToast({ title: (e as Error)?.message || locale.t('productVariantMatrixTab.scanFailed'), icon: 'none' });
   }
 }
-// 直接写入字符串字段，复用 onSkuField 的语义
+// 直接写入字符串字段（条形码/内部码），这两个字段不参与基础信息联动，无需标记手改
 function onSkuFieldLiteral(si: number, field: 'barcode' | 'internalCode', val: string) {
   const skus = props.value.skus.map((s, i) =>
     i === si
-      ? { ...s, [field]: val, _baseSynced: false } as MatrixSku
+      ? { ...s, [field]: val } as MatrixSku
       : s,
   );
   emit('update:value', { ...props.value, skus });
@@ -557,8 +557,12 @@ function onSkuField(
   const raw = e.detail.value ?? '';
   const skus = props.value.skus.map((s, i) => {
     if (i !== si) return s;
-    // 任一字段被手动编辑 → 置 _baseSynced=false，此后不再被基础信息联动覆盖
-    const next = { ...s, _baseSynced: false } as MatrixSku;
+    const next = { ...s } as MatrixSku;
+    // 数字字段（价格/库存/划线价/成本价）被手动编辑 → 按字段锁定：
+    // 只锁定本字段，不再整行锁定，其余字段仍可被基础信息联动覆盖
+    if (field === 'priceCents' || field === 'stock' || field === 'listPriceCents' || field === 'costPrice') {
+      next._manual = { ...(s._manual || {}), [field]: true };
+    }
     // 条形码/内部码为字符串；可选数字字段（划线价/成本价）留空则置 undefined，价格/库存留空按 0
     if (field === 'barcode' || field === 'internalCode') return { ...next, [field]: raw };
     if (field === 'listPriceCents' || field === 'costPrice') {

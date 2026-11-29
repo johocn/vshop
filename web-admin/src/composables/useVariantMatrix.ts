@@ -27,11 +27,15 @@ export interface MatrixSku {
   shippingProfileId?: string;
   /** 支付模板：同运费模板，逐变体存储 */
   paymentProfileId?: string;
-  _baseSynced?: boolean; // 内部标记：是否由基础信息同步，false 表示已手动修改不覆盖
+  /**
+   * 内部标记：哪些字段已在规格变体行内手动改过（按字段锁定，不是整行锁定）。
+   * 基础信息联动只覆盖未锁定的字段；已锁定字段保存时以变体行为准。
+   */
+  _manual?: Partial<Record<'priceCents' | 'stock' | 'listPriceCents' | 'costPrice', boolean>>;
 }
 
 export function defaultSku(): MatrixSku {
-  return { key: 'default', labels: [], optionValueIds: [], sku: '', priceCents: 0, stock: 0, _baseSynced: true };
+  return { key: 'default', labels: [], optionValueIds: [], sku: '', priceCents: 0, stock: 0 };
 }
 
 // 无/空规格组 -> 返回单 SKU；否则对各组 values 做笛卡尔积（组合去空）。
@@ -58,26 +62,42 @@ export function buildMatrix(groups: SpecGroup[]): MatrixSku[] {
     sku: c.join('-'),
     priceCents: 0,
     stock: 0,
-    _baseSynced: true,
   }));
 }
 
 // 将基础信息四值（价格/库存/划线价/成本价）批量填充到各行变体；
-// 已被手动修改的行（_baseSynced === false）不覆盖，其余行置 _baseSynced: true。
+// 按字段判断：该字段在变体行内被手动改过（_manual[field]）则保留，其余字段用基础信息覆盖。
+// 这样「改过库存」不会连带阻止基础信息划线价同步（原整行锁定会导致划线价丢失）。
 export function batchFillFromBase(
   skus: MatrixSku[],
   base: { priceCents: number; stock: number; listPriceCents: number; costPrice: number },
 ): MatrixSku[] {
   return skus.map((s) => {
-    if (s._baseSynced === false) return s; // 已手动改过 → 不覆盖
-    return {
-      ...s,
-      priceCents: base.priceCents,
-      stock: base.stock,
-      listPriceCents: base.listPriceCents,
-      costPrice: base.costPrice,
-      _baseSynced: true,
-    };
+    const manual = s._manual || {};
+    const next: MatrixSku = { ...s };
+    if (!manual.priceCents) next.priceCents = base.priceCents;
+    if (!manual.stock) next.stock = base.stock;
+    if (!manual.listPriceCents) next.listPriceCents = base.listPriceCents;
+    if (!manual.costPrice) next.costPrice = base.costPrice;
+    return next;
+  });
+}
+
+/**
+ * 保存前兜底：变体行未手动编辑过、且没有填写值的可选字段（划线价/成本价），
+ * 用基础信息值补齐，避免「基础信息填了划线价但变体行未同步 → 保存丢失」。
+ * 变体行有值（含手填）时保持变体优先。
+ */
+export function inheritBaseIfUnset(
+  skus: MatrixSku[],
+  base: { priceCents: number; stock: number; listPriceCents: number; costPrice: number },
+): MatrixSku[] {
+  return skus.map((s) => {
+    const manual = s._manual || {};
+    const next: MatrixSku = { ...s };
+    if (!manual.listPriceCents && next.listPriceCents == null) next.listPriceCents = base.listPriceCents;
+    if (!manual.costPrice && next.costPrice == null) next.costPrice = base.costPrice;
+    return next;
   });
 }
 
@@ -91,9 +111,9 @@ export function batchFill(
 }
 
 // 重建矩阵时合并既有变体值 + 用基础信息填充新增组合行：
-//  - 与既有 sku 同 key 的行保留其价格/库存/划线价/成本价/条码/手改标记（_baseSynced），
+//  - 与既有 sku 同 key 的行保留其价格/库存/划线价/成本价/条码/手改标记（_manual），
 //    避免编辑多规格时重建（增删规格组/值）把已有变体的差异化价格清成 0
-//  - 新增组合行（_baseSynced !== false）用 base 四值填充，保证新建多规格时基础信息能自动代入
+//  - 新增组合行用 base 四值填充，保证新建多规格时基础信息能自动代入
 export function mergeMatrixFromSkus(
   fresh: MatrixSku[],
   existing: MatrixSku[],
@@ -103,15 +123,20 @@ export function mergeMatrixFromSkus(
   for (const s of existing) if (s.key !== undefined) byKey.set(String(s.key), s);
   return fresh.map((row) => {
     const prev = byKey.get(String(row.key));
-    if (prev) return { ...row, ...prev };
-    if (row._baseSynced === false) return row;
+    if (prev) {
+      const merged = { ...row, ...prev };
+      // 已有行保留自身差异化值；未手动填过且为空的划线价/成本价用基础信息补齐
+      const manual = merged._manual || {};
+      if (!manual.listPriceCents && merged.listPriceCents == null) merged.listPriceCents = base.listPriceCents;
+      if (!manual.costPrice && merged.costPrice == null) merged.costPrice = base.costPrice;
+      return merged;
+    }
     return {
       ...row,
       priceCents: base.priceCents,
       stock: base.stock,
       listPriceCents: base.listPriceCents,
       costPrice: base.costPrice,
-      _baseSynced: true,
     };
   });
 }
@@ -253,7 +278,6 @@ export function hydrateEditState(product: ProductFull): {
             (first as unknown as { assets?: Array<{ id: string }> })?.assets?.map((a) => a.id) ?? [],
           _preview:
             (first as unknown as { assets?: Array<{ id: string; preview: string }> })?.assets?.[0]?.preview ?? '',
-          _baseSynced: true,
         } as MatrixSku,
       ];
     }
@@ -286,7 +310,6 @@ export function hydrateEditState(product: ProductFull): {
         (x as unknown as { assets?: Array<{ id: string }> })?.assets?.map((a) => a.id) ?? [],
       _preview:
         (x as unknown as { assets?: Array<{ id: string; preview: string }> })?.assets?.[0]?.preview ?? '',
-      _baseSynced: true,
     })) as MatrixSku[];
     variantMatrix = { noSpec: false, groups, skus, showListPrice: true };
   }

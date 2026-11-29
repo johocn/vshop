@@ -172,6 +172,7 @@ import {
   defaultBrandMarketing,
   defaultVariantMatrix,
   batchFillFromBase,
+  inheritBaseIfUnset,
   type BrandMarketingState,
   type VariantMatrixState,
 } from '../composables/useVariantMatrix';
@@ -428,7 +429,7 @@ function baseYuanFromVariants(pick: (cf: any) => number | null | undefined): num
 }
 
 // 基本信息「价格/划线价/成本价/库存」失焦时，将当前基准值（元→分）联动到全部变体 SKU；
-// 已被手动修改的行（_baseSynced === false）不覆盖
+// 已手动改过的「字段」（_manual[field]）不覆盖，未改过的字段照常同步（按字段锁定）
 function syncBaseToSkus() {
   const base = {
     priceCents: Math.round((Number(d.priceYuan) || 0) * 100),
@@ -448,7 +449,7 @@ const baseFill = computed(() => ({
 }));
 
 // 基础信息四值变化即联动到变体矩阵（不依赖 blur 时序，覆盖「改动即填」场景）；
-// 已手动改过的行（_baseSynced === false）不覆盖
+// 已手动改过的字段（_manual[field]）不覆盖，未改过的字段照常同步
 watch(
   () => [d.priceYuan, d.listPriceYuan, d.costYuan, d.stock],
   syncBaseToSkus,
@@ -476,27 +477,30 @@ function submit() {
   out.sellingPoint = brandMarketing.value.sellingPoint;
   // 无规格（单品）：基本信息 Tab 的价格/划线价/成本价/库存是唯一输入源，四值联动进默认变体行；
   // 保证与规格变体 Tab 的矩阵单行一致；多规格则保留各自的矩阵值。
-  // 已手动改过变体行（_baseSynced === false）不覆盖。
+  // 变体行内手动改过的字段（_manual[field]）不覆盖，其余字段按字段同步。
   const plain =
     !(variantMatrix.value.groups || []).some((g) =>
       (g?.values || []).some((v) => String(v ?? '').trim() !== ''),
     );
-  if (plain) {
-    // 元→分 口径与 syncBaseToSkus 一致；漏乘会直接把 200 元写成 200 分 → 保存后 C 端价格缩水 100 倍
-    const base = {
-      priceCents: Math.round((Number(d.priceYuan) || 0) * 100),
-      stock: Math.round(Number(d.stock) || 0),
-      listPriceCents: Math.round((Number(d.listPriceYuan) || 0) * 100),
-      costPrice: Math.round((Number(d.costYuan) || 0) * 100),
-    };
-    variantMatrix.value = { ...variantMatrix.value, skus: batchFillFromBase(variantMatrix.value.skus, base) };
-  }
-  // 序列化提交前剔除内部标记 _baseSynced，绝不写入 API/后端字段
+  // 元→分 口径与 syncBaseToSkus 一致；漏乘会直接把 200 元写成 200 分 → 保存后 C 端价格缩水 100 倍
+  const base = {
+    priceCents: Math.round((Number(d.priceYuan) || 0) * 100),
+    stock: Math.round(Number(d.stock) || 0),
+    listPriceCents: Math.round((Number(d.listPriceYuan) || 0) * 100),
+    costPrice: Math.round((Number(d.costYuan) || 0) * 100),
+  };
+  let skus = variantMatrix.value.skus || [];
+  // 无规格（单品）：基本信息 Tab 的四值是唯一输入源，按字段联动进默认变体行
+  if (plain) skus = batchFillFromBase(skus, base);
+  // 兜底：未手填的划线价/成本价用基础信息补齐，避免变体行未同步时保存丢失（变体行有值则优先）
+  skus = inheritBaseIfUnset(skus, base);
+  variantMatrix.value = { ...variantMatrix.value, skus };
+  // 序列化提交前剔除内部标记 _manual，绝不写入 API/后端字段
   out.variantMatrix = JSON.parse(
     JSON.stringify({
       ...variantMatrix.value,
       skus: (variantMatrix.value.skus || []).map((s) => {
-        const { _baseSynced, ...rest } = s as { _baseSynced?: boolean };
+        const { _manual, ...rest } = s as { _manual?: unknown };
         return rest;
       }),
     }),
