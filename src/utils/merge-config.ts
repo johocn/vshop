@@ -274,8 +274,8 @@ export interface PlatformPageConfig {
   ad?: { title?: string; items?: PlatformAdItem[] };
   /** 搜索建议热词（运营可配置；留空时前端按行业与店铺名自动生成）+ 搜索框占位文案 + 按钮文案 */
   search?: { hotKeywords?: string[]; placeholder?: string; buttonText?: string };
-  /** 今日热销：区块标题 + 更多入口（链接留空时不展示）+ 最多展示商品数（留空回退「今日热销」/10；数量夹紧 1–20） */
-  hot?: { title?: string; moreLink?: string; limit?: number };
+  /** 今日热销：区块标题 + 更多入口（链接留空时不展示）+ 最多展示商品数（留空回退「今日热销」/10；数量夹紧 1–20）+ 销量文案模板（{n} 为数量占位；留空回退「已售 {n}」） */
+  hot?: { title?: string; moreLink?: string; limit?: number; salesText?: string };
   /** 猜你喜欢：区块标题 + 更多入口（入口链接留空时不展示）+ 空态文案 + 卡片副标题后缀（默认「同城好店」） */
   recommend?: { title?: string; moreLink?: string; emptyText?: string; cardSubtitle?: string };
   /** 附近店铺：区块标题 + 「全部」入口（入口链接留空时不展示；未配置该对象时保留默认入口）+ 空态文案 */
@@ -345,6 +345,8 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
   },
   shop: { nearbyLimit: 6, recommendLimit: 12, showDistance: true, actionText: { food: '去点单', other: '进店' }, statusText: { open: '营业中', closed: '休息中' }, pinned: [], hidden: [] },
   ad: { title: '精选推广', items: [] },
+  /** 今日热销销量文案模板：{n} 为数量占位（后台可覆盖） */
+  hot: { salesText: '已售 {n}' },
   search: { hotKeywords: [] },
   notice: { enabled: false, text: '' },
   modules: {

@@ -451,6 +451,16 @@
           @input="hotMoreLink = ($event as any).detail.value"
         />
       </view>
+      <view class="field">
+        <text class="label">{{ $t('platformGlobalConfig.hotSalesTextLabel') }}</text>
+        <input
+          class="in"
+          type="text"
+          :value="hotSalesText"
+          :placeholder="$t('platformGlobalConfig.hotSalesTextPh')"
+          @input="hotSalesText = ($event as any).detail.value"
+        />
+      </view>
     </view>
 
     <view v-if="app === 'vshop'" class="card">
@@ -953,6 +963,8 @@ const hotTitle = ref('今日热销');
 const hotMoreLink = ref(DEFAULT_HOT_MORE_LINK);
 const hotLimit = ref('10');
 const HOT_LIMIT_DEFAULT = 10;
+/** 热销销量文案模板（{n} 为数量占位；留空回退「已售 {n}」） */
+const hotSalesText = ref('已售 {n}');
 /** 猜你喜欢（defaults.platform.recommend）：区块标题 + 更多入口（链接留空不展示） */
 const recommendTitle = ref('猜你喜欢');
 const recommendMoreLink = ref('');
@@ -1214,6 +1226,7 @@ function extractPlatformFromDefs() {
     hotTitle.value = '今日热销';
     hotMoreLink.value = DEFAULT_HOT_MORE_LINK;
     hotLimit.value = String(HOT_LIMIT_DEFAULT);
+    hotSalesText.value = '已售 {n}';
     recommendTitle.value = '猜你喜欢';
     recommendMoreLink.value = '';
     recommendEmptyText.value = RECOMMEND_EMPTY_DEFAULT;
@@ -1272,6 +1285,8 @@ function extractPlatformFromDefs() {
   hotTitle.value = typeof src.hot?.title === 'string' && src.hot.title ? src.hot.title : '今日热销';
   hotMoreLink.value = typeof src.hot?.moreLink === 'string' ? src.hot.moreLink : DEFAULT_HOT_MORE_LINK;
   hotLimit.value = String(clampInt(src.hot?.limit, HOT_LIMIT_DEFAULT, 1, 20));
+  hotSalesText.value =
+    typeof src.hot?.salesText === 'string' && src.hot.salesText ? src.hot.salesText : '已售 {n}';
   recommendTitle.value =
     typeof src.recommend?.title === 'string' && src.recommend.title ? src.recommend.title : '猜你喜欢';
   recommendMoreLink.value = typeof src.recommend?.moreLink === 'string' ? src.recommend.moreLink : '';
@@ -1927,6 +1942,7 @@ function collectDefaults(): Record<string, any> {
       title: hotTitle.value.trim() || '今日热销',
       moreLink: hotMoreLink.value.trim(),
       limit: clampInt(hotLimit.value, HOT_LIMIT_DEFAULT, 1, 20),
+      salesText: hotSalesText.value.trim() || '已售 {n}',
     };
 
     // 猜你喜欢：标题留空回退默认，更多入口链接留空则不展示

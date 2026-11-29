@@ -5883,6 +5883,8 @@
     "hotLimitLabel": "Display count",
     "hotMoreLinkLabel": "All link (optional)",
     "hotMoreLinkPh": "/pages/… or https://…; leave empty to hide the entry",
+    "hotSalesTextLabel": "Sales text template",
+    "hotSalesTextPh": "{n} is the count placeholder, e.g. \"Sold {n}\"",
     "recommendSection": "You may like",
     "recommendHint": "Configure the title and More link of the home You may like block; the entry is hidden when the link is empty.",
     "recommendTitleLabel": "Block title",

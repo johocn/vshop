@@ -239,7 +239,7 @@
           <view class="pf-hot__cover">
             <image v-if="p.image" :src="cdnImage(p.image, { width: 320 })" class="pf-hot__img" mode="aspectFill" />
             <text v-else class="pf-hot__char">{{ (p.name || '?').slice(0, 1) }}</text>
-            <text v-if="p.sales" class="pf-hot__sales">已售 {{ p.sales }}</text>
+            <text v-if="hotSalesText(p.sales)" class="pf-hot__sales">{{ hotSalesText(p.sales) }}</text>
           </view>
           <view class="pf-hot__body">
             <text class="pf-hot__name">{{ p.name }}</text>
@@ -426,6 +426,15 @@ const hotMoreLink = computed(() => {
   if (h && typeof h.moreLink === 'string') return h.moreLink.trim();
   return '/pages/category-group/index?group=all';
 });
+/** 热销销量文案模板（后台可配；缺 {n} 时按「模板+数值」兜底；≥1万自动缩写） */
+const hotSalesTpl = computed(() => String(cfg.value.hot?.salesText || '').trim() || '已售 {n}');
+function hotSalesText(n: any): string {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v <= 0) return '';
+  const num = v >= 10000 ? `${(v / 10000).toFixed(1).replace(/\.0$/, '')}万` : String(v);
+  const tpl = hotSalesTpl.value;
+  return tpl.includes('{n}') ? tpl.replace('{n}', num) : `${tpl}${num}`;
+}
 
 /** 猜你喜欢：标题 + 更多入口（入口链接留空时不展示） */
 const recommendTitle = computed(() => String(cfg.value.recommend?.title || '猜你喜欢').trim());
