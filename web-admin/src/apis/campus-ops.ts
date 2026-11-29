@@ -106,6 +106,19 @@ export interface MerchantProduct {
   soldToday?: number;
   /** 今日剩余可售份数；null = 不限 */
   remaining?: number | null;
+  /** 取货店铺 ID（多商户，p48）；null = 跟随渠道默认店铺 */
+  storeId?: string | null;
+}
+
+/** 商户取货店铺（多商户，p48）：当前渠道可选的取货点 */
+export interface MerchantStoreOption {
+  id: string;
+  name: string;
+  address: string | null;
+  lat: number;
+  lng: number;
+  isDefault: boolean;
+  enabled: boolean;
 }
 
 /** 每日限量/每人限购保存结果：remaining=null 表示不限 */
@@ -499,8 +512,32 @@ export async function setMerchantProductLimit(
   return campusMerchantSetProductLimit;
 }
 
-/** 保存商品加料组：groups 传空数组 = 清除加料 */
-export async function setMerchantProductAddonGroups(
+/** 商户取货店铺列表（多商户，p48）：商品归属选择用 */
+export async function fetchMyMerchantStores(): Promise<MerchantStoreOption[]> {
+  const { campusMyMerchantStores } = await getAdminClient().request<{
+    campusMyMerchantStores: MerchantStoreOption[];
+  }>(
+    `query CampusMyMerchantStores {
+      campusMyMerchantStores { id name address lat lng isDefault enabled }
+    }`,
+  );
+  return campusMyMerchantStores ?? [];
+}
+
+/** 保存商品归属店铺：storeId 传 null = 跟随渠道默认店铺 */
+export async function setMerchantProductStore(productId: string, storeId: string | null): Promise<boolean> {
+  const { campusMerchantSetProductStore } = await getAdminClient().request<{
+    campusMerchantSetProductStore: boolean;
+  }>(
+    `mutation CampusMerchantSetProductStore($productId: ID!, $storeId: ID) {
+      campusMerchantSetProductStore(productId: $productId, storeId: $storeId)
+    }`,
+    { productId, storeId },
+  );
+  return !!campusMerchantSetProductStore;
+}
+
+/** 保存商品加料组：groups 传空数组 = 清除加料 */export async function setMerchantProductAddonGroups(
   productId: string,
   groups: AddonGroupConfig[],
 ): Promise<string | null> {

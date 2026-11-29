@@ -23,6 +23,14 @@ export interface TenantItem {
   businessHours?: string | null;
   /** 起送价（分，0/null=不限） */
   minOrderAmount?: number | null;
+  /** 基础配送费（分，0=免配送费；null=不展示） */
+  deliveryFee?: number | null;
+  /** 免配送门槛（分，null=未配置） */
+  freeShippingThreshold?: number | null;
+  /** 配送半径（米，null=不限） */
+  serviceRadiusMeters?: number | null;
+  /** 月售（单，非餐饮） */
+  monthlySales?: number | null;
   /** 倒计时活动位配置（JSON 字符串，单场；null=无活动） */
   couponCampaign?: string | null;
   /** 买单券监管参数组（T4）：null/0 = 未配置（宽松默认，不校验） */
@@ -102,6 +110,10 @@ function mapTenant(t: any): TenantItem {
     rating: t.customFields?.rating ?? null,
     businessHours: t.customFields?.businessHours ?? null,
     minOrderAmount: t.customFields?.minOrderAmount ?? null,
+    deliveryFee: t.customFields?.deliveryFee ?? null,
+    freeShippingThreshold: t.customFields?.freeShippingThreshold ?? null,
+    serviceRadiusMeters: t.customFields?.serviceRadiusMeters ?? null,
+    monthlySales: t.customFields?.monthlySales ?? null,
     couponCampaign: t.customFields?.couponCampaign ?? null,
     billpayMaxSalePrice: t.customFields?.billpayMaxSalePrice ?? null,
     billpayMaxFaceValue: t.customFields?.billpayMaxFaceValue ?? null,
@@ -111,7 +123,7 @@ function mapTenant(t: any): TenantItem {
   };
 }
 
-const TENANT_FIELDS = `id code token customFields { shopName enabled tenantNo isOfficial merchantStatus domain industryType storefrontMode storefrontHomeLayout couponFloorGroups firstBuyDiscount rating businessHours minOrderAmount couponCampaign billpayMaxSalePrice billpayMaxFaceValue billpayMaxBundleTotal billpayMinValidDays billpayExpireRefundPolicy }`;
+const TENANT_FIELDS = `id code token customFields { shopName enabled tenantNo isOfficial merchantStatus domain industryType storefrontMode storefrontHomeLayout couponFloorGroups firstBuyDiscount rating businessHours minOrderAmount deliveryFee freeShippingThreshold serviceRadiusMeters monthlySales couponCampaign billpayMaxSalePrice billpayMaxFaceValue billpayMaxBundleTotal billpayMinValidDays billpayExpireRefundPolicy }`;
 
 export async function fetchTenant(id: string): Promise<TenantItem> {
   const res = await getAdminClient().request<{ tenant: any }>(
@@ -142,7 +154,7 @@ export async function createTenant(input: { name: string; isOfficial?: boolean }
   return mapTenant(res.createTenant);
 }
 
-export async function updateTenant(id: string, input: { name?: string; tenantNo?: number; isOfficial?: boolean; domain?: string; industryType?: string; storefrontMode?: string; storefrontHomeLayout?: string; couponFloorGroups?: string | null; rating?: number | null; businessHours?: string | null; minOrderAmount?: number | null; firstBuyDiscount?: number; couponCampaign?: string; billpayMaxSalePrice?: number | null; billpayMaxFaceValue?: number | null; billpayMaxBundleTotal?: number | null; billpayMinValidDays?: number | null; billpayExpireRefundPolicy?: string | null }): Promise<TenantItem> {
+export async function updateTenant(id: string, input: { name?: string; tenantNo?: number; isOfficial?: boolean; domain?: string; industryType?: string; storefrontMode?: string; storefrontHomeLayout?: string; couponFloorGroups?: string | null; rating?: number | null; businessHours?: string | null; minOrderAmount?: number | null; deliveryFee?: number | null; freeShippingThreshold?: number | null; serviceRadiusMeters?: number | null; monthlySales?: number | null; firstBuyDiscount?: number; couponCampaign?: string; billpayMaxSalePrice?: number | null; billpayMaxFaceValue?: number | null; billpayMaxBundleTotal?: number | null; billpayMinValidDays?: number | null; billpayExpireRefundPolicy?: string | null }): Promise<TenantItem> {
   const res = await getAdminClient().request<{ updateTenant: any }>(
     `mutation UpdateTenant($id: ID!, $input: UpdateTenantInput!) { updateTenant(id: $id, input: $input) { ${TENANT_FIELDS} } }`,
     { id, input },

@@ -111,6 +111,19 @@ export async function shopDiscovery(input: {
     /** 价格区间下限/上限（元，闭区间） */
     priceMin?: number;
     priceMax?: number;
+    /** 用户定位（GCJ-02） */
+    lat?: number;
+    lng?: number;
+    /** 仅返回可配送店铺 */
+    onlyServiceable?: boolean;
+    /** 有免配送途径 */
+    freeDelivery?: boolean;
+    /** 起送价上限（分） */
+    maxMinOrder?: number;
+    /** 预计送达上限（分钟） */
+    maxDeliveryMinutes?: number;
+    /** 存在优惠标签 */
+    hasPromo?: boolean;
 } = {}) {
     const client = getBootstrapClient();
     const fields = `
@@ -126,6 +139,17 @@ export async function shopDiscovery(input: {
             businessHours
             businessStatus
             minPrice
+            channelId
+            monthlySales
+            deliveryMinutes
+            deliveryFee
+            freeShippingThreshold
+            promoText
+            promoTags
+            openNow
+            serviceRadiusMeters
+            distanceMeters
+            serviceable
             geo { lat lng }
             topProducts { id name slug image price sales }
         }
@@ -136,12 +160,18 @@ export async function shopDiscovery(input: {
     return client.request(`query ShopDiscovery(
         $group: String, $industry: String, $keyword: String,
         $sort: String, $page: Int, $pageSize: Int,
-        $minRating: Float, $priceMin: Float, $priceMax: Float
+        $minRating: Float, $priceMin: Float, $priceMax: Float,
+        $lat: Float, $lng: Float,
+        $onlyServiceable: Boolean, $freeDelivery: Boolean,
+        $maxMinOrder: Int, $maxDeliveryMinutes: Int, $hasPromo: Boolean
     ) {
         shopDiscovery(
             group: $group, industry: $industry, keyword: $keyword,
             sort: $sort, page: $page, pageSize: $pageSize,
-            minRating: $minRating, priceMin: $priceMin, priceMax: $priceMax
+            minRating: $minRating, priceMin: $priceMin, priceMax: $priceMax,
+            lat: $lat, lng: $lng,
+            onlyServiceable: $onlyServiceable, freeDelivery: $freeDelivery,
+            maxMinOrder: $maxMinOrder, maxDeliveryMinutes: $maxDeliveryMinutes, hasPromo: $hasPromo
         ) { ${fields} }
     }`, {
         group: input.group ?? null,
@@ -153,6 +183,13 @@ export async function shopDiscovery(input: {
         minRating: input.minRating ?? null,
         priceMin: input.priceMin ?? null,
         priceMax: input.priceMax ?? null,
+        lat: input.lat ?? null,
+        lng: input.lng ?? null,
+        onlyServiceable: input.onlyServiceable ?? null,
+        freeDelivery: input.freeDelivery ?? null,
+        maxMinOrder: input.maxMinOrder ?? null,
+        maxDeliveryMinutes: input.maxDeliveryMinutes ?? null,
+        hasPromo: input.hasPromo ?? null,
     });
 }
 

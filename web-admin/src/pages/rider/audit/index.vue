@@ -17,6 +17,10 @@
       <text class="meta" v-if="r.customFields.riderStudentNo">{{ $t('rider.audit.studentNo') }}{{ r.customFields.riderStudentNo }}</text>
       <text class="meta" v-if="r.customFields.riderCampus">{{ $t('rider.audit.campus') }}{{ r.customFields.riderCampus }}</text>
       <text class="meta">{{ $t('rider.audit.credit') }}{{ r.customFields.riderCredit ?? '—' }}</text>
+      <view class="meta-row">
+        <text class="meta">{{ $t('rider.audit.station') }}{{ r.customFields.riderStationPoint || $t('rider.audit.stationNone') }}</text>
+        <text class="link" @tap="editStation(r)">{{ $t('rider.audit.stationEdit') }}</text>
+      </view>
 
       <view class="idimg" v-if="r.customFields.riderIdImg" @tap="preview(r)">
         <image :src="r.customFields.riderIdImg" mode="aspectFill" />
@@ -109,6 +113,7 @@ import { fmtBeijing } from '../../../utils/datetime';
 import {
   fetchRiderApplications,
   campusSetRiderStatus,
+  campusSetRiderStation,
   campusUpdateRiderCompliance,
   type RiderApplicationRow,
   type RiderComplianceInput,
@@ -164,8 +169,22 @@ async function run(action: () => Promise<unknown>, okMsg: string) {
   }
 }
 
-function onApprove(r: RiderApplicationRow) {
+/** 驻点骑手标签（P2-4）：弹出输入框，空值即清除 */
+function editStation(r: RiderApplicationRow) {
   uni.showModal({
+    title: locale.t('rider.audit.stationTitle'),
+    editable: true,
+    placeholderText: locale.t('rider.audit.stationPh'),
+    content: r.customFields.riderStationPoint || '',
+    success: (res) => {
+      if (!res.confirm) return;
+      const point = String((res as any).content ?? '').trim();
+      void run(() => campusSetRiderStation(r.id, point || null), locale.t('rider.audit.stationOk'));
+    },
+  });
+}
+
+function onApprove(r: RiderApplicationRow) {  uni.showModal({
     title: locale.t('rider.audit.approveTitle'),
     content: (locale.t('rider.audit.approveContent') as string).replace('{name}', r.customFields.riderRealName || nameFallback(r)),
     success: (res) => {
@@ -304,6 +323,8 @@ onLoad(() => {
       &.st-suspended { color: #b91c1c; background: #fdeaea; }
       &.st-none { color: #8a919c; background: #f5f6f8; } }
     .meta { font-size: 24rpx; color: $wa-muted; }
+    .meta-row { display: flex; align-items: center; justify-content: space-between;
+      .link { font-size: 24rpx; color: $wa-accent; } }
     .idimg { display: flex; align-items: center; gap: 16rpx;
       image { width: 160rpx; height: 120rpx; border-radius: $wa-radius; background: $wa-bg; }
       text { font-size: 24rpx; color: $wa-accent; } }

@@ -26,6 +26,8 @@ export interface RiderApplicationRow {
     riderInsuranceExpiry?: string | null;
     riderBackgroundCheck?: string | null;
     riderBackgroundCheckAt?: string | null;
+    /** P2-4 驻点骑手标签（交接点名称），空=机动 */
+    riderStationPoint?: string | null;
   };
 }
 
@@ -61,6 +63,7 @@ const APPLICATION_FIELDS = `
     riderStatus riderRealName riderStudentNo riderCampus riderIdImg riderCredit riderOnlineAt
     riderHealthCertNo riderHealthCertImg riderHealthCertExpiry
     riderInsuranceNo riderInsuranceExpiry riderBackgroundCheck riderBackgroundCheckAt
+    riderStationPoint
   }
 `;
 
@@ -93,6 +96,19 @@ export async function campusSetRiderStatus(customerId: string, status: 'approved
     { customerId, status },
   );
   return campusSetRiderStatus.status;
+}
+
+/** 驻点骑手标签（P2-4）：point 为空即清除 */
+export async function campusSetRiderStation(customerId: string, point: string | null): Promise<string | null> {
+  const { campusSetRiderStation } = await getAdminClient().request<{
+    campusSetRiderStation: { customerId: string; stationPoint?: string | null };
+  }>(
+    `mutation CampusSetRiderStation($customerId: ID!, $point: String) {
+      campusSetRiderStation(customerId: $customerId, point: $point) { customerId stationPoint }
+    }`,
+    { customerId, point },
+  );
+  return campusSetRiderStation.stationPoint ?? null;
 }
 
 const COMPLIANCE_FIELDS = `

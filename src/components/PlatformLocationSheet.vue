@@ -19,6 +19,7 @@
         <view class="loc-btn loc-btn--primary" :class="{ 'is-disabled': locating }" @click="onRelocate">
           {{ locating ? '定位中…' : '重新定位' }}
         </view>
+        <view class="loc-btn" @click="onPickMap">地图选点</view>
         <view class="loc-btn" @click="onPickCity">选择城市/区</view>
       </view>
 
@@ -49,6 +50,7 @@ const emit = defineEmits<{
   (e: 'update:visible', val: boolean): void;
   (e: 'relocate'): void;
   (e: 'pick-city'): void;
+  (e: 'pick-map'): void;
 }>();
 
 const locating = computed(() => props.status === 'locating');
@@ -57,6 +59,7 @@ const sourceText = computed(() => {
   if (props.source === 'gps') return 'GPS 定位';
   if (props.source === 'address') return '默认地址';
   if (props.source === 'city') return '手动选择';
+  if (props.source === 'map') return '地图选点';
   return '';
 });
 
@@ -85,6 +88,10 @@ function onRelocate() {
 
 function onPickCity() {
   emit('pick-city');
+}
+
+function onPickMap() {
+  emit('pick-map');
 }
 </script>
 

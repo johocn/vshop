@@ -311,14 +311,20 @@
               >{{ $t('campusMerchant.pickupOwned') }}</button>
               <button
                 class="act" :disabled="actingId === o.id"
-                @tap="markOwnedArrived(o)"
+                @tap="openEvidence(o, 'owned')"
               >{{ $t('campusMerchant.markOwnedArrived') }}</button>
             </template>
             <button
               v-else-if="tab === 'merchantDelivering'"
               class="act" :disabled="actingId === o.id"
-              @tap="markHandoverArrived(o)"
+              @tap="openEvidence(o, 'merchant')"
             >{{ $t('campusMerchant.markHandoverArrived') }}</button>
+            <!-- 商户无法自送：第一段转邻达帮骑手送到交接点，出餐完成后才放单 -->
+            <button
+              v-if="tab === 'pending' || tab === 'cooking'"
+              class="act ghost request-owned" :disabled="actingId === o.id"
+              @tap="requestOwned(o)"
+            >{{ $t('campusMerchant.requestOwned') }}</button>
             <!-- 拒单/缺货：接单前与备餐中均可，二次确认后全额退款并取消（独立链，勿并入上方 v-else-if） -->
             <button
               v-if="tab === 'pending' || tab === 'cooking'"
@@ -399,6 +405,40 @@
           </view>
         </view>
       </view>
+      <!-- 交接取证（R1/R3）：送达交接点必须上传现场照片，作为丢餐/错拿争议证据 -->
+      <view v-if="evidenceOpen" class="prep-mask" @tap="closeEvidence">
+        <view class="prep-sheet" @tap.stop>
+          <view class="ps-head">
+            <text class="ps-title">{{ $t('campusMerchant.handoverEvidenceTitle') }}</text>
+            <text class="ps-close" @tap="closeEvidence">✕</text>
+          </view>
+          <text class="ps-hint">
+            {{ $t('campusMerchant.handoverEvidenceHint') }}<text v-if="evidenceOrder"> · {{ evidenceOrder.code }}</text>
+          </text>
+          <view class="ev-grid">
+            <view v-for="(url, i) in evidencePhotos" :key="url" class="ev-item">
+              <image class="ev-img" :src="url" mode="aspectFill" @tap="previewEvidence(url)" />
+              <text class="ev-del" @tap="removeEvidence(i)">✕</text>
+            </view>
+            <view v-if="evidencePhotos.length < 6" class="ev-add" @tap="pickEvidence">
+              <text class="ev-add-plus">＋</text>
+              <text class="ev-add-txt">
+                {{ evidenceUploading ? $t('campusMerchant.handoverEvidenceUploading') : $t('campusMerchant.handoverEvidenceAdd') }}
+              </text>
+            </view>
+          </view>
+          <view class="ps-foot">
+            <button class="ps-btn ghost" :disabled="evidenceSubmitting" @tap="closeEvidence">
+              {{ $t('campusMerchant.handoverEvidenceCancel') }}
+            </button>
+            <button
+              class="ps-btn"
+              :disabled="evidenceSubmitting || evidenceUploading || !evidencePhotos.length"
+              @tap="confirmEvidence"
+            >{{ $t('campusMerchant.handoverEvidenceSubmit') }}</button>
+          </view>
+        </view>
+      </view>
       <!-- 退款面板（§77）：与对账页共用组件（同一套校验 + 同一 mutation） -->
       <RefundSheet :open="refundOpen" :target="refundTarget" @close="refundOpen = false" @done="onRefundDone" />
     </template>
@@ -419,6 +459,7 @@ import {
   campusMerchantCloudPrintTest,
   campusMerchantCompletedOrders,
   campusMerchantCookingDone,
+  campusMerchantRequestOwned,
   campusMerchantDispatchExternal,
   campusMerchantMarkHandoverArrived,
   campusMerchantMarkOwnedArrived,
@@ -435,6 +476,7 @@ import {
   type MerchantCompletedOrder,
 } from '../../apis/campus';
 import RefundSheet from '../../components/campus/RefundSheet.vue';
+import { uploadAsset } from '../../apis/asset';
 import { fenToYuan, fenToYuanFixed } from '../../utils/money';
 import { loadLodop, printReceipt58 } from '../../utils/lodop';
 import { maybeClosingReminder, transitionText } from '../../utils/closing-reminder';
@@ -2142,6 +2184,28 @@ const REJECT_REASONS = [
   'campusMerchant.rejectReasonOutOfRange',
   'campusMerchant.rejectReasonOther',
 ];
+/** 商户无法自送：转邻达帮（自营）第一段，出餐完成后才放单到自营池 */
+function requestOwned(o: MerchantBoardOrder) {
+  uni.showModal({
+    title: locale.t('campusMerchant.requestOwnedTitle'),
+    content: locale.t('campusMerchant.requestOwnedBody').replace('{code}', o.code),
+    confirmText: locale.t('campusMerchant.requestOwned'),
+    success: async (r: any) => {
+      if (!r.confirm) return;
+      actingId.value = o.id;
+      try {
+        await campusMerchantRequestOwned(o.id);
+        uni.showToast({ title: locale.t('campusMerchant.requestOwnedDone'), icon: 'none' });
+        await refresh();
+      } catch (err: any) {
+        uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusMerchant.opFailed')), icon: 'none' });
+      } finally {
+        actingId.value = '';
+      }
+    },
+  });
+}
+
 function reject(o: MerchantBoardOrder) {
   const reasons = REJECT_REASONS.map(k => locale.t(k));
   uni.showActionSheet({
@@ -2226,26 +2290,92 @@ async function pickupOwned(o: MerchantBoardOrder) {
   }
 }
 
-async function markOwnedArrived(o: MerchantBoardOrder) {
-  actingId.value = o.id;
+// —— 交接取证（R1/R3）：送达交接点/直送学生前必须上传现场照片 ——
+const evidenceOpen = ref(false);
+const evidenceOrder = ref<MerchantBoardOrder | null>(null);
+const evidenceKind = ref<'merchant' | 'owned'>('merchant');
+const evidencePhotos = ref<string[]>([]);
+const evidenceUploading = ref(false);
+const evidenceSubmitting = ref(false);
+
+function openEvidence(o: MerchantBoardOrder, kind: 'merchant' | 'owned') {
+  evidenceOrder.value = o;
+  evidenceKind.value = kind;
+  evidencePhotos.value = [];
+  evidenceOpen.value = true;
+}
+
+function closeEvidence() {
+  if (evidenceSubmitting.value || evidenceUploading.value) return;
+  evidenceOpen.value = false;
+  evidenceOrder.value = null;
+  evidencePhotos.value = [];
+}
+
+/** 选图结果转 File：H5 下 uni.chooseImage 可能只给 blob 路径，需 fetch 一次 */
+async function toEvidenceFile(tf: any): Promise<{ file: File; name: string }> {
+  const raw: File | undefined = tf?.file || tf?.originalFile;
+  if (raw) return { file: raw, name: raw.name || `handover-${Date.now()}.jpg` };
+  const res = await fetch(String(tf?.path || ''));
+  const blob = await res.blob();
+  const ext = (blob.type.split('/')[1] || 'jpg').replace('+', '');
+  return { file: new File([blob], `handover-${Date.now()}.${ext}`, { type: blob.type || 'image/jpeg' }), name: `handover-${Date.now()}.${ext}` };
+}
+
+/** 拍照/选图 → 素材库，最多 6 张 */
+async function pickEvidence() {
+  if (evidenceUploading.value) return;
+  const remain = 6 - evidencePhotos.value.length;
+  if (remain <= 0) return;
+  evidenceUploading.value = true;
   try {
-    await campusMerchantMarkOwnedArrived(o.id);
-    await refresh();
+    const files: any[] = await new Promise((resolve, reject) =>
+      uni.chooseImage({ count: remain, success: (r: any) => resolve(r.tempFiles || []), fail: reject }),
+    );
+    for (const tf of files.slice(0, remain)) {
+      const { file, name } = await toEvidenceFile(tf);
+      const asset = await uploadAsset(file, name);
+      if (asset?.source && !evidencePhotos.value.includes(asset.source)) evidencePhotos.value.push(asset.source);
+    }
   } catch (err: any) {
-    uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusMerchant.opFailed')), icon: 'none' });
+    uni.showToast({ title: err?.message || locale.t('campusMerchant.handoverEvidenceFail'), icon: 'none' });
   } finally {
-    actingId.value = '';
+    evidenceUploading.value = false;
   }
 }
 
-async function markHandoverArrived(o: MerchantBoardOrder) {
+function removeEvidence(index: number) {
+  evidencePhotos.value.splice(index, 1);
+}
+
+function previewEvidence(url: string) {
+  uni.previewImage({ urls: evidencePhotos.value, current: url });
+}
+
+/** 确认送达：照片必填；成功才关闭面板并刷新工作台 */
+async function confirmEvidence() {
+  const o = evidenceOrder.value;
+  if (!o || evidenceSubmitting.value) return;
+  if (!evidencePhotos.value.length) {
+    uni.showToast({ title: locale.t('campusMerchant.handoverEvidenceRequired'), icon: 'none' });
+    return;
+  }
+  evidenceSubmitting.value = true;
   actingId.value = o.id;
   try {
-    await campusMerchantMarkHandoverArrived(o.id);
+    if (evidenceKind.value === 'owned') {
+      await campusMerchantMarkOwnedArrived(o.id, evidencePhotos.value);
+    } else {
+      await campusMerchantMarkHandoverArrived(o.id, evidencePhotos.value);
+    }
+    evidenceOpen.value = false;
+    evidenceOrder.value = null;
+    evidencePhotos.value = [];
     await refresh();
   } catch (err: any) {
     uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusMerchant.opFailed')), icon: 'none' });
   } finally {
+    evidenceSubmitting.value = false;
     actingId.value = '';
   }
 }
@@ -2605,5 +2735,17 @@ onUnmounted(() => {
       .act.reject { border-color: #ff4d4f; color: #d4380d; }
     }
   }
+}
+// 交接取证（R1/R3）：送达前拍照，九宫格缩略图 + 删除 + 新增
+.ev-grid { display: flex; flex-wrap: wrap; gap: 16rpx; margin: 8rpx 0 12rpx; }
+.ev-item { position: relative; width: 180rpx; height: 180rpx; border-radius: 12rpx; overflow: hidden; background: #f5f5f5;
+  .ev-img { width: 100%; height: 100%; }
+  .ev-del { position: absolute; right: 0; top: 0; width: 40rpx; height: 40rpx; line-height: 40rpx; text-align: center;
+    background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 24rpx; border-bottom-left-radius: 12rpx; }
+}
+.ev-add { width: 180rpx; height: 180rpx; border: 2rpx dashed $wa-rule; border-radius: 12rpx;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6rpx; color: $wa-muted;
+  .ev-add-plus { font-size: 44rpx; line-height: 1; }
+  .ev-add-txt { font-size: 22rpx; }
 }
 </style>

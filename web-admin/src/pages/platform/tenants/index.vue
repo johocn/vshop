@@ -33,6 +33,10 @@
           <input class="input maint-in" type="digit" v-model="batch.rating" :placeholder="$t('platformTenants.maintRating')" />
           <input class="input maint-in" v-model="batch.businessHours" :placeholder="$t('platformTenants.maintHours')" />
           <input class="input maint-in" type="digit" v-model="batch.minPrice" :placeholder="$t('platformTenants.maintMinPrice')" />
+          <input class="input maint-in" type="digit" v-model="batch.deliveryFee" :placeholder="$t('platformTenants.maintDeliveryFee')" />
+          <input class="input maint-in" type="digit" v-model="batch.freeShippingThreshold" :placeholder="$t('platformTenants.maintFreeShipping')" />
+          <input class="input maint-in" type="digit" v-model="batch.serviceRadius" :placeholder="$t('platformTenants.maintRadius')" />
+          <input class="input maint-in" type="digit" v-model="batch.monthlySales" :placeholder="$t('platformTenants.maintMonthlySales')" />
           <text class="maint-apply" @tap="applyBatch">{{ $t('platformTenants.maintApply') }}</text>
         </view>
         <view class="maint-batch__row">
@@ -55,6 +59,10 @@
             <input class="input maint-in" type="digit" v-model="draft[t.id].rating" :placeholder="$t('platformTenants.maintRating')" />
             <input class="input maint-in" v-model="draft[t.id].businessHours" :placeholder="$t('platformTenants.maintHours')" />
             <input class="input maint-in" type="digit" v-model="draft[t.id].minPrice" :placeholder="$t('platformTenants.maintMinPrice')" />
+            <input class="input maint-in" type="digit" v-model="draft[t.id].deliveryFee" :placeholder="$t('platformTenants.maintDeliveryFee')" />
+            <input class="input maint-in" type="digit" v-model="draft[t.id].freeShippingThreshold" :placeholder="$t('platformTenants.maintFreeShipping')" />
+            <input class="input maint-in" type="digit" v-model="draft[t.id].serviceRadius" :placeholder="$t('platformTenants.maintRadius')" />
+            <input class="input maint-in" type="digit" v-model="draft[t.id].monthlySales" :placeholder="$t('platformTenants.maintMonthlySales')" />
           </view>
         </view>
         <view v-if="!tenants.length" class="empty">{{ $t('platformTenants.empty') }}</view>
@@ -224,10 +232,26 @@ function merchantLabel(s?: string | null): string {
   return s === 'pending' ? locale.t('platformTenants.merchantPending') : s === 'disabled' ? locale.t('platformTenants.merchantDisabled') : locale.t('platformTenants.merchantOther').replace('{status}', s);
 }
 // ===== 批量维护：评分 / 营业时间 / 起送价 =====
-type MaintDraft = { rating: string; businessHours: string; minPrice: string };
+type MaintDraft = {
+  rating: string;
+  businessHours: string;
+  minPrice: string;
+  deliveryFee: string;
+  freeShippingThreshold: string;
+  serviceRadius: string;
+  monthlySales: string;
+};
 const draft = ref<Record<string, MaintDraft>>({});
 const selectedIds = ref<string[]>([]);
-const batch = ref<MaintDraft>({ rating: '', businessHours: '', minPrice: '' });
+const batch = ref<MaintDraft>({
+  rating: '',
+  businessHours: '',
+  minPrice: '',
+  deliveryFee: '',
+  freeShippingThreshold: '',
+  serviceRadius: '',
+  monthlySales: '',
+});
 const maintSaving = ref(false);
 const maintErr = ref('');
 
@@ -243,6 +267,10 @@ function rebuildDraft() {
       rating: t.rating != null ? String(t.rating) : '',
       businessHours: t.businessHours ?? '',
       minPrice: t.minOrderAmount ? String(t.minOrderAmount / 100) : '',
+      deliveryFee: t.deliveryFee != null ? String(t.deliveryFee) : '',
+      freeShippingThreshold: t.freeShippingThreshold != null ? String(t.freeShippingThreshold) : '',
+      serviceRadius: t.serviceRadiusMeters != null ? String(t.serviceRadiusMeters) : '',
+      monthlySales: t.monthlySales != null ? String(t.monthlySales) : '',
     };
   }
   draft.value = next;
@@ -270,7 +298,11 @@ function applyBatch() {
   const rating = batch.value.rating.trim();
   const hours = batch.value.businessHours.trim();
   const minPrice = batch.value.minPrice.trim();
-  if (!rating && !hours && !minPrice) {
+  const deliveryFee = batch.value.deliveryFee.trim();
+  const freeShippingThreshold = batch.value.freeShippingThreshold.trim();
+  const serviceRadius = batch.value.serviceRadius.trim();
+  const monthlySales = batch.value.monthlySales.trim();
+  if (!rating && !hours && !minPrice && !deliveryFee && !freeShippingThreshold && !serviceRadius && !monthlySales) {
     uni.showToast({ title: locale.t('platformTenants.maintBatchEmpty'), icon: 'none' });
     return;
   }
@@ -280,6 +312,10 @@ function applyBatch() {
     if (rating) row.rating = rating;
     if (hours) row.businessHours = hours;
     if (minPrice) row.minPrice = minPrice;
+    if (deliveryFee) row.deliveryFee = deliveryFee;
+    if (freeShippingThreshold) row.freeShippingThreshold = freeShippingThreshold;
+    if (serviceRadius) row.serviceRadius = serviceRadius;
+    if (monthlySales) row.monthlySales = monthlySales;
   }
   uni.showToast({ title: locale.t('platformTenants.maintApplied'), icon: 'none' });
 }
@@ -287,7 +323,15 @@ function applyBatch() {
 /** 营业时间：HH:MM-HH:MM（允许跨天，如 18:00-02:00） */
 const HOURS_RE = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
 
-type MaintNorm = { rating: number | null; businessHours: string | null; minOrderAmount: number | null };
+type MaintNorm = {
+  rating: number | null;
+  businessHours: string | null;
+  minOrderAmount: number | null;
+  deliveryFee: number | null;
+  freeShippingThreshold: number | null;
+  serviceRadiusMeters: number | null;
+  monthlySales: number | null;
+};
 
 /** 校验并归一化单行；返回 null 表示该列格式不合法 */
 function normalizeRow(d: MaintDraft): MaintNorm | null {
@@ -311,7 +355,35 @@ function normalizeRow(d: MaintDraft): MaintNorm | null {
     if (!Number.isFinite(n) || n < 0) return null;
     minOrderAmount = Math.round(n * 100) || null;
   }
-  return { rating, businessHours, minOrderAmount };
+  const feeRaw = d.deliveryFee.trim();
+  let deliveryFee: number | null = null;
+  if (feeRaw) {
+    const n = Number(feeRaw);
+    if (!Number.isFinite(n) || n < 0) return null;
+    deliveryFee = Math.round(n);
+  }
+  const freeRaw = d.freeShippingThreshold.trim();
+  let freeShippingThreshold: number | null = null;
+  if (freeRaw) {
+    const n = Number(freeRaw);
+    if (!Number.isFinite(n) || n < 0) return null;
+    freeShippingThreshold = Math.round(n);
+  }
+  const radiusRaw = d.serviceRadius.trim();
+  let serviceRadiusMeters: number | null = null;
+  if (radiusRaw) {
+    const n = Number(radiusRaw);
+    if (!Number.isFinite(n) || n < 0) return null;
+    serviceRadiusMeters = Math.round(n);
+  }
+  const salesRaw = d.monthlySales.trim();
+  let monthlySales: number | null = null;
+  if (salesRaw) {
+    const n = Number(salesRaw);
+    if (!Number.isFinite(n) || n < 0) return null;
+    monthlySales = Math.round(n);
+  }
+  return { rating, businessHours, minOrderAmount, deliveryFee, freeShippingThreshold, serviceRadiusMeters, monthlySales };
 }
 
 /** 与原值比较，判断该行是否有修改 */
@@ -319,7 +391,19 @@ function isChanged(t: TenantItem, n: MaintNorm): boolean {
   const origRating = t.rating ?? null;
   const origHours = t.businessHours ?? null;
   const origMin = t.minOrderAmount || null;
-  return n.rating !== origRating || n.businessHours !== origHours || n.minOrderAmount !== origMin;
+  const origFee = t.deliveryFee ?? null;
+  const origFree = t.freeShippingThreshold ?? null;
+  const origRadius = t.serviceRadiusMeters ?? null;
+  const origSales = t.monthlySales ?? null;
+  return (
+    n.rating !== origRating ||
+    n.businessHours !== origHours ||
+    n.minOrderAmount !== origMin ||
+    n.deliveryFee !== origFee ||
+    n.freeShippingThreshold !== origFree ||
+    n.serviceRadiusMeters !== origRadius ||
+    n.monthlySales !== origSales
+  );
 }
 
 async function saveMaintenance() {
@@ -351,6 +435,10 @@ async function saveMaintenance() {
         rating: n.rating,
         businessHours: n.businessHours,
         minOrderAmount: n.minOrderAmount,
+        deliveryFee: n.deliveryFee,
+        freeShippingThreshold: n.freeShippingThreshold,
+        serviceRadiusMeters: n.serviceRadiusMeters,
+        monthlySales: n.monthlySales,
       });
       done += 1;
     }
@@ -417,7 +505,7 @@ onMounted(load);
 .maint-check.on { background: $pm-info; border-color: $pm-info; }
 .maint-name { font-size: 26rpx; font-weight: 600; }
 .maint-code { font-size: 22rpx; color: #999; }
-.maint-row__fields { display: flex; gap: 12rpx; }
+.maint-row__fields { display: flex; gap: 12rpx; flex-wrap: wrap; }
 .maint-err { display: block; margin-top: 12rpx; font-size: 22rpx; color: #e64340; }
 .mask { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; z-index: 99; }
 .pop { width: 600rpx; background: #fff; border-radius: 20rpx; padding: 40rpx; }

@@ -167,6 +167,15 @@
         <text class="pf-section__title">{{ nearbyTitle }}</text>
         <text v-if="nearbyMoreLink" class="pf-section__more" @click="openLink(nearbyMoreLink)">全部 ›</text>
       </view>
+      <view class="pf-sorts">
+        <text
+          v-for="o in NEARBY_SORT_OPTIONS"
+          :key="o.key"
+          class="pf-sort"
+          :class="{ on: nearbySort === o.key }"
+          @click="pickNearbySort(o.key)"
+        >{{ o.label }}</text>
+      </view>
       <view v-if="nearbyIndustries.length > 1" class="pf-filters">
         <text
           class="pf-filter"
@@ -184,7 +193,13 @@
       <view v-if="loading && !refreshing" class="pf-empty">正在加载…</view>
       <view v-else-if="!nearby.length" class="pf-empty">{{ nearbyEmptyShown }}</view>
       <view v-else class="pf-shops">
-        <view v-for="s in nearby" :key="s.code" class="pf-shop" @click="openShop(s)">
+        <view
+          v-for="s in nearby"
+          :key="s.code"
+          class="pf-shop"
+          :class="{ 'is-unserviceable': isUnserviceable(s) }"
+          @click="onShopTap(s)"
+        >
           <view class="pf-shop__head">
             <view class="pf-shop__logo" :class="'is-' + s.industryGroup">
               <image v-if="s.logo" :src="cdnImage(s.logo, { width: 160 })" class="pf-shop__img" mode="aspectFill" />
@@ -207,9 +222,14 @@
                   <text class="pf-shop__hours">{{ s.businessHours }}</text>
                 </template>
               </view>
+              <view v-if="econLine(s)" class="pf-shop__econ">{{ econLine(s) }}</view>
             </view>
             <text class="pf-shop__go">{{ shopActionText(s) }} ›</text>
           </view>
+          <view v-if="s.promoTags?.length" class="pf-shop__promos">
+            <text v-for="t in s.promoTags" :key="t" class="pf-shop__promo">{{ t }}</text>
+          </view>
+          <text v-if="isUnserviceable(s)" class="pf-shop__out">超出配送范围</text>
           <!-- 推荐商品：名称 + 价格 + 购买入口；点击直达商品详情/规格 -->
           <view v-if="shopGoods(s).length" class="pf-shop__goods">
             <view
@@ -230,6 +250,9 @@
             </view>
           </view>
         </view>
+      </view>
+      <view v-if="nearbyHasMore" class="pf-more" @click="expandNearby">
+        展开更多 · 还有 {{ nearbyRemain }} 家
       </view>
     </view>
 
@@ -310,6 +333,12 @@
       :reason="locReason"
       @relocate="onRelocate"
       @pick-city="onPickCity"
+      @pick-map="onPickMap"
+    />
+    <PlatformMapPicker
+      v-model:visible="mapPickerVisible"
+      :center="userLoc"
+      @confirm="onMapConfirm"
     />
     <RegionPicker
       v-model:visible="regionPickerVisible"
@@ -329,9 +358,11 @@ import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel
 import { track, flush, reportError } from '../../../utils/telemetry';
 import { rememberRecommendClick } from '../../../utils/recommend-attribution';
 import { cdnImage } from '../../../utils/image';
+import { formatDeliveryFee, formatEta, formatSales } from '../../../utils/shopDisplay';
 import { useSearchHistory } from '../../../composables/useSearchHistory';
 import SearchSuggest from '../../../components/SearchSuggest.vue';
 import PlatformLocationSheet from '../../../components/PlatformLocationSheet.vue';
+import PlatformMapPicker from '../../../components/PlatformMapPicker.vue';
 import RegionPicker from '../../../components/RegionPicker.vue';
 import { usePlatformLocation } from '../../../composables/usePlatformLocation';
 import { PLATFORM_MODULE_KEYS } from '../../../utils/merge-config';
@@ -366,11 +397,14 @@ const {
   autoResolve,
   relocate: relocateGps,
   applyRegion,
+  applyPoint,
 } = usePlatformLocation();
 hydrateLocation();
 /** 定位/城市选择弹层 */
 const locSheetVisible = ref(false);
 const regionPickerVisible = ref(false);
+/** 地图选点弹层（H5） */
+const mapPickerVisible = ref(false);
 /** 搜索建议面板：聚焦时展示（失焦延迟收起，保证建议项点击能命中） */
 const searchFocused = ref(false);
 const { list: historyList, add: addHistory, clear: clearHistory } = useSearchHistory();
@@ -614,6 +648,27 @@ const channelCards = computed<PlatformChannelCard[]>(() =>
 
 const nearbyLimit = computed(() => cfg.value.shop?.nearbyLimit ?? 6);
 
+/** 附近店铺排序：默认跟随后台配置，用户手动切换后本次会话以其为准 */
+type NearbySortKey = 'recommend' | 'distance' | 'rating' | 'deliveryTime';
+const NEARBY_SORT_OPTIONS: Array<{ key: NearbySortKey; label: string }> = [
+  { key: 'recommend', label: '综合' },
+  { key: 'distance', label: '距离' },
+  { key: 'rating', label: '评分' },
+  { key: 'deliveryTime', label: '送达最快' },
+];
+const nearbySort = ref<NearbySortKey>('recommend');
+let nearbySortTouched = false;
+watch(
+  () => cfg.value.shop?.sortBy,
+  (v) => {
+    if (nearbySortTouched) return;
+    nearbySort.value = v === 'recommend' || v === 'rating' ? v : 'distance';
+  },
+  { immediate: true },
+);
+/** 展开更多：null 表示按后台配置的默认条数展示 */
+const nearbyShown = ref<number | null>(null);
+
 /** 距离计算：userLoc 来自 usePlatformLocation（地址 > GPS > 手动城市） */
 
 function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -640,6 +695,37 @@ function distanceText(s: any): string {
 
 /** 定位由 usePlatformLocation 统一处理（地址 > GPS > 手动城市），此处仅保留排序逻辑 */
 
+/** 店铺是否超出配送范围：有定位且已配置配送半径时判定；否则不判定 */
+function isUnserviceable(s: any): boolean {
+  if (!userLoc.value || s?.serviceRadiusMeters == null) return false;
+  const d = distanceOf(s);
+  return d != null && d * 1000 > Number(s.serviceRadiusMeters);
+}
+
+/** 店铺卡经济信息一行：评分/月售/起送/配送费/预计送达（无数据的项自动省略） */
+function econLine(s: any): string {
+  const parts: string[] = [];
+  const rating = Number(s?.rating);
+  if (Number.isFinite(rating) && rating > 0) parts.push(`★ ${rating.toFixed(1)}`);
+  const sales = formatSales(s?.monthlySales);
+  if (sales) parts.push(sales);
+  if (typeof s?.minPrice === 'number' && s.minPrice > 0) parts.push(`起送 ¥${s.minPrice}`);
+  const fee = formatDeliveryFee(s?.deliveryFee, s?.freeShippingThreshold);
+  if (fee) parts.push(fee);
+  const eta = formatEta(s?.deliveryMinutes);
+  if (eta) parts.push(eta);
+  return parts.join(' · ');
+}
+
+/** 点击店铺：超出配送范围时提示，不进入店铺 */
+function onShopTap(s: any) {
+  if (isUnserviceable(s)) {
+    uni.showToast({ title: `「${s.displayName || s.name || s.code}」超出当前配送范围`, icon: 'none' });
+    return;
+  }
+  openShop(s);
+}
+
 /** 运营干预：先按屏蔽列表过滤，再把置顶店铺按配置顺序排到最前（pinned 中不在列表的自动忽略） */
 const shopSource = computed(() => {
   const hidden = new Set(
@@ -658,12 +744,6 @@ const shopSource = computed(() => {
   return { head, tail };
 });
 
-/** 附近店铺排序策略：后台可配（距离 / 综合 / 评分），未知值回退距离优先 */
-const nearbySortBy = computed<'distance' | 'recommend' | 'rating'>(() => {
-  const v = cfg.value.shop?.sortBy;
-  return v === 'recommend' || v === 'rating' ? v : 'distance';
-});
-
 function ratingOf(s: any): number | null {
   const n = Number(s?.rating);
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -672,11 +752,11 @@ function ratingOf(s: any): number | null {
 /** 附近店铺：置顶优先；距离优先需定位成功（无定位回退综合），评分优先按评分降序（无评分排后），综合保持服务端顺序 */
 const nearbyOrdered = computed(() => {
   const { head, tail } = shopSource.value;
-  const strategy = nearbySortBy.value;
+  const strategy = nearbySort.value;
   if (strategy === 'distance' && userLoc.value) {
     const sorted = [...tail].sort((a, b) => {
-      const da = distanceOf(a);
-      const db = distanceOf(b);
+      const da = typeof a.distanceMeters === 'number' ? a.distanceMeters / 1000 : distanceOf(a);
+      const db = typeof b.distanceMeters === 'number' ? b.distanceMeters / 1000 : distanceOf(b);
       if (da == null && db == null) return 0;
       if (da == null) return 1;
       if (db == null) return -1;
@@ -695,6 +775,16 @@ const nearbyOrdered = computed(() => {
     });
     return [...head, ...sorted];
   }
+  if (strategy === 'deliveryTime') {
+    const sorted = [...tail].sort((a, b) => {
+      const ma = Number(a.deliveryMinutes);
+      const mb = Number(b.deliveryMinutes);
+      const va = Number.isFinite(ma) && ma > 0 ? ma : Infinity;
+      const vb = Number.isFinite(mb) && mb > 0 ? mb : Infinity;
+      return va - vb;
+    });
+    return [...head, ...sorted];
+  }
   return [...head, ...tail];
 });
 /** 附近店铺行业筛选：all = 全部；按店铺细分行业（industryType）而非大分组，筛选结果与卡片上的行业标签一致 */
@@ -704,8 +794,33 @@ const nearbyIndustry = ref<string>(String(uni.getStorageSync(NEARBY_INDUSTRY_KEY
 /** 切换行业筛选：写入本地存储，刷新/返回首页后保持 */
 function pickNearbyIndustry(k: string) {
   nearbyIndustry.value = k;
+  nearbyShown.value = null;
   uni.setStorageSync(NEARBY_INDUSTRY_KEY, k);
   track('platform_nearby_filter', { industry: k });
+}
+/** 切换排序：切到「距离」需定位成功，失败保留当前排序 */
+async function pickNearbySort(key: NearbySortKey) {
+  if (nearbySort.value === key) return;
+  if (key === 'distance' && !userLoc.value) {
+    const loc = await relocateGps();
+    if (!loc) {
+      uni.showToast({ title: '无法获取定位，已保留当前排序', icon: 'none' });
+      return;
+    }
+  }
+  nearbySortTouched = true;
+  nearbySort.value = key;
+  nearbyShown.value = null;
+  track('platform_nearby_sort', { sort: key });
+}
+/** 展开更多：每次追加一屏（按后台配置条数），到底后按钮隐藏 */
+function expandNearby() {
+  const limit = (nearbyShown.value ?? nearbyLimit.value) + nearbyLimit.value;
+  nearbyShown.value = Math.min(limit, nearbyFiltered.value.length);
+  track('platform_nearby_expand', {
+    shown: nearbyShown.value,
+    total: nearbyFiltered.value.length,
+  });
 }
 /** 附近店铺：按所选行业过滤（筛选在排序/置顶之后、截断之前，保证各分类都有内容） */
 const nearbyFiltered = computed(() => {
@@ -713,7 +828,9 @@ const nearbyFiltered = computed(() => {
   if (k === 'all') return nearbyOrdered.value;
   return nearbyOrdered.value.filter((s: any) => String(s?.industryType || 'other') === k);
 });
-const nearby = computed(() => nearbyFiltered.value.slice(0, nearbyLimit.value));
+const nearby = computed(() => nearbyFiltered.value.slice(0, nearbyShown.value ?? nearbyLimit.value));
+const nearbyHasMore = computed(() => nearbyFiltered.value.length > nearby.value.length);
+const nearbyRemain = computed(() => Math.max(0, nearbyFiltered.value.length - nearby.value.length));
 /** 空态文案：筛选状态下给分类专属提示，避免误导 */
 const nearbyEmptyShown = computed(() =>
   nearbyIndustry.value === 'all' ? nearbyEmptyText.value : '该分类暂无店铺，看看其他分类吧',
@@ -814,7 +931,14 @@ async function loadShops(silent = false): Promise<boolean> {
   try {
     // 热销流失败不阻塞店铺列表：单独 catch 并上报
     const [res, hot] = await Promise.all([
-      shopDiscovery({ page: 1, pageSize: 30, sort: 'recommend' }),
+      shopDiscovery({
+        page: 1,
+        pageSize: 30,
+        sort: 'recommend',
+        lat: userLoc.value?.lat,
+        lng: userLoc.value?.lng,
+        onlyServiceable: false,
+      }),
       platformHotProducts(hotLimit.value).catch((e) => {
         reportError(e);
         return null;
@@ -993,6 +1117,21 @@ function onPickCity() {
   regionPickerVisible.value = true;
 }
 
+/** 打开地图选点（与定位弹层互斥） */
+function onPickMap() {
+  locSheetVisible.value = false;
+  mapPickerVisible.value = true;
+}
+
+/** 地图选点确认：直接以所选坐标作为定位基准 */
+function onMapConfirm(point: { lat: number; lng: number }) {
+  if (!applyPoint(point.lat, point.lng)) {
+    uni.showToast({ title: '位置无效，请重新选择', icon: 'none' });
+    return;
+  }
+  uni.showToast({ title: '已切换位置', icon: 'none' });
+}
+
 function onPickRegion(region: any) {
   if (!applyRegion(region)) {
     uni.showToast({ title: '城市中心暂不可用（需配置地图服务）', icon: 'none' });
@@ -1048,8 +1187,8 @@ onPullDownRefresh(async () => {
   let ok = false;
   try {
     const loaded = await loadShops(true);
-    // 手动选择的城市优先，不被下拉刷新覆盖
-    if (locBase.value?.source !== 'city') await autoResolve();
+    // 手动选择的城市/地图选点优先，不被下拉刷新覆盖
+    if (locBase.value?.source !== 'city' && locBase.value?.source !== 'map') await autoResolve();
     if (!loaded) throw new Error('pull refresh failed');
     ok = true;
   } catch (e) {
@@ -1391,6 +1530,33 @@ $pf-gap: 24rpx;
   }
 }
 
+/* 附近店铺排序：文字 Tab，选中用品牌色 */
+.pf-sorts {
+  display: flex;
+  align-items: center;
+  gap: 28rpx;
+  margin-bottom: 12rpx;
+}
+
+.pf-sort {
+  font-size: 24rpx;
+  color: #999;
+  transition: color .15s ease;
+
+  &.on {
+    color: #ff5a3c;
+    font-weight: 600;
+  }
+}
+
+/* 附近店铺「展开更多」：整行可点，轻量文字按钮 */
+.pf-more {
+  padding: 18rpx 0 4rpx;
+  text-align: center;
+  font-size: 24rpx;
+  color: #ff5a3c;
+}
+
 .pf-shop {
   padding: 20rpx 0;
   border-bottom: 1rpx solid #f5f5f5;
@@ -1432,6 +1598,31 @@ $pf-gap: 24rpx;
     white-space: nowrap;
   }
   &__meta { display: flex; align-items: center; margin-top: 10rpx; }
+  &.is-unserviceable { opacity: .55; }
+  &__econ {
+    margin-top: 6rpx;
+    font-size: 22rpx;
+    color: #666;
+  }
+  &__promos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8rpx;
+    margin-top: 8rpx;
+  }
+  &__promo {
+    font-size: 20rpx;
+    color: #ff5a3c;
+    border: 1rpx solid #ffd2c8;
+    border-radius: 6rpx;
+    padding: 2rpx 10rpx;
+  }
+  &__out {
+    display: block;
+    margin-top: 8rpx;
+    font-size: 22rpx;
+    color: #999;
+  }
   &__tag {
     font-size: 20rpx;
     color: #ff5a3c;

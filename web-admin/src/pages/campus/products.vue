@@ -54,6 +54,10 @@
           <text class="m edit" @tap="openLimit(p)">{{ $t('campusProducts.limitEdit') }}</text>
         </view>
         <view class="meta">
+          <text class="m">{{ $t('campusProducts.storeLabel') }} {{ storeText(p) }}</text>
+          <text class="m edit" @tap="openStore(p)">{{ $t('campusProducts.storeEdit') }}</text>
+        </view>
+        <view class="meta">
           <text class="m edit" @tap="openAddon(p)">{{ $t('campusProducts.addonEntry') }} {{ addonGroupCount(p) }}</text>
           <text class="m edit" @tap="openCombo(p)">{{ $t('campusProducts.comboEntry') }} {{ comboItemCount(p) }}</text>
         </view>
@@ -97,6 +101,38 @@
           <text class="sheet__clear" @tap="clearLimit">{{ $t('campusProducts.limitClear') }}</text>
           <button class="sheet__save" :disabled="limitBusy" @tap="saveLimit">
             {{ limitBusy ? $t('campusProducts.loading') : $t('campusProducts.limitSave') }}
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 取货店铺归属（多商户，p48）：空=跟随渠道默认店铺；下单时按商品店铺快照坐标 -->
+    <view v-if="storeOpen" class="mask" @tap.self="storeOpen = false">
+      <view class="sheet sheet--tall">
+        <view class="sheet__hd">
+          <text class="sheet__t">{{ $t('campusProducts.storeTitle') }}</text>
+          <text class="sheet__x" @tap="storeOpen = false">✕</text>
+        </view>
+        <text class="sheet__sub">{{ storeTarget?.name }}</text>
+        <text class="sheet__hint">{{ $t('campusProducts.storeHint') }}</text>
+        <scroll-view scroll-y class="sheet__scroll">
+          <view class="op store-opt" @tap="storePickId = ''">
+            <view class="store-opt__info">
+              <text class="op__name">{{ $t('campusProducts.storeFollowDefault') }}</text>
+            </view>
+            <text class="store-radio">{{ storePickId === '' ? '●' : '○' }}</text>
+          </view>
+          <view v-for="st in storeOptions" :key="st.id" class="op store-opt" @tap="storePickId = st.id">
+            <view class="store-opt__info">
+              <text class="op__name">{{ st.name }}{{ st.isDefault ? ' · ' + $t('campusProducts.storeDefault') : '' }}</text>
+              <text class="store-opt__sub">{{ st.address || '-' }}{{ st.enabled ? '' : ' · ' + $t('campusProducts.storeDisabled') }}</text>
+            </view>
+            <text class="store-radio">{{ storePickId === st.id ? '●' : '○' }}</text>
+          </view>
+        </scroll-view>
+        <view class="sheet__ops">
+          <button class="sheet__save" :disabled="storeBusy" @tap="saveStore">
+            {{ storeBusy ? $t('campusProducts.loading') : $t('campusProducts.storeSave') }}
           </button>
         </view>
       </view>
@@ -203,7 +239,8 @@ import {
   setMerchantProductPackingFee, ensureErrandProducts,
   setMerchantProductLimit,
   setMerchantProductAddonGroups, setMerchantProductCombo,
-  type MerchantProduct, type AddonGroupConfig, type ComboItemConfig,
+  fetchMyMerchantStores, setMerchantProductStore,
+  type MerchantProduct, type AddonGroupConfig, type ComboItemConfig, type MerchantStoreOption,
 } from '../../apis/campus-ops';
 import { graphQlErrorMsg } from '../../apis/client';
 import { useLocaleStore } from '../../stores/localeStore';
@@ -221,6 +258,49 @@ const total = ref(0);
 const search = ref('');
 const loading = ref(false);
 const busy = ref<Record<string, boolean>>({});
+// 取货店铺归属（多商户，p48）
+const storeOpen = ref(false);
+const storeTarget = ref<MerchantProduct | null>(null);
+const storeOptions = ref<MerchantStoreOption[]>([]);
+const storePickId = ref('');
+const storeBusy = ref(false);
+
+/** 店铺归属展示：空=跟随默认店铺；店铺已删除/停用时回退显示 ID */
+function storeText(p: MerchantProduct): string {
+  if (!p.storeId) return locale.t('campusProducts.storeFollowDefault');
+  const s = storeOptions.value.find(x => String(x.id) === String(p.storeId));
+  return s?.name ?? `#${p.storeId}`;
+}
+
+async function loadStoreOptions(): Promise<void> {
+  try {
+    storeOptions.value = await fetchMyMerchantStores();
+  } catch {
+    // 无店铺或权限不足：商品仍可正常展示，归属显示回退 ID
+  }
+}
+
+function openStore(p: MerchantProduct): void {
+  storeTarget.value = p;
+  storePickId.value = p.storeId ? String(p.storeId) : '';
+  storeOpen.value = true;
+}
+
+async function saveStore(): Promise<void> {
+  const p = storeTarget.value;
+  if (!p || storeBusy.value) return;
+  storeBusy.value = true;
+  try {
+    await setMerchantProductStore(p.productId, storePickId.value || null);
+    p.storeId = storePickId.value || null;
+    storeOpen.value = false;
+    uni.showToast({ title: locale.t('campusProducts.storeSaved'), icon: 'none' });
+  } catch (err: any) {
+    uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusProducts.setFailed')), icon: 'none' });
+  } finally {
+    storeBusy.value = false;
+  }
+}
 const errandBusy = ref(false);
 const autoEnabled = ref(true);
 const autoPending = ref(0);
@@ -661,6 +741,7 @@ async function clearCombo(): Promise<void> {
 onMounted(() => {
   void load(true);
   void loadAutoRestore();
+  void loadStoreOptions();
 });
 </script>
 
@@ -744,4 +825,11 @@ onMounted(() => {
 .limit-row { display: flex; align-items: center; gap: 16rpx; margin-bottom: 16rpx;
   &__lbl { flex: none; width: 160rpx; font-size: 26rpx; color: $wa-ink; }
   &__input { flex: 1; } }
+.store-opt { padding: 8rpx 0;
+  &__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx;
+    .op__name { background: transparent; padding: 0; height: auto; }
+  }
+  &__sub { font-size: 21rpx; color: $wa-muted; }
+}
+.store-radio { flex: none; font-size: 28rpx; color: $wa-accent; padding: 0 8rpx; }
 </style>

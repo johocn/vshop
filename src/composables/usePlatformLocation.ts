@@ -4,8 +4,8 @@ import { getActiveCustomer } from '../api/queries/user';
 import { useAuthStore } from '../stores/auth';
 import { track } from '../utils/telemetry';
 
-/** 定位基准来源：GPS / 默认收货地址（城市中心近似） / 手动选择城市 */
-export type PlatformLocationSource = 'gps' | 'address' | 'city';
+/** 定位基准来源：GPS / 默认收货地址（城市中心近似） / 手动选择城市 / 地图选点 */
+export type PlatformLocationSource = 'gps' | 'address' | 'city' | 'map';
 export type PlatformLocationStatus = 'idle' | 'locating' | 'ready' | 'failed';
 export type PlatformLocationFailReason = 'denied' | 'timeout' | 'unsupported' | 'privacy' | 'error';
 
@@ -236,18 +236,18 @@ export function usePlatformLocation() {
     }
   }
 
-  /** GPS 成功后异步补全城市/区文案，失败保留「当前位置」 */
+  /** GPS/地图选点成功后异步补全城市/区文案，失败保留「当前位置」 */
   async function enrichLabel(lat: number, lng: number) {
     try {
       const geo: any = await withTimeout(reverseGeocode(lat, lng), 1500);
       const cur = base.value;
-      if (!geo || !cur || cur.source !== 'gps' || cur.lat !== lat || cur.lng !== lng) return;
+      if (!geo || !cur || (cur.source !== 'gps' && cur.source !== 'map') || cur.lat !== lat || cur.lng !== lng) return;
       persist({
         ...cur,
         province: geo.province || cur.province,
         city: geo.city || cur.city,
         district: geo.district || cur.district,
-        label: geo.district || geo.city || '当前位置',
+        label: geo.district || geo.city || cur.label || '当前位置',
       });
     } catch {
       /* 逆地理编码失败不阻塞距离展示 */
@@ -357,9 +357,9 @@ export function usePlatformLocation() {
     }
   }
 
-  /** 自动解析：尊重手动城市；地址命中不请求 GPS，减少权限弹窗 */
+  /** 自动解析：尊重手动城市/地图选点；地址命中不请求 GPS，减少权限弹窗 */
   async function autoResolve(): Promise<PlatformLocationBase | null> {
-    if (base.value?.source === 'city') return base.value;
+    if (base.value?.source === 'city' || base.value?.source === 'map') return base.value;
     const my = ++seq;
     if (!base.value) status.value = 'locating';
     const addr = await resolveAddress();
@@ -408,6 +408,23 @@ export function usePlatformLocation() {
     return true;
   }
 
+  /** 地图选点：使用高德坐标系（GCJ-02）坐标作为定位基准 */
+  function applyPoint(lat: number, lng: number): boolean {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    seq++;
+    persist({
+      lat,
+      lng,
+      source: 'map',
+      label: '地图选点',
+      approx: false,
+      at: Date.now(),
+    });
+    track('platform_map_pick', { lat, lng });
+    void enrichLabel(lat, lng);
+    return true;
+  }
+
   return {
     base,
     coords,
@@ -419,5 +436,6 @@ export function usePlatformLocation() {
     autoResolve,
     relocate,
     applyRegion,
+    applyPoint,
   };
 }

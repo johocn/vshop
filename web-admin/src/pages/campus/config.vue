@@ -61,6 +61,43 @@
           <text class="lbl">{{ $t('campusConfig.opsCommission') }}</text>
           <input v-model="ops.commission" type="number" :placeholder="$t('campusConfig.phMinutes')" />
         </view>
+        <!-- 骑手动态激励（P3-1）：高峰时段奖 / 预约兑现奖 / 当日冲单奖，送达时自动加奖并入分成 -->
+        <view class="sec-t">{{ $t('campusConfig.incentiveSection') }}</view>
+        <view class="pmode-row">
+          <view class="pmode" :class="{ on: ops.incentiveOn }" @tap="ops.incentiveOn = !ops.incentiveOn">
+            <text>{{ $t(ops.incentiveOn ? 'campusConfig.incentiveOn' : 'campusConfig.incentiveOff') }}</text>
+          </view>
+          <text class="timeout-tip">{{ $t('campusConfig.incentiveTip') }}</text>
+        </view>
+        <block v-if="ops.incentiveOn">
+          <view class="cell">
+            <text class="lbl">{{ $t('campusConfig.incentivePeakBonus') }}</text>
+            <input v-model="ops.peakBonus" type="digit" :placeholder="$t('campusConfig.phYuan')" />
+          </view>
+          <view class="tier-row" v-for="(w, wi) in ops.peakWindows" :key="'pk-' + wi">
+            <view class="tier-row__main">
+              <input v-model="w.start" class="tier-input" :placeholder="$t('campusConfig.incentiveStartPh')" />
+              <text class="tier-lbl">-</text>
+              <input v-model="w.end" class="tier-input" :placeholder="$t('campusConfig.incentiveEndPh')" />
+              <text class="tier-del" @tap="removePeakWindow(wi)">{{ $t('campusConfig.tierRemove') }}</text>
+            </view>
+          </view>
+          <view class="tier-add" v-if="ops.peakWindows.length < 5" @tap="addPeakWindow">+ {{ $t('campusConfig.incentiveAddWindow') }}</view>
+          <view class="cell">
+            <text class="lbl">{{ $t('campusConfig.incentiveReserveBonus') }}</text>
+            <input v-model="ops.reserveBonus" type="digit" :placeholder="$t('campusConfig.phYuan')" />
+          </view>
+          <view class="tier-row" v-for="(t, ti2) in ops.tiers" :key="'dt-' + ti2">
+            <view class="tier-row__main">
+              <text class="tier-lbl">{{ $t('campusConfig.incentiveTierOrders') }}</text>
+              <input v-model="t.minOrders" type="number" class="tier-input" placeholder="5" />
+              <text class="tier-lbl">{{ $t('campusConfig.incentiveTierBonus') }}</text>
+              <input v-model="t.bonusYuan" type="digit" class="tier-input" :placeholder="$t('campusConfig.phYuan')" />
+              <text class="tier-del" @tap="removeIncentiveTier(ti2)">{{ $t('campusConfig.tierRemove') }}</text>
+            </view>
+          </view>
+          <view class="tier-add" v-if="ops.tiers.length < 5" @tap="addIncentiveTier">+ {{ $t('campusConfig.incentiveAddTier') }}</view>
+        </block>
         <view class="cell">
           <text class="lbl">{{ $t('campusConfig.opsAutoAssign') }}</text>
           <input v-model="ops.autoAssign" type="number" :placeholder="$t('campusConfig.phMinutes')" />
@@ -253,6 +290,55 @@
             </view>
           </view>
         </view>
+        <view class="sec-t">{{ $t('campusConfig.merchantStoreSection') }}</view>
+        <view class="platform-tip">{{ $t('campusConfig.merchantStoreTip') }}</view>
+        <view v-if="!(card.stores || []).length && editingStoreKey !== storeKey(card, null)" class="platform-tip">
+          {{ $t('campusConfig.merchantStoreEmpty') }}
+        </view>
+        <view v-for="s in card.stores || []" :key="s.id" class="store-row">
+          <view class="store-main">
+            <view class="store-title">
+              <text class="store-name">{{ s.name }}</text>
+              <text v-if="s.isDefault" class="store-tag on">{{ $t('campusConfig.merchantStoreDefault') }}</text>
+              <text v-if="!s.enabled" class="store-tag off">{{ $t('campusConfig.merchantStoreDisabled') }}</text>
+            </view>
+            <text class="store-sub">{{ s.address || '-' }} · {{ s.lat }},{{ s.lng }}</text>
+            <text v-if="s.phone" class="store-sub">{{ s.phone }}</text>
+          </view>
+          <view class="store-ops">
+            <text class="store-op" @tap.stop="editStore(card, s)">{{ $t('campusConfig.merchantStoreEdit') }}</text>
+            <text v-if="!s.isDefault" class="store-op" @tap.stop="setDefaultStore(card, s)">{{ $t('campusConfig.merchantStoreSetDefault') }}</text>
+            <text class="store-op" @tap.stop="toggleStore(card, s)">{{ s.enabled ? $t('campusConfig.merchantStoreDisabled') : $t('campusConfig.merchantStoreEnabled') }}</text>
+            <text class="store-op danger" @tap.stop="deleteStore(card, s)">{{ $t('campusConfig.merchantStoreDelete') }}</text>
+          </view>
+        </view>
+        <view v-if="editingStoreKey === storeKey(card, storeForm.id || null)" class="store-edit">
+          <view class="cell">
+            <text class="lbl">{{ $t('campusConfig.merchantStoreName') }}</text>
+            <input v-model="storeForm.name" :placeholder="$t('campusConfig.phText')" />
+          </view>
+          <view class="cell col">
+            <text class="lbl">{{ $t('campusConfig.merchantStoreAddress') }}</text>
+            <AddressField v-model="storeForm.address" />
+          </view>
+          <view class="cell">
+            <text class="lbl">{{ $t('campusConfig.merchantStorePhone') }}</text>
+            <input v-model="storeForm.phone" :placeholder="$t('campusConfig.phText')" />
+          </view>
+          <view class="cell">
+            <text class="lbl">{{ $t('campusConfig.pointLat') }}</text>
+            <input v-model="storeForm.lat" type="digit" :placeholder="$t('campusConfig.phCoord')" />
+          </view>
+          <view class="cell">
+            <text class="lbl">{{ $t('campusConfig.pointLng') }}</text>
+            <input v-model="storeForm.lng" type="digit" :placeholder="$t('campusConfig.phCoord')" />
+          </view>
+          <view class="store-edit-actions">
+            <text class="store-op on" @tap.stop="saveStore(card)">{{ $t('campusConfig.merchantStoreSave') }}</text>
+            <text class="store-op" @tap.stop="cancelStore">{{ $t('campusConfig.merchantStoreCancel') }}</text>
+          </view>
+        </view>
+        <view v-else class="point-add" @tap.stop="editStore(card, null)">+ {{ $t('campusConfig.merchantStoreAdd') }}</view>
         <view class="sec-t">{{ $t('campusConfig.platformSection') }}</view>
         <view class="platform-tip">{{ $t('campusConfig.platformTip') }}</view>
         <view class="cell">
@@ -690,6 +776,10 @@ import { onMounted, ref, reactive, computed } from 'vue';
 import {
   campusStoreConfigs,
   campusUpdateStoreConfig,
+  campusMerchantStores,
+  campusCreateMerchantStore,
+  campusUpdateMerchantStore,
+  campusDeleteMerchantStore,
   campusEnsureDefaultShippingProfile,
   campusDynamicPricingPreview,
   campusConfig as fetchCampusConfig,
@@ -698,6 +788,8 @@ import {
   campusCreateSlot,
   campusUpdateSlot,
   type CampusStoreConfig,
+  type CampusMerchantStoreRow,
+  type CampusMerchantStoreInput,
   type CampusDynamicPricingPreview,
   type CampusPricingBreakdownItem,
   type CampusDeliverySlot,
@@ -918,6 +1010,134 @@ const savingId = ref<string>('');
 const ensuringId = ref<string>('');
 const preview = ref<CampusDynamicPricingPreview | null>(null);
 
+// ===== 商户取货店铺坐标（多商户，p48）=====
+interface StoreForm {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  lat: string;
+  lng: string;
+}
+const editingStoreKey = ref('');
+const storeSaving = ref(false);
+const storeForm = reactive<StoreForm>({ id: '', name: '', address: '', phone: '', lat: '', lng: '' });
+
+function storeKey(card: Card, storeId: string | null): string {
+  return `${card.channelId}:${storeId ?? 'new'}`;
+}
+
+function resetStoreForm() {
+  storeForm.id = '';
+  storeForm.name = '';
+  storeForm.address = '';
+  storeForm.phone = '';
+  storeForm.lat = '';
+  storeForm.lng = '';
+}
+
+function editStore(card: Card, store: CampusMerchantStoreRow | null) {
+  editingStoreKey.value = storeKey(card, store?.id ?? null);
+  storeForm.id = store?.id ?? '';
+  storeForm.name = store?.name ?? '';
+  storeForm.address = store?.address ?? '';
+  storeForm.phone = store?.phone ?? '';
+  storeForm.lat = store?.lat != null ? String(store.lat) : '';
+  storeForm.lng = store?.lng != null ? String(store.lng) : '';
+}
+
+function cancelStore() {
+  editingStoreKey.value = '';
+  resetStoreForm();
+}
+
+async function reloadStores(card: Card) {
+  card.stores = await campusMerchantStores(card.channelId);
+}
+
+async function saveStore(card: Card) {
+  if (storeSaving.value) return;
+  if (!storeForm.name.trim()) {
+    uni.showToast({ title: locale.t('campusConfig.merchantStoreNameRequired'), icon: 'none' });
+    return;
+  }
+  const lat = Number(storeForm.lat);
+  const lng = Number(storeForm.lng);
+  if (
+    !storeForm.lat.trim() || !storeForm.lng.trim()
+    || !Number.isFinite(lat) || Math.abs(lat) > 90
+    || !Number.isFinite(lng) || Math.abs(lng) > 180
+  ) {
+    uni.showToast({ title: locale.t('campusConfig.merchantStoreCoordRequired'), icon: 'none' });
+    return;
+  }
+  const input: CampusMerchantStoreInput = {
+    name: storeForm.name.trim(),
+    address: storeForm.address.trim() || null,
+    phone: storeForm.phone.trim() || null,
+    lat,
+    lng,
+  };
+  storeSaving.value = true;
+  try {
+    if (storeForm.id) {
+      await campusUpdateMerchantStore(card.channelId, storeForm.id, input);
+    } else {
+      await campusCreateMerchantStore(card.channelId, input);
+    }
+    cancelStore();
+    await reloadStores(card);
+    uni.showToast({ title: locale.t('campusConfig.merchantStoreSaved'), icon: 'none' });
+  } catch (err: any) {
+    uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusConfig.saveFailed')), icon: 'none' });
+  } finally {
+    storeSaving.value = false;
+  }
+}
+
+async function setDefaultStore(card: Card, store: CampusMerchantStoreRow) {
+  if (storeSaving.value) return;
+  storeSaving.value = true;
+  try {
+    await campusUpdateMerchantStore(card.channelId, store.id, { isDefault: true });
+    await reloadStores(card);
+  } catch (err: any) {
+    uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusConfig.saveFailed')), icon: 'none' });
+  } finally {
+    storeSaving.value = false;
+  }
+}
+
+async function toggleStore(card: Card, store: CampusMerchantStoreRow) {
+  if (storeSaving.value) return;
+  storeSaving.value = true;
+  try {
+    await campusUpdateMerchantStore(card.channelId, store.id, { enabled: !store.enabled });
+    await reloadStores(card);
+  } catch (err: any) {
+    uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusConfig.saveFailed')), icon: 'none' });
+  } finally {
+    storeSaving.value = false;
+  }
+}
+
+function deleteStore(card: Card, store: CampusMerchantStoreRow) {
+  uni.showModal({
+    title: locale.t('campusConfig.merchantStoreDelete'),
+    content: locale.t('campusConfig.merchantStoreDeleteConfirm'),
+    success: async (r) => {
+      if (!r.confirm) return;
+      try {
+        await campusDeleteMerchantStore(card.channelId, store.id);
+        await reloadStores(card);
+        uni.showToast({ title: locale.t('campusConfig.merchantStoreDeleted'), icon: 'none' });
+      } catch (err: any) {
+        uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusConfig.saveFailed')), icon: 'none' });
+      }
+    },
+  });
+}
+
 // ===== 履约参数（当前登录渠道）+ 时段容量 =====
 interface OpsForm {
   commission: string;
@@ -934,6 +1154,12 @@ interface OpsForm {
   timeoutGrace: string;
   timeoutWindow: string;
   timeoutCoupon: string;
+  // P3-1 骑手动态激励：高峰时段奖（元/单）+ 预约兑现奖（元/单）+ 当日冲单档位
+  incentiveOn: boolean;
+  peakBonus: string;
+  peakWindows: Array<{ start: string; end: string }>;
+  reserveBonus: string;
+  tiers: Array<{ minOrders: string; bonusYuan: string }>;
 }
 const ops = ref<OpsForm | null>(null);
 const opsOpen = ref(true);
@@ -962,6 +1188,7 @@ async function loadOps() {
       timeoutGrace: String(c.timeoutGraceMinutes ?? 10),
       timeoutWindow: String(c.timeoutCompensationWindowHours ?? 24),
       timeoutCoupon: c.timeoutCompensationCouponTemplateId ?? '',
+      ...parseIncentiveForm(c.riderIncentive),
     };
     slots.value = await fetchCampusSlots();
   } catch {
@@ -981,6 +1208,98 @@ function intOr(raw: string, def: number): number | null {
   if (t === '') return def;
   const n = Number(t);
   return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+/** 骑手动态激励（P3-1）：后台下发 JSON → 表单态（坏数据按未配置处理，元输入） */
+function parseIncentiveForm(raw: string | null | undefined): Pick<OpsForm, 'incentiveOn' | 'peakBonus' | 'peakWindows' | 'reserveBonus' | 'tiers'> {
+  const empty = { incentiveOn: false, peakBonus: '', peakWindows: [], reserveBonus: '', tiers: [] };
+  if (!raw) return empty;
+  try {
+    const c = JSON.parse(raw);
+    if (!c || typeof c !== 'object') return empty;
+    const windows = Array.isArray(c.peak?.windows)
+      ? c.peak.windows
+          .filter((w: any) => w && w.start && w.end)
+          .map((w: any) => ({ start: String(w.start), end: String(w.end) }))
+      : [];
+    const tiers = Array.isArray(c.dailyTiers)
+      ? c.dailyTiers
+          .filter((t: any) => t && Number(t.minOrders) > 0)
+          .map((t: any) => ({ minOrders: String(t.minOrders), bonusYuan: fenToYuan(Number(t.bonus) || 0) }))
+      : [];
+    const peakFen = Number(c.peak?.bonusPerOrder) || 0;
+    const reserveFen = Number(c.reservation?.bonusPerOrder) || 0;
+    return {
+      incentiveOn: !!c.enabled,
+      peakBonus: peakFen > 0 ? fenToYuan(peakFen) : '',
+      peakWindows: windows,
+      reserveBonus: reserveFen > 0 ? fenToYuan(reserveFen) : '',
+      tiers,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function addPeakWindow() {
+  if (!ops.value || ops.value.peakWindows.length >= 5) return;
+  ops.value.peakWindows.push({ start: '', end: '' });
+}
+
+function removePeakWindow(index: number) {
+  ops.value?.peakWindows.splice(index, 1);
+}
+
+function addIncentiveTier() {
+  if (!ops.value || ops.value.tiers.length >= 5) return;
+  ops.value.tiers.push({ minOrders: '', bonusYuan: '' });
+}
+
+function removeIncentiveTier(index: number) {
+  ops.value?.tiers.splice(index, 1);
+}
+
+/** 表单 → 配置 JSON：关闭提交 null；金额元转分；时间段/档位非法返回 error（不提交） */
+function buildIncentive(f: OpsForm): { json: string | null; error?: string } {
+  if (!f.incentiveOn) return { json: null };
+  const money = (raw: string): number | null => (raw.trim() === '' ? 0 : yuanToFen(raw));
+  const peakBonus = money(f.peakBonus);
+  const reserveBonus = money(f.reserveBonus);
+  if (peakBonus == null || reserveBonus == null) return { json: null, error: locale.t('campusConfig.incentiveBadAmount') };
+
+  const windows: Array<{ start: string; end: string }> = [];
+  for (const w of f.peakWindows) {
+    if (w.start.trim() === '' && w.end.trim() === '') continue;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(w.start.trim()) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(w.end.trim())) {
+      return { json: null, error: locale.t('campusConfig.incentiveBadTime') };
+    }
+    if (w.start.trim() === w.end.trim()) return { json: null, error: locale.t('campusConfig.incentiveBadTime') };
+    windows.push({ start: w.start.trim(), end: w.end.trim() });
+  }
+
+  const tiers: Array<{ minOrders: number; bonus: number }> = [];
+  const seen = new Set<number>();
+  for (const t of f.tiers) {
+    if (t.minOrders.trim() === '' && t.bonusYuan.trim() === '') continue;
+    const minOrders = Number(t.minOrders.trim());
+    const bonus = t.bonusYuan.trim() === '' ? 0 : yuanToFen(t.bonusYuan);
+    if (!Number.isInteger(minOrders) || minOrders < 1 || minOrders > 200 || bonus == null) {
+      return { json: null, error: locale.t('campusConfig.incentiveBadTier') };
+    }
+    if (seen.has(minOrders)) return { json: null, error: locale.t('campusConfig.incentiveBadTier') };
+    seen.add(minOrders);
+    tiers.push({ minOrders, bonus });
+  }
+  tiers.sort((a, b) => a.minOrders - b.minOrders);
+
+  return {
+    json: JSON.stringify({
+      enabled: true,
+      peak: { windows, bonusPerOrder: peakBonus },
+      reservation: { bonusPerOrder: reserveBonus },
+      dailyTiers: tiers,
+    }),
+  };
 }
 
 async function saveOps() {
@@ -1018,6 +1337,12 @@ async function saveOps() {
     uni.showToast({ title: locale.t('campusConfig.timeoutCouponRequired'), icon: 'none' });
     return;
   }
+  // 骑手动态激励（P3-1）：元 → 分并校验时间/档位，非法直接拦下
+  const incentive = buildIncentive(f);
+  if (incentive.error) {
+    uni.showToast({ title: incentive.error, icon: 'none' });
+    return;
+  }
   opsSaving.value = true;
   try {
     const saved = await campusUpdateConfig({
@@ -1035,6 +1360,7 @@ async function saveOps() {
       timeoutGraceMinutes: grace,
       timeoutCompensationWindowHours: windowH,
       timeoutCompensationCouponTemplateId: f.timeoutCoupon.trim() || null,
+      riderIncentive: incentive.json,
     });
     ops.value = {
       ...f,
@@ -1052,6 +1378,7 @@ async function saveOps() {
       timeoutGrace: String(saved.timeoutGraceMinutes),
       timeoutWindow: String(saved.timeoutCompensationWindowHours ?? 24),
       timeoutCoupon: saved.timeoutCompensationCouponTemplateId ?? '',
+      ...parseIncentiveForm(saved.riderIncentive),
     };
     uni.showToast({ title: locale.t('campusConfig.saved'), icon: 'success' });
   } catch (err: any) {
@@ -1876,6 +2203,22 @@ async function ensureProfile(card: Card) {
         &.off { color: $wa-muted; } } }
   }
   .platform-tip { font-size: 22rpx; color: $wa-muted; padding: 4rpx 0 12rpx; }
+  .store-row { padding: 16rpx 0; border-bottom: 1rpx solid $wa-rule; }
+  .store-main { display: flex; flex-direction: column; gap: 6rpx; }
+  .store-title { display: flex; align-items: center; gap: 12rpx; }
+  .store-name { font-size: 27rpx; color: $wa-ink; font-weight: 600; }
+  .store-tag { font-size: 20rpx; color: $wa-muted; border: 1rpx solid $wa-rule; border-radius: 20rpx; padding: 2rpx 12rpx;
+    &.on { color: #fff; background: $wa-accent; border-color: $wa-accent; }
+    &.off { color: $wa-danger; border-color: $wa-danger; }
+  }
+  .store-sub { font-size: 22rpx; color: $wa-muted; }
+  .store-ops { display: flex; flex-wrap: wrap; gap: 20rpx; padding-top: 10rpx; }
+  .store-op { font-size: 22rpx; color: $wa-accent;
+    &.danger { color: $wa-danger; }
+    &.on { color: $wa-accent; font-weight: 600; }
+  }
+  .store-edit { padding: 8rpx 0 4rpx; border-bottom: 1rpx solid $wa-rule; }
+  .store-edit-actions { display: flex; gap: 28rpx; padding: 12rpx 0 16rpx; }
   // 隐私号服务商常驻说明：mask 仅脱敏不可拨，避免运营误以为所有模式都能打通
   .privacy-hint { display: block; font-size: 22rpx; color: $wa-muted; line-height: 1.5; padding: 4rpx 0 8rpx; }
   // 隐私号服务商降级提示：配置值与实际生效值不一致（外部号池未接入）

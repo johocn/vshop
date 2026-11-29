@@ -28,6 +28,8 @@ export interface CampusStoreConfig {
   channelId: string;
   channelName: string;
   channelToken: string;
+  /** 商户取货店铺坐标（多商户，p48）：空数组=未建店，下单回退渠道门店坐标 */
+  stores: CampusMerchantStoreRow[];
   routesEnabled: string[];
   routeFirstLeg: CampusRouteCarrier[];
   handoverPoints: CampusHandoverPoint[];
@@ -179,7 +181,75 @@ export interface CampusStoreConfigInput {
 }
 
 const FIELDS =
-  'channelId channelName channelToken routesEnabled routeFirstLeg { route carrier } handoverPoints { route name address phone lat lng isDefault } providerShopNo { provider shopNo } merchantAcceptMinutes externalPushTimeoutMinutes externalFallbackMinutes storeLat storeLng deliveryMinutes minOrderAmount deliveryFee storeAddress storePhone storeNotice errandBaseFee thirdPartyBaseFee freeShippingThreshold deliveryFeeTiers notifyTemplateAccepted notifyTemplateRiderAssigned notifyTemplateCookingDone notifyTemplateDelivered notifyTemplateExceptionHandled notifyTemplateOrderPlaced notifyTemplatePaymentPending notifyTemplateCancelled notifyTemplateAfterSales notifyTemplateAddressChanged h5BaseUrl printMode printProvider printAccount printDeviceSn printDeviceKey printCopies timeoutCompensationEnabled timeoutGraceMinutes timeoutCompensationWindowHours timeoutCompensationCouponTemplateId dynamicPricing privacyNumberEnabled privacyNumberProvider privacyNumberTtlMinutes privacyNumberPrefix foodLicenseNo foodLicenseImage foodLicenseExpiry foodSafetyGrade foodSafetyCommitmentImage kitchenLiveUrl kitchenLiveEnabled packingFeeEnabled packingFeeMode packingFeeAmount packingFeeCap packingFeeLabel mpAppId mpCategory mpVersion mpListingStatus mpPrivacyUrl mpReviewNote mpReady mpMissing voiceSearchProvider imageSearchProvider';
+  'channelId channelName channelToken stores { id channelId name address phone lat lng isDefault enabled } routesEnabled routeFirstLeg { route carrier } handoverPoints { route name address phone lat lng isDefault } providerShopNo { provider shopNo } merchantAcceptMinutes externalPushTimeoutMinutes externalFallbackMinutes storeLat storeLng deliveryMinutes minOrderAmount deliveryFee storeAddress storePhone storeNotice errandBaseFee thirdPartyBaseFee freeShippingThreshold deliveryFeeTiers notifyTemplateAccepted notifyTemplateRiderAssigned notifyTemplateCookingDone notifyTemplateDelivered notifyTemplateExceptionHandled notifyTemplateOrderPlaced notifyTemplatePaymentPending notifyTemplateCancelled notifyTemplateAfterSales notifyTemplateAddressChanged h5BaseUrl printMode printProvider printAccount printDeviceSn printDeviceKey printCopies timeoutCompensationEnabled timeoutGraceMinutes timeoutCompensationWindowHours timeoutCompensationCouponTemplateId dynamicPricing privacyNumberEnabled privacyNumberProvider privacyNumberTtlMinutes privacyNumberPrefix foodLicenseNo foodLicenseImage foodLicenseExpiry foodSafetyGrade foodSafetyCommitmentImage kitchenLiveUrl kitchenLiveEnabled packingFeeEnabled packingFeeMode packingFeeAmount packingFeeCap packingFeeLabel mpAppId mpCategory mpVersion mpListingStatus mpPrivacyUrl mpReviewNote mpReady mpMissing voiceSearchProvider imageSearchProvider';
+
+/** 商户取货店铺坐标（多商户，p48） */
+export interface CampusMerchantStoreRow {
+  id: string;
+  channelId: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  isDefault: boolean;
+  enabled: boolean;
+}
+
+export interface CampusMerchantStoreInput {
+  name?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  isDefault?: boolean | null;
+  enabled?: boolean | null;
+}
+
+const STORE_FIELDS = 'id channelId name address phone lat lng isDefault enabled';
+
+export async function campusMerchantStores(channelId: string): Promise<CampusMerchantStoreRow[]> {
+  const res = await getAdminClient().request<{ campusMerchantStores: CampusMerchantStoreRow[] }>(
+    `query ($channelId: ID!) { campusMerchantStores(channelId: $channelId) { ${STORE_FIELDS} } }`,
+    { channelId },
+  );
+  return res.campusMerchantStores;
+}
+
+export async function campusCreateMerchantStore(
+  channelId: string,
+  input: CampusMerchantStoreInput,
+): Promise<CampusMerchantStoreRow> {
+  const res = await getAdminClient().request<{ campusCreateMerchantStore: CampusMerchantStoreRow }>(
+    `mutation ($channelId: ID!, $input: CampusMerchantStoreInput!) {
+      campusCreateMerchantStore(channelId: $channelId, input: $input) { ${STORE_FIELDS} }
+    }`,
+    { channelId, input },
+  );
+  return res.campusCreateMerchantStore;
+}
+
+export async function campusUpdateMerchantStore(
+  channelId: string,
+  id: string,
+  input: CampusMerchantStoreInput,
+): Promise<CampusMerchantStoreRow> {
+  const res = await getAdminClient().request<{ campusUpdateMerchantStore: CampusMerchantStoreRow }>(
+    `mutation ($channelId: ID!, $id: ID!, $input: CampusMerchantStoreInput!) {
+      campusUpdateMerchantStore(channelId: $channelId, id: $id, input: $input) { ${STORE_FIELDS} }
+    }`,
+    { channelId, id, input },
+  );
+  return res.campusUpdateMerchantStore;
+}
+
+export async function campusDeleteMerchantStore(channelId: string, id: string): Promise<boolean> {
+  const res = await getAdminClient().request<{ campusDeleteMerchantStore: boolean }>(
+    `mutation ($channelId: ID!, $id: ID!) { campusDeleteMerchantStore(channelId: $channelId, id: $id) }`,
+    { channelId, id },
+  );
+  return res.campusDeleteMerchantStore;
+}
 
 export async function campusStoreConfigs(): Promise<CampusStoreConfig[]> {
   const res = await getAdminClient().request<{ campusStoreConfigs: CampusStoreConfig[] }>(
@@ -560,6 +630,15 @@ export async function campusMerchantCookingDone(orderId: string): Promise<boolea
     { orderId },
   );
   return res.campusMerchantCookingDone.ok;
+}
+
+/** 商户无法自送（R1）：第一段转邻达帮骑手，出餐后进入自营池等骑手接单 */
+export async function campusMerchantRequestOwned(orderId: string): Promise<boolean> {
+  const res = await getAdminClient().request<{ campusMerchantRequestOwned: { ok: boolean } }>(
+    `mutation ($orderId: ID!) { campusMerchantRequestOwned(orderId: $orderId) { ok } }`,
+    { orderId },
+  );
+  return res.campusMerchantRequestOwned.ok;
 }
 
 /** 批量操作失败明细（§73）：失败单跳过、不影响已成功单 */
@@ -2826,20 +2905,24 @@ export async function campusMerchantPickupOwned(orderId: string): Promise<boolea
   return res.campusMerchantPickupOwned.ok;
 }
 
-/** R1：商户把餐送到校园交接点（之后传信者接力） */
-export async function campusMerchantMarkHandoverArrived(orderId: string): Promise<boolean> {
+/** R1：商户把餐送到校园交接点（之后传信者接力）；photos 为送达证据（必填） */
+export async function campusMerchantMarkHandoverArrived(orderId: string, photos: string[]): Promise<boolean> {
   const res = await getAdminClient().request<{ campusMerchantMarkHandoverArrived: { ok: boolean } }>(
-    `mutation ($orderId: ID!) { campusMerchantMarkHandoverArrived(orderId: $orderId) { ok } }`,
-    { orderId },
+    `mutation ($orderId: ID!, $photos: [String!]) {
+      campusMerchantMarkHandoverArrived(orderId: $orderId, photos: $photos) { ok }
+    }`,
+    { orderId, photos },
   );
   return res.campusMerchantMarkHandoverArrived.ok;
 }
 
-/** 自营快递送达：R1/R2 到交接点，R3 到学生 */
-export async function campusMerchantMarkOwnedArrived(orderId: string): Promise<boolean> {
+/** 自营快递送达：R1/R2 到交接点，R3 到学生；photos 为送达证据（必填） */
+export async function campusMerchantMarkOwnedArrived(orderId: string, photos: string[]): Promise<boolean> {
   const res = await getAdminClient().request<{ campusMerchantMarkOwnedArrived: { ok: boolean } }>(
-    `mutation ($orderId: ID!) { campusMerchantMarkOwnedArrived(orderId: $orderId) { ok } }`,
-    { orderId },
+    `mutation ($orderId: ID!, $photos: [String!]) {
+      campusMerchantMarkOwnedArrived(orderId: $orderId, photos: $photos) { ok }
+    }`,
+    { orderId, photos },
   );
   return res.campusMerchantMarkOwnedArrived.ok;
 }
@@ -2953,6 +3036,86 @@ export async function campusDeliveryStats(range: string): Promise<CampusDelivery
     { range },
   );
   return res.campusDeliveryStats;
+}
+
+// ===== R1 接力专项看板 + 驻点排班（P2-3 / P2-4，CampusViewDispatch 权限）=====
+
+export interface CampusRelayStats {
+  range: string;
+  windowStart: string;
+  kpis: {
+    relayOrders: number;
+    leg1OnTimeRate: number;
+    handoverWaitP50: number;
+    handoverWaitP95: number;
+    leg2OnTimeRate: number;
+    reserveCoverage: number;
+    reserveFulfillRate: number;
+    lostRate: number;
+    avgRelayCostFen: number;
+  };
+  lateBreakdown: { leg1Late: number; handoverWait: number; leg2Late: number; none: number };
+  byPoint: Array<{
+    handoverPoint: string;
+    orders: number;
+    leg1OnTimeRate: number;
+    handoverWaitP50: number;
+    handoverWaitP95: number;
+    leg2OnTimeRate: number;
+    lostRate: number;
+  }>;
+  byHour: Array<{ hour: number; orders: number; handoverWaitP50: number }>;
+}
+
+export async function campusRelayStats(range: string): Promise<CampusRelayStats> {
+  const res = await getAdminClient().request<{ campusRelayStats: CampusRelayStats }>(
+    `query ($range: String) { campusRelayStats(range: $range) {
+      range windowStart
+      kpis { relayOrders leg1OnTimeRate handoverWaitP50 handoverWaitP95 leg2OnTimeRate
+        reserveCoverage reserveFulfillRate lostRate avgRelayCostFen }
+      lateBreakdown { leg1Late handoverWait leg2Late none }
+      byPoint { handoverPoint orders leg1OnTimeRate handoverWaitP50 handoverWaitP95 leg2OnTimeRate lostRate }
+      byHour { hour orders handoverWaitP50 }
+    } }`,
+    { range },
+  );
+  return res.campusRelayStats;
+}
+
+export interface CampusRelayStaffingPlan {
+  targetDate: string;
+  weekday: number;
+  weeks: number;
+  capacityPerRiderHour: number;
+  totalGap: number;
+  rows: Array<{
+    handoverPoint: string;
+    hour: number;
+    avgOrders: number;
+    suggestedRiders: number;
+    taggedRiders: number;
+    gap: number;
+  }>;
+  gaps: Array<{
+    handoverPoint: string;
+    peakHour: number;
+    suggestedRiders: number;
+    taggedRiders: number;
+    maxGap: number;
+  }>;
+}
+
+/** 驻点排班建议：date 缺省=明天（YYYY-MM-DD） */
+export async function campusRelayStaffingPlan(date?: string): Promise<CampusRelayStaffingPlan> {
+  const res = await getAdminClient().request<{ campusRelayStaffingPlan: CampusRelayStaffingPlan }>(
+    `query ($date: String) { campusRelayStaffingPlan(date: $date) {
+      targetDate weekday weeks capacityPerRiderHour totalGap
+      rows { handoverPoint hour avgOrders suggestedRiders taggedRiders gap }
+      gaps { handoverPoint peakHour suggestedRiders taggedRiders maxGap }
+    } }`,
+    { date },
+  );
+  return res.campusRelayStaffingPlan;
 }
 
 // ===== 经营分析（CampusViewDispatch 权限，跨店铺聚合）=====
@@ -3148,6 +3311,8 @@ export interface CampusFulfillmentConfigData {
   shiftCheckEnabled: boolean;
   /** 自动拉黑阈值：近 30 天顾客主动取消达到该次数自动拉黑（0=关闭） */
   blacklistAutoCancelCount: number;
+  /** 骑手动态激励（P3-1）JSON 字符串，null=关闭 */
+  riderIncentive: string | null;
 }
 
 export interface CampusFulfillmentConfigPatch {
@@ -3166,10 +3331,12 @@ export interface CampusFulfillmentConfigPatch {
   timeoutCompensationCouponTemplateId?: string | null;
   shiftCheckEnabled?: boolean;
   blacklistAutoCancelCount?: number;
+  /** 骑手动态激励（P3-1）JSON 字符串，null=关闭 */
+  riderIncentive?: string | null;
 }
 
 const CONFIG_FIELDS =
-  'id channelId routesEnabled riderCommissionRate autoAssignMinutes paused autoRefundMinutes inProgressSlaMinutes compensationCouponTemplateId merchantConfirmEnabled merchantAutoOpenMinutes freeShippingThreshold timeoutCompensationEnabled timeoutGraceMinutes timeoutCompensationWindowHours timeoutCompensationCouponTemplateId shiftCheckEnabled blacklistAutoCancelCount';
+  'id channelId routesEnabled riderCommissionRate autoAssignMinutes paused autoRefundMinutes inProgressSlaMinutes compensationCouponTemplateId merchantConfirmEnabled merchantAutoOpenMinutes freeShippingThreshold timeoutCompensationEnabled timeoutGraceMinutes timeoutCompensationWindowHours timeoutCompensationCouponTemplateId shiftCheckEnabled blacklistAutoCancelCount riderIncentive';
 
 export async function campusConfig(): Promise<CampusFulfillmentConfigData> {
   const res = await getAdminClient().request<{ campusConfig: CampusFulfillmentConfigData }>(
