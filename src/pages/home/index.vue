@@ -4,9 +4,11 @@
     <PlatformHome v-if="platformMode" />
     <template v-else>
       <TenantBar v-if="tenantStore.showTenantSwitch" />
-      <!-- 未开启店铺切换器时，仍保留返回邻达帮平台首页的入口 -->
-      <view v-else class="home-back-strip" @click="tenantStore.goPlatformHome()">
-        <text class="home-back-strip__pill">‹ {{ t('category.platformBrand') }}</text>
+      <!-- 未开启店铺切换器时，仍保留返回邻达帮平台首页的入口，并展示当前租户名称 -->
+      <view v-else class="home-back-strip">
+        <text class="home-back-strip__pill" @click="tenantStore.goPlatformHome()">‹ {{ t('category.platformBrand') }}</text>
+        <text class="home-back-strip__name">{{ channelName }}</text>
+        <view class="home-back-strip__spacer" />
       </view>
       <!-- #ifdef H5 -->
       <view v-if="hasTakeawayTenants" class="takeaway-entry" @click="goTakeaway">
@@ -111,6 +113,9 @@ onReachBottom(() => uni.$emit('home-reach-bottom'));
 }
 
 .home-back-strip {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
     padding: 16rpx 24rpx 0;
     background: #fff;
 
@@ -121,6 +126,20 @@ onReachBottom(() => uni.$emit('home-reach-bottom'));
         background: #fff3e8;
         border-radius: 999rpx;
         padding: 6rpx 18rpx;
+        flex: none;
+    }
+
+    &__name {
+        flex: 1;
+        text-align: center;
+        font-size: 30rpx;
+        font-weight: 600;
+        color: $text-color;
+    }
+
+    &__spacer {
+        width: 110rpx;
+        flex: none;
     }
 }
 </style>
