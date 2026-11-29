@@ -40,7 +40,7 @@
             v-model="d.priceYuan"
             type="digit"
             placeholder="0.00"
-            @blur="syncBaseToSkus"
+            @blur="syncBaseField('priceCents')"
           />
         </view>
         <view class="cell">
@@ -49,7 +49,7 @@
             v-model="d.listPriceYuan"
             type="digit"
             placeholder="0.00"
-            @blur="syncBaseToSkus"
+            @blur="syncBaseField('listPriceCents')"
           />
         </view>
         <view class="cell">
@@ -58,12 +58,12 @@
             v-model="d.costYuan"
             type="digit"
             placeholder="0.00"
-            @blur="syncBaseToSkus"
+            @blur="syncBaseField('costPrice')"
           />
         </view>
         <view class="cell">
           <text class="lbl">{{ locale.t('productForm.stock') }}</text>
-          <input v-model="d.stock" type="number" placeholder="0" @blur="syncBaseToSkus" />
+          <input v-model="d.stock" type="number" placeholder="0" @blur="syncBaseField('stock')" />
         </view>
       </view>
 
@@ -173,6 +173,8 @@ import {
   defaultVariantMatrix,
   batchFillFromBase,
   inheritBaseIfUnset,
+  applyManualClears,
+  syncFieldFromBase,
   type BrandMarketingState,
   type VariantMatrixState,
 } from '../composables/useVariantMatrix';
@@ -428,16 +430,23 @@ function baseYuanFromVariants(pick: (cf: any) => number | null | undefined): num
   return typeof raw === 'number' ? Math.round(raw / 100) : 0;
 }
 
-// 基本信息「价格/划线价/成本价/库存」失焦时，将当前基准值（元→分）联动到全部变体 SKU；
-// 已手动改过的「字段」（_manual[field]）不覆盖，未改过的字段照常同步（按字段锁定）
-function syncBaseToSkus() {
-  const base = {
-    priceCents: Math.round((Number(d.priceYuan) || 0) * 100),
-    stock: Math.round(Number(d.stock) || 0),
-    listPriceCents: Math.round((Number(d.listPriceYuan) || 0) * 100),
-    costPrice: Math.round((Number(d.costYuan) || 0) * 100),
+// 基础信息 → 变体矩阵：只同步「实际变动的那一个字段」，不再四值全量下发，
+// 避免改库存/价格时连带覆盖各变体已有的差异化划线价、成本价（P1）。
+// 字段在变体行内被手动改过（_manual[field]）则跳过，保存时仍以变体为准。
+function syncBaseField(field: 'priceCents' | 'stock' | 'listPriceCents' | 'costPrice') {
+  const raw =
+    field === 'priceCents'
+      ? d.priceYuan
+      : field === 'listPriceCents'
+        ? d.listPriceYuan
+        : field === 'costPrice'
+          ? d.costYuan
+          : d.stock;
+  const value = field === 'stock' ? Math.round(Number(raw) || 0) : Math.round((Number(raw) || 0) * 100);
+  variantMatrix.value = {
+    ...variantMatrix.value,
+    skus: syncFieldFromBase(variantMatrix.value.skus, field, value),
   };
-  variantMatrix.value = { ...variantMatrix.value, skus: batchFillFromBase(variantMatrix.value.skus, base) };
 }
 
 // 基础信息四值 → 供规格变体 Tab 重建矩阵时自动代入（元→分）
@@ -448,12 +457,11 @@ const baseFill = computed(() => ({
   costPrice: Math.round((Number(d.costYuan) || 0) * 100),
 }));
 
-// 基础信息四值变化即联动到变体矩阵（不依赖 blur 时序，覆盖「改动即填」场景）；
-// 已手动改过的字段（_manual[field]）不覆盖，未改过的字段照常同步
-watch(
-  () => [d.priceYuan, d.listPriceYuan, d.costYuan, d.stock],
-  syncBaseToSkus,
-);
+// 四个基础字段各自独立联动：只有被编辑的字段才下发到变体行（按字段锁定，手动改过的字段不覆盖）
+watch(() => d.priceYuan, () => syncBaseField('priceCents'));
+watch(() => d.listPriceYuan, () => syncBaseField('listPriceCents'));
+watch(() => d.costYuan, () => syncBaseField('costPrice'));
+watch(() => d.stock, () => syncBaseField('stock'));
 
 function submit() {
   if (!d.name) return uni.showToast({ title: locale.t('productForm.nameRequiredToast'), icon: 'none' });
@@ -482,7 +490,7 @@ function submit() {
     !(variantMatrix.value.groups || []).some((g) =>
       (g?.values || []).some((v) => String(v ?? '').trim() !== ''),
     );
-  // 元→分 口径与 syncBaseToSkus 一致；漏乘会直接把 200 元写成 200 分 → 保存后 C 端价格缩水 100 倍
+  // 元→分 口径与 syncBaseField 一致；漏乘会直接把 200 元写成 200 分 → 保存后 C 端价格缩水 100 倍
   const base = {
     priceCents: Math.round((Number(d.priceYuan) || 0) * 100),
     stock: Math.round(Number(d.stock) || 0),
@@ -494,6 +502,8 @@ function submit() {
   if (plain) skus = batchFillFromBase(skus, base);
   // 兜底：未手填的划线价/成本价用基础信息补齐，避免变体行未同步时保存丢失（变体行有值则优先）
   skus = inheritBaseIfUnset(skus, base);
+  // 行内手动清空的划线价/成本价转 0 提交，后端归一为 null 后才会真正清除已存值（P2）
+  skus = applyManualClears(skus);
   variantMatrix.value = { ...variantMatrix.value, skus };
   // 序列化提交前剔除内部标记 _manual，绝不写入 API/后端字段
   out.variantMatrix = JSON.parse(

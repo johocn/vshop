@@ -84,6 +84,19 @@ export function batchFillFromBase(
 }
 
 /**
+ * 基础信息单字段联动：只把「实际变动的那一个基础字段」下发到各行变体，
+ * 避免改库存/价格时连带覆盖已有变体的划线价、成本价等差异化值（P1）。
+ * 该字段在行内被手动改过（_manual[field]）则跳过。
+ */
+export function syncFieldFromBase(
+  skus: MatrixSku[],
+  field: 'priceCents' | 'stock' | 'listPriceCents' | 'costPrice',
+  value: number,
+): MatrixSku[] {
+  return skus.map((s) => (s._manual?.[field] ? s : { ...s, [field]: value }));
+}
+
+/**
  * 保存前兜底：变体行未手动编辑过、且没有填写值的可选字段（划线价/成本价），
  * 用基础信息值补齐，避免「基础信息填了划线价但变体行未同步 → 保存丢失」。
  * 变体行有值（含手填）时保持变体优先。
@@ -101,13 +114,28 @@ export function inheritBaseIfUnset(
   });
 }
 
+/**
+ * 行内「手动清空」划线价/成本价时转为 0 提交：
+ * 后端 normNum 会把 0 归一为 null 并写回，从而真正清除已存的划线价（P2）。
+ */
+export function applyManualClears(skus: MatrixSku[]): MatrixSku[] {
+  return skus.map((s) => {
+    const manual = s._manual || {};
+    const next: MatrixSku = { ...s };
+    if (manual.listPriceCents && next.listPriceCents == null) next.listPriceCents = 0;
+    if (manual.costPrice && next.costPrice == null) next.costPrice = 0;
+    return next;
+  });
+}
+
 export function batchFill(
   skus: MatrixSku[],
   field: 'priceCents' | 'stock' | 'listPriceCents',
   value: number,
 ): MatrixSku[] {
   const n = Number(value) || 0;
-  return skus.map((s) => ({ ...s, [field]: n }));
+  // 批量填充视为手动设定：标记该字段，后续基础信息联动不再覆盖（P3）
+  return skus.map((s) => ({ ...s, [field]: n, _manual: { ...(s._manual || {}), [field]: true } }));
 }
 
 // 重建矩阵时合并既有变体值 + 用基础信息填充新增组合行：

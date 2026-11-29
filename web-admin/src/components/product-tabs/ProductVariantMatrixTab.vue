@@ -103,7 +103,7 @@
               v-if="value.showListPrice"
               class="c-p"
               type="number"
-              :value="String(s.listPriceCents ?? '')"
+              :value="s.listPriceCents ? String(s.listPriceCents) : ''"
               @input="onSkuField(si, 'listPriceCents', $event)"
             />
             <input class="c-s" type="number" :value="String(s.stock)" @input="onSkuField(si, 'stock', $event)" />
