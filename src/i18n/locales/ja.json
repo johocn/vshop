@@ -185,7 +185,9 @@
         "backToPlatform": "リンダバンホームに戻る",
         "allTenants": "すべてのテナント",
         "tenantCategories": "テナントカテゴリー",
-        "allTenantShops": "すべてのテナント · 店舗"
+        "allTenantShops": "すべてのテナント · 店舗",
+        "browseAll": "すべての商品を見る",
+        "browseAllSub": "この店舗の全商品"
     },
     "cart": {
         "title": "カート",

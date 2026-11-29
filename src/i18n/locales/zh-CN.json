@@ -185,7 +185,9 @@
         "backToPlatform": "返回邻达帮首页",
         "allTenants": "全部租户",
         "tenantCategories": "租户分类",
-        "allTenantShops": "全部租户 · 店铺"
+        "allTenantShops": "全部租户 · 店铺",
+        "browseAll": "浏览全部商品",
+        "browseAllSub": "查看本店全部商品"
     },
     "cart": {
         "title": "购物车",

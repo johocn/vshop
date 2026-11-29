@@ -184,7 +184,9 @@
         "backToPlatform": "返回鄰達幫首頁",
         "allTenants": "全部租戶",
         "tenantCategories": "租戶分類",
-        "allTenantShops": "全部租戶 · 店鋪"
+        "allTenantShops": "全部租戶 · 店鋪",
+        "browseAll": "瀏覽全部商品",
+        "browseAllSub": "查看本店全部商品"
     },
     "cart": {
         "title": "購物車",

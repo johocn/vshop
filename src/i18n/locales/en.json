@@ -185,7 +185,9 @@
         "backToPlatform": "Back to Lindabang home",
         "allTenants": "All tenants",
         "tenantCategories": "Tenant categories",
-        "allTenantShops": "All tenants · Shops"
+        "allTenantShops": "All tenants · Shops",
+        "browseAll": "Browse all products",
+        "browseAllSub": "See everything in this shop"
     },
     "cart": {
         "title": "Cart",

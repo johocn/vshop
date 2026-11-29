@@ -25,6 +25,8 @@
       <!-- #endif -->
       <!-- 店铺详情页推荐位：本店热销 + 同城同类好店（数据取自当前租户渠道自身） -->
       <ShopRecommend />
+      <!-- 首页只做推荐，全量商品统一走分类页 -->
+      <BrowseAllEntry />
     </template>
     <BackTop />
   </view>
@@ -52,6 +54,7 @@ import DefaultHome from '../../templates/default/pages/HomeContent.vue';
 import TenantBar from '../../components/TenantBar.vue';
 import BackTop from '../../components/BackTop.vue';
 import ShopRecommend from '../../components/ShopRecommend.vue';
+import BrowseAllEntry from '../../components/BrowseAllEntry.vue';
 import PlatformHome from '../../templates/platform/pages/PlatformHome.vue';
 
 const { t } = useI18n();

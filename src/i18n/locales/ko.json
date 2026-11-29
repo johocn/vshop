@@ -185,7 +185,9 @@
         "backToPlatform": "린다방 홈으로 돌아가기",
         "allTenants": "전체 테넌트",
         "tenantCategories": "테넌트 카테고리",
-        "allTenantShops": "전체 테넌트 · 매장"
+        "allTenantShops": "전체 테넌트 · 매장",
+        "browseAll": "전체 상품 보기",
+        "browseAllSub": "이 매장의 모든 상품"
     },
     "cart": {
         "title": "장바구니",
