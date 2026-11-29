@@ -1,29 +1,36 @@
 <template>
   <view v-if="tenants.length" class="tenant-bar">
-    <view class="tenant-bar__current" @click="togglePopup">
-      <text class="tenant-bar__name">{{ tenantName }}</text>
-      <text class="tenant-bar__icon">{{ showPopup ? '▲' : '▼' }}</text>
+    <view class="tenant-bar__current">
+      <view class="tenant-bar__back" @click="backToPlatform">‹ {{ t('category.platformBrand') }}</view>
+      <view class="tenant-bar__title" @click="togglePopup">
+        <text class="tenant-bar__name">{{ tenantName }}</text>
+        <text class="tenant-bar__icon">{{ showPopup ? '▲' : '▼' }}</text>
+      </view>
+      <view class="tenant-bar__spacer" />
     </view>
     <view v-if="showPopup" class="tenant-bar__popup">
       <view
-        v-for="t in tenants"
-        :key="t.code"
+        v-for="item in tenants"
+        :key="item.code"
         class="tenant-bar__option"
-        :class="{ active: t.code === tenantCode }"
-        @click="selectTenant(t.code)"
+        :class="{ active: item.code === tenantCode }"
+        @click="selectTenant(item.code)"
       >
-        <text>{{ t.name }}</text>
-        <text v-if="t.code === tenantCode" class="tenant-bar__check">✓</text>
+        <text>{{ item.name }}</text>
+        <text v-if="item.code === tenantCode" class="tenant-bar__check">✓</text>
       </view>
+      <view class="tenant-bar__exit" @click="backToPlatform">‹ {{ t('category.backToPlatform') }}</view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useTenantStore } from '../stores/tenant';
 import { resetClient } from '../api/client';
 
+const { t } = useI18n();
 const tenantStore = useTenantStore();
 const tenantName = computed(() => tenantStore.tenantName);
 const tenantCode = computed(() => tenantStore.tenantCode);
@@ -32,6 +39,12 @@ const showPopup = ref(false);
 
 function togglePopup() {
     showPopup.value = !showPopup.value;
+}
+
+/** 返回邻达帮平台首页 */
+function backToPlatform() {
+    showPopup.value = false;
+    tenantStore.goPlatformHome();
 }
 
 function selectTenant(code: string) {
@@ -67,8 +80,27 @@ function selectTenant(code: string) {
     &__current {
         display: flex;
         align-items: center;
-        justify-content: center;
+        justify-content: space-between;
+    }
+
+    &__back {
+        font-size: 22rpx;
+        color: $brand-color;
+        background: #fff3e8;
+        border-radius: 999rpx;
+        padding: 6rpx 18rpx;
+        flex: none;
+    }
+
+    &__title {
+        display: flex;
+        align-items: center;
         gap: 8rpx;
+    }
+
+    &__spacer {
+        width: 110rpx;
+        flex: none;
     }
 
     &__name {
@@ -116,6 +148,14 @@ function selectTenant(code: string) {
     &__check {
         color: $brand-color;
         font-weight: bold;
+    }
+
+    &__exit {
+        padding: 24rpx;
+        font-size: 26rpx;
+        color: $brand-color;
+        background: #fafafa;
+        border-top: 8rpx solid #f5f5f5;
     }
 }
 </style>

@@ -179,7 +179,12 @@
         "title": "分類",
         "all": "全部",
         "noSubCategories": "暫無子分類",
-        "noProducts": "暫無商品"
+        "noProducts": "暫無商品",
+        "platformBrand": "鄰達幫",
+        "backToPlatform": "返回鄰達幫首頁",
+        "allTenants": "全部租戶",
+        "tenantCategories": "租戶分類",
+        "allTenantShops": "全部租戶 · 店鋪"
     },
     "cart": {
         "title": "購物車",

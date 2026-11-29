@@ -180,7 +180,12 @@
         "title": "Categories",
         "all": "All",
         "noSubCategories": "No subcategories",
-        "noProducts": "No products"
+        "noProducts": "No products",
+        "platformBrand": "Lindabang",
+        "backToPlatform": "Back to Lindabang home",
+        "allTenants": "All tenants",
+        "tenantCategories": "Tenant categories",
+        "allTenantShops": "All tenants · Shops"
     },
     "cart": {
         "title": "Cart",

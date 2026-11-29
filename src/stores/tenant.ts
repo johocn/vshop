@@ -321,6 +321,21 @@ export const useTenantStore = defineStore('tenant', () => {
         return [{ code: tenantCode.value, name: tenantName.value, template: templateCode.value }];
     }
 
+    /** 返回邻达帮平台首页：清除租户上下文并整页跳转到平台主域（无 ?tenant= 即 platformMode） */
+    function goPlatformHome() {
+        uni.removeStorageSync('tenant_code');
+        // #ifdef H5
+        // 平台主域优先取 API 域名（独立租户域名访问时也能回到平台）；本地开发回退当前 origin
+        const apiBase = (import.meta.env.VITE_API_URL as string) || '';
+        const isLocalApi = !apiBase || /localhost|127\.0\.0\.1/i.test(apiBase);
+        const origin = isLocalApi ? window.location.origin : new URL(apiBase).origin;
+        window.location.href = `${origin}/`;
+        // #endif
+        // #ifndef H5
+        uni.reLaunch({ url: '/pages/home/index' });
+        // #endif
+    }
+
     function setPaymentMethods(methods: any[]) { paymentMethods.value = methods; }
     function setShippingMethods(methods: any[]) { shippingMethods.value = methods; }
 
@@ -367,7 +382,7 @@ export const useTenantStore = defineStore('tenant', () => {
         showTenantSwitch, showDiyGallery,
         shopName, shopLogo, shopIntro, servicePhone, shareImageUrl, tenantInvalid,
         hasTakeawayTenants,
-        initTenant, switchTenant, listTenants,
+        initTenant, switchTenant, listTenants, goPlatformHome,
         setPaymentMethods, setShippingMethods, loadChannelConfig, loadAuthMethods, loadSsoProviders,
     };
 });

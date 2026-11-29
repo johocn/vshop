@@ -4,6 +4,10 @@
     <PlatformHome v-if="platformMode" />
     <template v-else>
       <TenantBar v-if="tenantStore.showTenantSwitch" />
+      <!-- 未开启店铺切换器时，仍保留返回邻达帮平台首页的入口 -->
+      <view v-else class="home-back-strip" @click="tenantStore.goPlatformHome()">
+        <text class="home-back-strip__pill">‹ {{ t('category.platformBrand') }}</text>
+      </view>
       <!-- #ifdef H5 -->
       <view v-if="hasTakeawayTenants" class="takeaway-entry" @click="goTakeaway">
         <text class="takeaway-entry__title">{{ t('home.takeaway') }}</text>
@@ -101,5 +105,19 @@ onReachBottom(() => uni.$emit('home-reach-bottom'));
 
     &__title { font-size: 30rpx; font-weight: 600; }
     &__arrow { font-size: 36rpx; color: #fff; }
+}
+
+.home-back-strip {
+    padding: 16rpx 24rpx 0;
+    background: #fff;
+
+    &__pill {
+        display: inline-block;
+        font-size: 22rpx;
+        color: $brand-color;
+        background: #fff3e8;
+        border-radius: 999rpx;
+        padding: 6rpx 18rpx;
+    }
 }
 </style>

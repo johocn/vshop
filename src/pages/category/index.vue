@@ -1,5 +1,13 @@
 <template>
   <view class="category-page">
+    <!-- 平台态：所有租户的租户分类（可切换进入任一租户） -->
+    <PlatformCategoryPanel v-if="platformMode" />
+    <!-- 租户态：本租户商品分类 -->
+    <template v-else>
+    <view class="category-page__hd">
+      <view class="category-page__back" @click="backToPlatform">‹ {{ t('category.platformBrand') }}</view>
+      <text class="category-page__tenant">{{ tenantStore.shopName || tenantStore.tenantName }}</text>
+    </view>
     <SearchBar :placeholder="t('search.placeholder')" @search="goSearchPage" />
     <view class="category-page__body">
     <view class="category-page__left">
@@ -41,19 +49,24 @@
       </view>
     </view>
     </view>
+    </template>
   </view>
 </template>
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { getGraphQLClient } from '../../api/client';
 import { searchProducts } from '../../api/queries/product';
+import { useTenantStore } from '../../stores/tenant';
 import VImage from '../../components/VImage.vue';
 import PriceTag from '../../components/PriceTag.vue';
 import EmptyState from '../../components/EmptyState.vue';
 import SearchBar from '../../components/SearchBar.vue';
+import PlatformCategoryPanel from '../../templates/platform/components/PlatformCategoryPanel.vue';
 
 const { t } = useI18n();
+const tenantStore = useTenantStore();
+const platformMode = computed(() => tenantStore.platformMode);
 const categories = ref<any[]>([]);
 const subCategories = ref<any[]>([]);
 const products = ref<any[]>([]);
@@ -64,6 +77,8 @@ const loadingMore = ref(false);
 const mode = ref(2);
 
 onMounted(async () => {
+    // 平台态由 PlatformCategoryPanel 自行渲染，不加载租户分类
+    if (platformMode.value) return;
     try {
         const client = getGraphQLClient();
         const res: any = await client.request(`query { collections(options: { topLevelOnly: true, take: 50 }) { items { id name slug children { id name slug } } } }`);
@@ -131,9 +146,14 @@ function goSearchPage(q?: string) {
 }
 function goList(slug: string) { uni.navigateTo({ url: '/pkg-product/pages/list?collectionSlug=' + slug }); }
 function goDetail(slug: string) { uni.navigateTo({ url: '/pkg-product/pages/detail?slug=' + slug }); }
+/** 返回邻达帮平台首页（清除租户上下文） */
+function backToPlatform() { tenantStore.goPlatformHome(); }
 </script>
 <style lang="scss" scoped>
 .category-page { display: flex; flex-direction: column; height: 100vh; background: #f5f5f5;
+    &__hd { display: flex; align-items: center; gap: 16rpx; padding: 16rpx 24rpx; background: #fff; border-bottom: 1rpx solid #eee; }
+    &__back { font-size: 24rpx; color: $brand-color; background: #fff3e8; border-radius: 999rpx; padding: 6rpx 20rpx; flex: none; }
+    &__tenant { flex: 1; text-align: center; font-size: 28rpx; font-weight: 600; color: $text-color; padding-right: 110rpx; }
     &__body { flex: 1; display: flex; min-height: 0; }
     &__left { width: 180rpx; background: #fff; flex-shrink: 0; }
     &__nav { height: 100%; }

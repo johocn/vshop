@@ -180,7 +180,12 @@
         "title": "分类",
         "all": "全部",
         "noSubCategories": "暂无子分类",
-        "noProducts": "暂无商品"
+        "noProducts": "暂无商品",
+        "platformBrand": "邻达帮",
+        "backToPlatform": "返回邻达帮首页",
+        "allTenants": "全部租户",
+        "tenantCategories": "租户分类",
+        "allTenantShops": "全部租户 · 店铺"
     },
     "cart": {
         "title": "购物车",

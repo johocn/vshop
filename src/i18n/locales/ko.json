@@ -180,7 +180,12 @@
         "title": "카테고리",
         "all": "전체",
         "noSubCategories": "하위 카테고리가 없습니다",
-        "noProducts": "상품이 없습니다"
+        "noProducts": "상품이 없습니다",
+        "platformBrand": "린다방",
+        "backToPlatform": "린다방 홈으로 돌아가기",
+        "allTenants": "전체 테넌트",
+        "tenantCategories": "테넌트 카테고리",
+        "allTenantShops": "전체 테넌트 · 매장"
     },
     "cart": {
         "title": "장바구니",

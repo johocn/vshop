@@ -180,7 +180,12 @@
         "title": "カテゴリー",
         "all": "すべて",
         "noSubCategories": "サブカテゴリーがありません",
-        "noProducts": "商品がありません"
+        "noProducts": "商品がありません",
+        "platformBrand": "リンダバン",
+        "backToPlatform": "リンダバンホームに戻る",
+        "allTenants": "すべてのテナント",
+        "tenantCategories": "テナントカテゴリー",
+        "allTenantShops": "すべてのテナント · 店舗"
     },
     "cart": {
         "title": "カート",

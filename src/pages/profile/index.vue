@@ -5,6 +5,9 @@
       <text class="profile-page__email">{{ customer?.emailAddress || '' }}</text>
     </view>
     <view class="profile-page__menu">
+      <view v-if="!tenantStore.platformMode" class="menu-item" @click="tenantStore.goPlatformHome()">
+        <text>{{ t('category.backToPlatform') }}</text><text class="menu-arrow">></text>
+      </view>
       <view class="menu-item" @click="navTo('/pkg-order/pages/orders')">
         <text>{{ t('profile.myOrders') }}</text><text class="menu-arrow">></text>
       </view>
@@ -67,12 +70,14 @@ import { getActiveCustomer } from '../../api/queries/user';
 import { getUnreadFeedbackCount } from '../../api/queries/feedback';
 import { useAuthStore } from '../../stores/auth';
 import { useCartStore } from '../../stores/cart';
+import { useTenantStore } from '../../stores/tenant';
 import { logout } from '../../api/mutations/auth';
 import { setAppLocale } from '../../i18n/nav-titles';
 
 const { t, locale } = useI18n();
 const authStore = useAuthStore();
 const cartStore = useCartStore();
+const tenantStore = useTenantStore();
 const customer = ref<any>(null);
 /** 意见反馈未读数（登录态 onShow 拉取；未登录/失败静默 0） */
 const fbUnread = ref(0);
