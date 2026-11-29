@@ -163,8 +163,22 @@
         <text class="pf-section__title">{{ nearbyTitle }}</text>
         <text v-if="nearbyMoreLink" class="pf-section__more" @click="openLink(nearbyMoreLink)">全部 ›</text>
       </view>
+      <view v-if="nearbyIndustries.length > 1" class="pf-filters">
+        <text
+          class="pf-filter"
+          :class="{ on: nearbyIndustry === 'all' }"
+          @click="nearbyIndustry = 'all'"
+        >全部</text>
+        <text
+          v-for="g in nearbyIndustries"
+          :key="g.key"
+          class="pf-filter"
+          :class="{ on: nearbyIndustry === g.key }"
+          @click="nearbyIndustry = g.key"
+        >{{ g.label }}</text>
+      </view>
       <view v-if="loading" class="pf-empty">正在加载…</view>
-      <view v-else-if="!nearby.length" class="pf-empty">{{ nearbyEmptyText }}</view>
+      <view v-else-if="!nearby.length" class="pf-empty">{{ nearbyEmptyShown }}</view>
       <view v-else class="pf-shops">
         <view v-for="s in nearby" :key="s.code" class="pf-shop" @click="openShop(s)">
           <view class="pf-shop__logo" :class="'is-' + s.industryGroup">
@@ -651,7 +665,31 @@ const nearbyOrdered = computed(() => {
   }
   return [...head, ...tail];
 });
-const nearby = computed(() => nearbyOrdered.value.slice(0, nearbyLimit.value));
+/** 附近店铺行业筛选：all = 全部；按店铺细分行业（industryType）而非大分组，筛选结果与卡片上的行业标签一致 */
+const nearbyIndustry = ref<string>('all');
+/** 附近店铺：按所选行业过滤（筛选在排序/置顶之后、截断之前，保证各分类都有内容） */
+const nearbyFiltered = computed(() => {
+  const k = nearbyIndustry.value;
+  if (k === 'all') return nearbyOrdered.value;
+  return nearbyOrdered.value.filter((s: any) => String(s?.industryType || 'other') === k);
+});
+const nearby = computed(() => nearbyFiltered.value.slice(0, nearbyLimit.value));
+/** 空态文案：筛选状态下给分类专属提示，避免误导 */
+const nearbyEmptyShown = computed(() =>
+  nearbyIndustry.value === 'all' ? nearbyEmptyText.value : '该分类暂无店铺，看看其他分类吧',
+);
+/** 筛选标签：仅展示当前列表实际存在的细分行业，顺序按固定行业表 */
+const nearbyIndustries = computed(() => {
+  const { head, tail } = shopSource.value;
+  const counts: Record<string, number> = {};
+  for (const s of [...head, ...tail]) {
+    const k = String(s?.industryType || 'other');
+    counts[k] = (counts[k] || 0) + 1;
+  }
+  return Object.keys(INDUSTRY_LABEL)
+    .filter((k) => (counts[k] || 0) > 0)
+    .map((k) => ({ key: k, label: INDUSTRY_LABEL[k] }));
+});
 /** 猜你喜欢：保持综合排序（置顶优先），排除已出现在附近的店铺 */
 const recommend = computed(() => {
   const nearCodes = new Set(nearby.value.map((s: any) => s.code));
@@ -1218,6 +1256,29 @@ $pf-gap: 24rpx;
 }
 
 .pf-shops { display: flex; flex-direction: column; }
+
+/* 附近店铺行业筛选：胶囊标签，选中用品牌渐变 */
+.pf-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+
+.pf-filter {
+  padding: 8rpx 22rpx;
+  border-radius: 999rpx;
+  background: #f5f5f5;
+  color: #666;
+  font-size: 22rpx;
+  transition: background .15s ease, color .15s ease;
+
+  &.on {
+    background: linear-gradient(135deg, #ff9a44 0%, #ff5a3c 100%);
+    color: #fff;
+    font-weight: 600;
+  }
+}
 
 .pf-shop {
   display: flex;
