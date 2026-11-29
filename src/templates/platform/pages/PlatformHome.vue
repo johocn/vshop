@@ -167,14 +167,14 @@
         <text
           class="pf-filter"
           :class="{ on: nearbyIndustry === 'all' }"
-          @click="nearbyIndustry = 'all'"
+          @click="pickNearbyIndustry('all')"
         >全部</text>
         <text
           v-for="g in nearbyIndustries"
           :key="g.key"
           class="pf-filter"
           :class="{ on: nearbyIndustry === g.key }"
-          @click="nearbyIndustry = g.key"
+          @click="pickNearbyIndustry(g.key)"
         >{{ g.label }}</text>
       </view>
       <view v-if="loading" class="pf-empty">正在加载…</view>
@@ -290,7 +290,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel';
 import { track, flush, reportError } from '../../../utils/telemetry';
@@ -666,7 +666,15 @@ const nearbyOrdered = computed(() => {
   return [...head, ...tail];
 });
 /** 附近店铺行业筛选：all = 全部；按店铺细分行业（industryType）而非大分组，筛选结果与卡片上的行业标签一致 */
-const nearbyIndustry = ref<string>('all');
+/** 筛选记忆 key：按行业细分值存储，非法值回落「全部」 */
+const NEARBY_INDUSTRY_KEY = 'vshop:platform:nearby-industry';
+const nearbyIndustry = ref<string>(String(uni.getStorageSync(NEARBY_INDUSTRY_KEY) || 'all'));
+/** 切换行业筛选：写入本地存储，刷新/返回首页后保持 */
+function pickNearbyIndustry(k: string) {
+  nearbyIndustry.value = k;
+  uni.setStorageSync(NEARBY_INDUSTRY_KEY, k);
+  track('platform_nearby_filter', { industry: k });
+}
 /** 附近店铺：按所选行业过滤（筛选在排序/置顶之后、截断之前，保证各分类都有内容） */
 const nearbyFiltered = computed(() => {
   const k = nearbyIndustry.value;
@@ -710,6 +718,14 @@ const INDUSTRY_LABEL: Record<string, string> = {
   fresh: '生鲜果蔬',
   other: '其他',
 };
+/** 行业失效回退：记忆的分类在本次列表中不存在（如该行业店铺全部下线）时自动回「全部」 */
+/** 注意：watch 创建时会立即执行一次 getter 取旧值，必须放在 INDUSTRY_LABEL 声明之后，否则 TDZ 报错 */
+watch(nearbyIndustries, (list) => {
+  const cur = nearbyIndustry.value;
+  // 列表为空说明数据尚未加载/加载失败，不能据此判定行业失效（否则会误清记忆）
+  if (!list.length) return;
+  if (cur !== 'all' && !list.some((g) => g.key === cur)) pickNearbyIndustry('all');
+});
 const GROUP_LABEL: Record<string, string> = {
   food: '外卖',
   leisure: '休闲娱乐',
