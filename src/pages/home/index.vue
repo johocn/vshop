@@ -3,7 +3,7 @@
     <!-- 平台聚合首页（根路径、无 ?tenant=、非独立租户域名）：自带定位/搜索/行业频道 -->
     <PlatformHome v-if="platformMode" />
     <template v-else>
-      <TenantBar />
+      <TenantBar v-if="tenantStore.showTenantSwitch" />
       <!-- #ifdef H5 -->
       <view v-if="hasTakeawayTenants" class="takeaway-entry" @click="goTakeaway">
         <text class="takeaway-entry__title">{{ t('home.takeaway') }}</text>

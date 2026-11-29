@@ -1,6 +1,6 @@
 <template>
   <view class="dynamic-home">
-    <view class="dynamic-home__diy-entry" @click="navTo('/pkg-diy/pages/gallery')">
+    <view v-if="tenantStore.showDiyGallery" class="dynamic-home__diy-entry" @click="navTo('/pkg-diy/pages/gallery')">
       <text class="diy-entry__icon">📿</text>
       <view class="diy-entry__text">
         <text class="diy-entry__title">{{ t('diy.gallery.title') }}</text>

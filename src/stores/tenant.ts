@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { getActiveChannelConfig, getAuthMethods, getSsoProviders, resolveChannelByDomain, resolveChannelByCode, listShopChannels, getShopTemplate, getShopGlobalConfig } from '../api/queries/channel';
+import { getActiveChannelConfig, getAuthMethods, getSsoProviders, resolveChannelByDomain, resolveChannelByCode, resolveChannelUiSwitches, listShopChannels, getShopTemplate, getShopGlobalConfig } from '../api/queries/channel';
 import { parseShopContent, ShopContent } from '../templates/shared/schema';
 import { mergeThemeTokens, mergePageConfig, mergePlatformConfig, parseThemeTokensOverride, resolveHomeLayout, ThemeTokens, type HomeLayout, type PlatformPageConfig } from '../utils/merge-config';
 
@@ -76,6 +76,10 @@ export const useTenantStore = defineStore('tenant', () => {
     const rawChannelCfs = ref<Record<string, any> | null>(null);
     /** 首页版式解析结果：L0 'default' ← L1 defaults.home.layout ← L2 pages.home.layout ← L3 displayTemplate */
     const homeLayout = ref<HomeLayout>('default');
+    /** 顶部租户切换开关（渠道配置，默认隐藏） */
+    const showTenantSwitch = ref(false);
+    /** 作品广场入口开关（渠道配置，默认隐藏） */
+    const showDiyGallery = ref(false);
 
     /** 平台聚合首页模式：根路径且非自定义租户域名/无 ?tenant= 时为 true（渲染仿美团聚合首页） */
     const platformMode = ref(false);
@@ -206,7 +210,11 @@ export const useTenantStore = defineStore('tenant', () => {
                 // 不放在 resolveChannelByCode 的返回里（后端 ChannelResolveCustomFields 未暴露该字段）。
                 // 渠道配置与模板配置互不阻塞：并行拉取；模板合并依赖 rawThemeOverride，
                 // 因此合并动作放到两者都完成之后，而不是把 loadTemplateConfig 直接丢进 Promise.all。
-                const [, templateRes] = await Promise.all([loadChannelConfig(), fetchTemplateConfig()]);
+                const [, templateRes] = await Promise.all([
+                    loadChannelConfig(),
+                    fetchTemplateConfig(),
+                    applyUiSwitches(data.code),
+                ]);
                 if (templateRes) applyTemplateConfig(templateRes);
                 uni.setStorageSync('tenant_code', data.code);
                 return true;
@@ -221,6 +229,8 @@ export const useTenantStore = defineStore('tenant', () => {
         templateCode.value = 'default';
         rawChannelCfs.value = null;
         homeLayout.value = 'default';
+        showTenantSwitch.value = false;
+        showDiyGallery.value = false;
         shopContent.value = null;
         rawShopContent.value = null;
         rawGlobalConfig.value = null;
@@ -234,6 +244,19 @@ export const useTenantStore = defineStore('tenant', () => {
         servicePhone.value = '';
         shareImageUrl.value = '';
         return false;
+    }
+
+    /** 首页 UI 显隐开关：旧后端未支持该字段时保持默认隐藏，不影响主流程 */
+    async function applyUiSwitches(code: string): Promise<void> {
+        try {
+            const res: any = await resolveChannelUiSwitches(code);
+            const cf = res?.resolveChannelByCode?.customFields;
+            showTenantSwitch.value = cf?.showTenantSwitch === true;
+            showDiyGallery.value = cf?.showDiyGallery === true;
+        } catch {
+            showTenantSwitch.value = false;
+            showDiyGallery.value = false;
+        }
     }
 
     /** 拉取模板与全局配置（与渠道配置并行）；失败返回 null，不阻塞租户初始化 */
@@ -341,6 +364,7 @@ export const useTenantStore = defineStore('tenant', () => {
         employeePickupMode, defaultLocation, authMethods, wechatAppId, ssoProviders,
         tenantReady, shopContent, rawShopContent, rawChannelCfs, rawGlobalConfig, themeTokens, rawThemeOverride, mergedShopContent,
         homeLayout, platformMode, platformConfig, shopChannels,
+        showTenantSwitch, showDiyGallery,
         shopName, shopLogo, shopIntro, servicePhone, shareImageUrl, tenantInvalid,
         hasTakeawayTenants,
         initTenant, switchTenant, listTenants,

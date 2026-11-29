@@ -8,7 +8,7 @@
       <view class="nav-item" @click="navTo('/pkg-promotion/pages/group-buy')"><text class="nav-icon">👥</text><text>拼团</text></view>
       <view class="nav-item" @click="navTo('/pkg-promotion/pages/coupons')"><text class="nav-icon">🎫</text><text>优惠券</text></view>
       <view class="nav-item" @click="navTo('/pkg-user/pages/recharge')"><text class="nav-icon">💳</text><text>充值</text></view>
-      <view class="nav-item" @click="navTo('/pkg-diy/pages/gallery')"><text class="nav-icon">📿</text><text>{{ t('diy.gallery.title') }}</text></view>
+      <view v-if="tenantStore.showDiyGallery" class="nav-item" @click="navTo('/pkg-diy/pages/gallery')"><text class="nav-icon">📿</text><text>{{ t('diy.gallery.title') }}</text></view>
     </view>
     <FloorSection
       v-for="floor in floors"
@@ -43,6 +43,7 @@ import { getActiveOrder } from '../../../api/queries/order';
 import { useCartStore } from '../../../stores/cart';
 import { useAuthStore } from '../../../stores/auth';
 import { useUIStore } from '../../../stores/ui';
+import { useTenantStore } from '../../../stores/tenant';
 import VImage from '../../../components/VImage.vue';
 import PriceTag from '../../../components/PriceTag.vue';
 import FloorSection from '../../../components/FloorSection.vue';
@@ -52,6 +53,7 @@ const floors = ref<FloorCollection[]>([]);
 const cart = useCartStore();
 const auth = useAuthStore();
 const ui = useUIStore();
+const tenantStore = useTenantStore();
 const { t } = useI18n();
 
 let pendingAddCart: { variantId: string } | null = null;
