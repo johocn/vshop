@@ -177,7 +177,7 @@
           @click="pickNearbyIndustry(g.key)"
         >{{ g.label }}</text>
       </view>
-      <view v-if="loading" class="pf-empty">正在加载…</view>
+      <view v-if="loading && !refreshing" class="pf-empty">正在加载…</view>
       <view v-else-if="!nearby.length" class="pf-empty">{{ nearbyEmptyShown }}</view>
       <view v-else class="pf-shops">
         <view v-for="s in nearby" :key="s.code" class="pf-shop" @click="openShop(s)">
@@ -291,6 +291,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { onPullDownRefresh } from '@dcloudio/uni-app';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel';
 import { track, flush, reportError } from '../../../utils/telemetry';
@@ -313,6 +314,8 @@ import type {
 const store = useTenantStore();
 const keyword = ref('');
 const loading = ref(true);
+/** 下拉刷新中：避免首屏 loading 空态被当作刷新反馈 */
+const refreshing = ref(false);
 const shops = ref<any[]>([]);
 /** 今日热销：跨店商品流（服务端按近 30 天销量排序） */
 const hotProducts = ref<any[]>([]);
@@ -785,8 +788,9 @@ function iconStyle(index: number) {
   return { background: bg };
 }
 
-async function loadShops() {
-  loading.value = true;
+async function loadShops(silent = false): Promise<boolean> {
+  if (!silent) loading.value = true;
+  let ok = false;
   try {
     // 热销流失败不阻塞店铺列表：单独 catch 并上报
     const [res, hot] = await Promise.all([
@@ -802,14 +806,19 @@ async function loadShops() {
       displayName: s.name || (s.isDefault ? '平台自营店' : s.code),
     }));
     hotProducts.value = (hot as any)?.platformHotProducts ?? [];
+    ok = true;
   } catch (e) {
-    shops.value = [];
-    hotProducts.value = [];
+    // 下拉刷新失败时保留旧数据，避免列表被清空；首屏加载失败才清空
+    if (!silent) {
+      shops.value = [];
+      hotProducts.value = [];
+    }
     // 平台页数据加载失败纳入错误监控（此前静默吞掉，无法排查线上问题）
     reportError(e);
   } finally {
-    loading.value = false;
+    if (!silent) loading.value = false;
   }
+  return ok;
 }
 
 function onSearch() {
@@ -978,6 +987,32 @@ onMounted(async () => {
   // 广告位曝光：按投放逐条上报（id 为统计维度，后台聚合曝光/点击/CTR）
   for (const a of ads.value) {
     track('platform_ad_impression', { id: a.id, title: a.title });
+  }
+});
+
+/** 下拉刷新：重拉店铺 + 热销 + 重新定位；最短 400ms 防闪；失败 toast 且保留旧数据 */
+onPullDownRefresh(async () => {
+  if (refreshing.value) {
+    uni.stopPullDownRefresh();
+    return;
+  }
+  refreshing.value = true;
+  const started = Date.now();
+  let ok = false;
+  try {
+    const loaded = await loadShops(true);
+    await getLocationWithTimeout(1500);
+    if (!loaded) throw new Error('pull refresh failed');
+    ok = true;
+  } catch (e) {
+    reportError(e);
+    uni.showToast({ title: '刷新失败，请稍后再试', icon: 'none' });
+  } finally {
+    const rest = 400 - (Date.now() - started);
+    if (rest > 0) await new Promise((r) => setTimeout(r, rest));
+    refreshing.value = false;
+    uni.stopPullDownRefresh();
+    track('platform_pull_refresh', { ok });
   }
 });
 
