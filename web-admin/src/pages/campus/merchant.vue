@@ -248,7 +248,7 @@
             <text class="code-val">{{ o.handoverCode }}</text>
           </view>
           <view class="row dest">
-            <text class="dest-txt">{{ o.zone }} {{ o.building }}</text>
+            <text class="dest-txt">{{ o.zone }} {{ o.building }}<text v-if="o.deliveryDetail"> · {{ o.deliveryDetail }}</text></text>
             <text v-if="o.slotText" class="slot">{{ o.slotText }}</text>
           </view>
           <!-- 顾客手机（§74）：仅脱敏号，点击复制便于与顾客对单；明文不出服务端 -->
@@ -264,6 +264,7 @@
           </view>
           <view class="lines">
             <view v-for="(l, i) in o.lines" :key="i" class="line">
+              <image v-if="l.image" class="l-img" :src="l.image" mode="aspectFill" />
               <text class="l-name">{{ l.name }}</text>
               <text class="l-qty">×{{ l.quantity }}</text>
             </view>
@@ -2719,7 +2720,8 @@ onUnmounted(() => {
       .note-txt { font-size: 24rpx; color: #b25f00; word-break: break-all; }
     }
     .lines { border-top: 1rpx solid $wa-rule; margin-top: 16rpx; padding-top: 8rpx;
-      .line { display: flex; padding: 8rpx 0;
+      .line { display: flex; align-items: center; gap: 12rpx; padding: 8rpx 0;
+        .l-img { width: 56rpx; height: 56rpx; border-radius: 8rpx; flex: none; }
         .l-name { flex: 1; font-size: 26rpx; color: $wa-ink; }
         .l-qty { font-size: 26rpx; color: $wa-muted; }
       }

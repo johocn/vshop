@@ -300,6 +300,8 @@ export interface MerchantBoardLine {
   name: string;
   quantity: number;
   price: number;
+  /** 商品缩略图（缺图为 null） */
+  image: string | null;
 }
 
 export interface MerchantBoardOrder {
@@ -325,6 +327,8 @@ export interface MerchantBoardOrder {
   urged: boolean;
   /** 顾客最近一次催单时间（null=从未催单） */
   urgedAt: string | null;
+  /** 收货详细地址（楼栋内门牌/备注，可为空） */
+  deliveryDetail: string | null;
   lines: MerchantBoardLine[];
 }
 
@@ -468,7 +472,7 @@ export interface MerchantRevenue {
 }
 
 const ORDER_FIELDS =
-  'id code createdAt total shipping building zone slotText route riderName printedAt provider thirdPartyNo handoverCode deliveryStatus customerPhone urged urgedAt lines { name quantity price }';
+  'id code createdAt total shipping building zone slotText route riderName printedAt provider thirdPartyNo handoverCode deliveryStatus customerPhone urged urgedAt deliveryDetail lines { name quantity price image }';
 
 export async function campusMerchantBoard(): Promise<CampusMerchantBoard> {
   const res = await getAdminClient().request<{ campusMerchantBoard: CampusMerchantBoard }>(
@@ -937,6 +941,8 @@ export interface CampusKitchenLine {
   name: string;
   quantity: number;
   addons: string[];
+  /** 商品缩略图（缺图为 null） */
+  image: string | null;
 }
 
 export interface CampusKitchenTicket {
@@ -977,7 +983,7 @@ export async function campusMerchantKitchenQueue(): Promise<CampusKitchenQueue> 
       pendingCount cookingCount lateCount urgedCount warnMinutes lateMinutes
       tickets {
         id code stage createdAt waitingMinutes urgency zone building slotText note printedAt total urged autoTaken
-        lines { name quantity addons }
+        lines { name quantity addons image }
       }
     } }`,
   );

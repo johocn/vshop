@@ -58,6 +58,7 @@
           <view class="tk-lines">
             <view v-for="(l, i) in tk.lines" :key="i" class="tk-line">
               <view class="l-row">
+                <image v-if="l.image" class="l-img" :src="l.image" mode="aspectFill" />
                 <text class="l-name">{{ l.name }}</text>
                 <text class="l-qty">×{{ l.quantity }}</text>
               </view>
@@ -93,6 +94,7 @@
           <view class="tk-lines">
             <view v-for="(l, i) in tk.lines" :key="i" class="tk-line">
               <view class="l-row">
+                <image v-if="l.image" class="l-img" :src="l.image" mode="aspectFill" />
                 <text class="l-name">{{ l.name }}</text>
                 <text class="l-qty">×{{ l.quantity }}</text>
               </view>
@@ -287,7 +289,8 @@ onShow(() => {
     }
     .tk-lines { margin-top: 16rpx;
       .tk-line { padding: 6rpx 0;
-        .l-row { display: flex; align-items: baseline; gap: 12rpx;
+        .l-row { display: flex; align-items: center; gap: 12rpx;
+          .l-img { width: 56rpx; height: 56rpx; border-radius: 8rpx; flex: none; }
           .l-name { flex: 1; font-size: 30rpx; color: $wa-ink; font-weight: 600; }
           .l-qty { font-size: 28rpx; color: $wa-ink; font-weight: 700; }
         }
