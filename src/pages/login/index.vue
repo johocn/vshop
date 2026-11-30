@@ -223,15 +223,18 @@ onMounted(async () => {
 const TAB_PAGE_PATHS = ['/pages/home/index', '/pages/category/index', '/pages/cart/index', '/pages/profile/index'];
 
 function navigateAfterLogin() {
-    if (redirectUrl.value) {
-        const targetPath = redirectUrl.value.split('?')[0];
-        if (TAB_PAGE_PATHS.includes(targetPath)) {
-            uni.switchTab({ url: targetPath });
-        } else {
-            uni.redirectTo({ url: redirectUrl.value });
-        }
+    // 根路径（'/' / '#/'）与登录页自身都不是可用目标：redirectTo('/') 会失败并把用户卡在登录页。
+    // 会话失效时 client.ts 曾用首页 hash '/' 作为 redirect 参数，必须统一回首页。
+    const raw = (redirectUrl.value || '').trim();
+    const target = (!raw || raw === '/' || raw === '#/' || raw.startsWith('/pages/login/index'))
+        ? '/pages/home/index'
+        : raw;
+    const targetPath = target.split('?')[0];
+    if (TAB_PAGE_PATHS.includes(targetPath)) {
+        uni.switchTab({ url: targetPath, fail: () => uni.reLaunch({ url: targetPath }) });
     } else {
-        uni.switchTab({ url: '/pages/home/index' });
+        // 目标页可能已下线/参数非法：失败时回首页，不能停留在登录页
+        uni.redirectTo({ url: target, fail: () => uni.reLaunch({ url: '/pages/home/index' }) });
     }
 }
 

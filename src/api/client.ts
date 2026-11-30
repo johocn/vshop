@@ -77,7 +77,11 @@ function currentRoute(): string {
 function redirectToLogin() {
     const route = currentRoute();
     if (!route || route.startsWith(LOGIN_PAGE_PATH)) return;
-    uni.reLaunch({ url: `${LOGIN_PAGE_PATH}?redirect=${encodeURIComponent(route)}` });
+    // 首页 hash 是 '/'：#/ 不是可用的页面路径，作为 redirect 回传会让登录后 redirectTo('/') 失败、
+    // 用户登录成功却卡在登录页。首页本身是 tabBar 页，不需要 redirect 参数。
+    const normalized = route === '/' || route === '#/' ? '' : route;
+    const query = normalized ? `?redirect=${encodeURIComponent(normalized)}` : '';
+    uni.reLaunch({ url: `${LOGIN_PAGE_PATH}${query}` });
 }
 
 /** 会话确认失效：清 token + 登出 + 跳登录（只执行一次） */
