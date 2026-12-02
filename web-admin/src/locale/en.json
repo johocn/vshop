@@ -5371,9 +5371,9 @@
     "domainPrefix": "Do not include the http(s):// prefix",
     "domainUpdated": "Domain updated",
     "resetTitle": "Reset Password",
-    "resetContent": "Reset the login password of {name} to the default password?",
+    "resetContent": "Reset the login password of {name} to a random one-time password? Record and hand it over immediately.",
     "resetBtn": "Reset",
-    "resetDone": "Reset to the default password",
+    "resetDone": "Reset complete. Record the one-time password now.",
     "resetFailed": "Reset failed",
     "enableTitle": "Enable member",
     "disableTitle": "Disable member",
@@ -5518,8 +5518,8 @@
     "removed": "Removed",
     "removeFailed": "Remove failed",
     "resetTitle": "Reset Password",
-    "resetContent": "Reset the password of \"{name}\" to the default password?",
-    "resetDone": "Reset to default password",
+    "resetContent": "Reset the password of \"{name}\" to a random one-time password? Record and hand it over immediately.",
+    "resetDone": "Reset complete. Record the one-time password now.",
     "resetFailed": "Reset failed",
     "redeemScopeTitle": "Redeemable shipping profiles",
     "redeemScopeHint": "This member is a restricted redeemer and can only redeem within the selected shipping profiles. Leaving it empty denies all redemptions.",
@@ -6302,6 +6302,10 @@
     "errShort": "Password must be at least 8 characters",
     "errMismatch": "The two passwords do not match",
     "changedToast": "Password changed",
+    "changedRelogin": "Password changed. Please sign in with the new password.",
+    "errOldWrong": "Current password is incorrect",
+    "errExpired": "The one-time password has expired. Ask an administrator to reset it again.",
+    "errUpdateFailed": "Password update failed. Please retry.",
     "errChangeFailed": "Change failed, please retry",
     "errForbidden": "No permission for this session. Please sign out and log in again."
   },
@@ -6478,7 +6482,8 @@
     "tip": "Shown only once, copy and forward to the owner; password change is required after first login.",
     "copyBtn": "Copy Password",
     "done": "I've copied it",
-    "copied": "Password copied"
+    "copied": "Password copied",
+    "copyFailed": "Copy failed. Long-press the password to copy it manually."
   },
   "wechatOps": {
     "menuHint": "Edit then tap Publish to push to the Official Account; drafts are stored in this browser only.",

@@ -701,7 +701,7 @@ async function saveDomain() {
   }
 }
 
-// 重置管理员密码为默认口令
+// 重置管理员密码为随机一次性口令，并弹窗展示本次明文
 function onResetPwd(m: TenantMemberItem) {
   uni.showModal({
     title: locale.t('platformTenantsDetail.resetTitle'),
@@ -711,8 +711,13 @@ function onResetPwd(m: TenantMemberItem) {
     success: async (r) => {
       if (!r.confirm) return;
       try {
-        await resetTenantAdministratorPassword(m.id);
-        uni.showToast({ title: locale.t('platformTenantsDetail.resetDone'), icon: 'none' });
+        const pwd = await resetTenantAdministratorPassword(m.id);
+        if (pwd) {
+          pwdInfo.value = { account: m.emailAddress || m.displayName || m.administratorId, password: pwd };
+          pwdPop.value = true;
+        } else {
+          uni.showToast({ title: locale.t('platformTenantsDetail.resetDone'), icon: 'none' });
+        }
       } catch (err: any) {
         uni.showToast({ title: graphQlErrorMsg(err, locale.t('platformTenantsDetail.resetFailed')), icon: 'none' });
       }

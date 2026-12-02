@@ -341,8 +341,13 @@ function onResetPassword(m: TenantMemberItem) {
     success: async (r) => {
       if (!r.confirm) return;
       try {
-        await resetTenantMemberPasswordToDefault(m.id);
-        uni.showToast({ title: locale.t('platformMembers.resetDone'), icon: 'none' });
+        const pwd = await resetTenantMemberPasswordToDefault(m.id);
+        if (pwd) {
+          pwdInfo.value = { account: m.emailAddress || m.displayName || m.administratorId, password: pwd };
+          pwdPop.value = true;
+        } else {
+          uni.showToast({ title: locale.t('platformMembers.resetDone'), icon: 'none' });
+        }
       } catch (err: any) {
         uni.showToast({ title: err?.message || locale.t('platformMembers.resetFailed'), icon: 'none' });
       }

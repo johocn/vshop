@@ -5368,9 +5368,9 @@
     "domainPrefix": "请勿包含 http(s):// 前缀",
     "domainUpdated": "域名已更新",
     "resetTitle": "重置密码",
-    "resetContent": "确定将 {name} 的登录密码重置为默认口令吗？",
+    "resetContent": "确定将 {name} 的登录密码重置为随机一次性口令吗？重置后请立即记录并转交。",
     "resetBtn": "重置",
-    "resetDone": "已重置为默认口令",
+    "resetDone": "已重置，请记录一次性口令",
     "resetFailed": "重置失败",
     "enableTitle": "启用人员",
     "disableTitle": "停用人员",
@@ -5515,8 +5515,8 @@
     "removed": "已移除",
     "removeFailed": "移除失败",
     "resetTitle": "重置密码",
-    "resetContent": "确定将「{name}」的密码重置为默认口令？",
-    "resetDone": "已重置为默认口令",
+    "resetContent": "确定将「{name}」的密码重置为随机一次性口令？重置后请立即记录并转交。",
+    "resetDone": "已重置，请记录一次性口令",
     "resetFailed": "重置失败",
     "redeemScopeTitle": "可核销配送档案",
     "redeemScopeHint": "该成员为受限核销员，仅能在所选配送档案范围内核销；不选则默认拒绝。",
@@ -6299,6 +6299,10 @@
     "errShort": "密码至少 8 位",
     "errMismatch": "两次输入的新密码不一致",
     "changedToast": "密码已修改",
+    "changedRelogin": "密码已修改，请用新密码重新登录",
+    "errOldWrong": "原密码不正确",
+    "errExpired": "一次性口令已过期，请联系管理员重新重置",
+    "errUpdateFailed": "密码更新失败，请重试",
     "errChangeFailed": "修改失败，请重试",
     "errForbidden": "当前会话无权限，请退出后重新登录再试"
   },
@@ -6475,7 +6479,8 @@
     "tip": "仅显示一次，请复制并转发给本人；首次登录后强制修改密码。",
     "copyBtn": "一键复制密码",
     "done": "我已经复制完成",
-    "copied": "密码已复制"
+    "copied": "密码已复制",
+    "copyFailed": "复制失败，请长按密码手动复制"
   },
   "wechatOps": {
     "menuHint": "编辑后点「发布」下发到公众号；保存草稿仅存本机浏览器。",

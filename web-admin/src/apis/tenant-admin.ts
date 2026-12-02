@@ -162,12 +162,13 @@ export async function updateTenant(id: string, input: { name?: string; tenantNo?
   return mapTenant(res.updateTenant);
 }
 
-/** 重置租户管理人密码为默认口令（仅超管） */
-export async function resetTenantAdministratorPassword(memberId: string): Promise<void> {
-  await getAdminClient().request(
+/** 重置租户管理人密码为随机一次性口令（仅超管），返回本次明文供展示 */
+export async function resetTenantAdministratorPassword(memberId: string): Promise<string> {
+  const res = await getAdminClient().request<{ resetTenantAdministratorPassword: string }>(
     `mutation ResetTenantAdminPassword($memberId: ID!) { resetTenantAdministratorPassword(memberId: $memberId) }`,
     { memberId },
   );
+  return res.resetTenantAdministratorPassword;
 }
 
 export async function setTenantEnabled(id: string, enabled: boolean): Promise<void> {
@@ -390,12 +391,13 @@ export async function setMyTenantMemberRedeemProfiles(id: string, shippingProfil
   );
 }
 
-/** 租户自助重置本租户成员密码为默认口令 */
-export async function resetTenantMemberPasswordToDefault(memberId: string): Promise<void> {
-  await getAdminClient().request(
+/** 租户自助重置本租户成员密码为随机一次性口令，返回本次明文供展示 */
+export async function resetTenantMemberPasswordToDefault(memberId: string): Promise<string> {
+  const res = await getAdminClient().request<{ myResetTenantMemberPassword: string }>(
     `mutation MyResetTenantMemberPassword($id: ID!) { myResetTenantMemberPassword(id: $id) }`,
     { id: memberId },
   );
+  return res.myResetTenantMemberPassword;
 }
 
 export async function myCreateTenantRole(input: { code: string; description: string; permissions: string[] }): Promise<void> {

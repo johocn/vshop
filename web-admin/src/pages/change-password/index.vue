@@ -21,10 +21,8 @@ import { ref, computed } from 'vue';
 import { changeMyPassword } from '../../apis/auth';
 import { useLocaleStore } from '../../stores/localeStore';
 import { useAuthStore } from '../../stores/authStore';
-import { useTenantStore } from '../../stores/tenantStore';
 
 const auth = useAuthStore();
-const tenant = useTenantStore();
 const locale = useLocaleStore();
 // 是否为主动改密（需验旧密码）：仅首登强改密（mustChangePassword=true）时不验旧密码。
 // 不再信任 URL ?manual=1 参数决定安全行为——否则普通会话可绕过旧密码校验（见审计 B3-A P1-1）。
@@ -38,9 +36,7 @@ const err = ref('');
 
 async function submit() {
   err.value = '';
-  // 首登强改密标记必须在提交前捕获：loadAccess() 成功后 auth.mustChangePassword 会变为 false，
-  // 若此时再判断会把“首登”误判为“主动改密”，导致改密成功后只执行 navigateBack 而停留在本页。
-  const forced = !isManual.value;
+  if (loading.value) return;
   if (isManual.value && !oldPw.value) {
     err.value = locale.t('changePassword.errOldRequired');
     return;
@@ -56,20 +52,22 @@ async function submit() {
   loading.value = true;
   try {
     await changeMyPassword(pw1.value, isManual.value ? oldPw.value : undefined);
-    await auth.loadAccess(); // 刷新 mustChangePassword 标志
-    if (!forced) {
-      uni.navigateBack();
-      uni.showToast({ title: locale.t('changePassword.changedToast'), icon: 'none' });
-    } else if (tenant.token) {
-      uni.redirectTo({ url: '/pages/dashboard/index' });
-    } else {
-      uni.redirectTo({ url: '/pages/channel-select/index' });
-    }
+    // 改密成功后强制退出当前会话，改为用新密码重新登录，避免旧会话/旧缓存造成“新密码登不上”的误判
+    await auth.logout();
+    uni.reLaunch({ url: '/pages/login/index' });
+    uni.showToast({ title: locale.t('changePassword.changedRelogin'), icon: 'none' });
   } catch (e: any) {
     const code = e?.response?.errors?.[0]?.extensions?.code;
-    err.value = code === 'FORBIDDEN'
-      ? locale.t('changePassword.errForbidden')
-      : (e?.response?.errors?.[0]?.message || locale.t('changePassword.errChangeFailed'));
+    const map: Record<string, string> = {
+      OLD_PASSWORD_REQUIRED: locale.t('changePassword.errOldRequired'),
+      WRONG_OLD_PASSWORD: locale.t('changePassword.errOldWrong'),
+      RESET_PASSWORD_EXPIRED: locale.t('changePassword.errExpired'),
+      PASSWORD_UPDATE_FAILED: locale.t('changePassword.errUpdateFailed'),
+      WEAK_PASSWORD: locale.t('changePassword.errShort'),
+      NOT_AUTHENTICATED: locale.t('changePassword.errForbidden'),
+      FORBIDDEN: locale.t('changePassword.errForbidden'),
+    };
+    err.value = map[code] || e?.response?.errors?.[0]?.message || locale.t('changePassword.errChangeFailed');
   } finally {
     loading.value = false;
   }
