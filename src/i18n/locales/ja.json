@@ -1592,5 +1592,22 @@
             "s7t": "よくある質問",
             "s7": "価格は調整のたびに再計算。作品は「マイデザイン」へ。ギャラリーの「このデザインを使う」で複製。"
         }
+    },
+    "wechatSubscribe": {
+        "entry": "注文通知",
+        "entryHint": "WeChat 通知を有効化",
+        "orderTitle": "注文通知を有効にする",
+        "orderDesc": "一度許可すると、支払い・発送・受取・返金を WeChat で受け取れます",
+        "enable": "通知を有効化",
+        "opening": "有効化中…",
+        "onlyWechat": "WeChat で開いてください",
+        "needLogin": "先にログインしてください",
+        "processing": "確認中…",
+        "success": "登録完了",
+        "successDesc": "注文通知を有効にしました。今後の注文状況を WeChat でお知らせします。",
+        "cancelled": "登録をキャンセルしました",
+        "failedTitle": "登録未完了",
+        "failedDesc": "登録を完了できませんでした。戻って再度お試しください。",
+        "back": "戻る"
     }
 }

@@ -1595,5 +1595,22 @@
             "s7t": "FAQ",
             "s7": "Price changes with every tweak. Find works under My Designs. Tap Use This Design in the gallery to replicate."
         }
+    },
+    "wechatSubscribe": {
+        "entry": "Order notifications",
+        "entryHint": "Enable WeChat alerts",
+        "orderTitle": "Enable order notifications",
+        "orderDesc": "Authorize once to receive payment, shipping, delivery and refund alerts on WeChat",
+        "enable": "Enable",
+        "opening": "Enabling…",
+        "onlyWechat": "Please open in WeChat",
+        "needLogin": "Please log in first",
+        "processing": "Confirming…",
+        "success": "Subscribed",
+        "successDesc": "Order notifications are on. You will receive order updates on WeChat.",
+        "cancelled": "Subscription cancelled",
+        "failedTitle": "Subscription incomplete",
+        "failedDesc": "We could not complete the subscription. Please go back and try again.",
+        "back": "Back"
     }
 }

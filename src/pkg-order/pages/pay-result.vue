@@ -23,6 +23,11 @@
         {{ retrying ? t('payResult.retrying') : t('payResult.retryPay', { n: unpaidCount }) }}
       </button>
     </view>
+    <view v-if="subscribeAvailable && status === 'success'" class="pay-result__actions">
+      <button class="btn-secondary" :disabled="subscribeLoading" @click="openAuth">
+        {{ subscribeLoading ? t('wechatSubscribe.opening') : t('wechatSubscribe.enable') }}
+      </button>
+    </view>
     <view class="pay-result__actions">
       <button class="btn-primary" @click="viewOrder(unpaidCodes[0] || orderCodes[0] || '')">{{ primaryLabel }}</button>
       <button v-if="status === 'pending'" class="btn-secondary" :disabled="refreshing" @click="refreshStatus">
@@ -44,9 +49,11 @@ import { getMyMarketplaceSellerOrders, payMarketplaceSellerOrder } from '../../a
 import { handlePayment, type PaymentMethod } from '../../composables/usePayment';
 import { track, flush, reportError } from '../../utils/telemetry';
 import { takeRecommendAttribution } from '../../utils/recommend-attribution';
+import { useWechatSubscribe } from '../../composables/useWechatSubscribe';
 
 const { t } = useI18n();
 const cart = useCartStore();
+const { available: subscribeAvailable, loading: subscribeLoading, openAuth } = useWechatSubscribe();
 
 const SETTLED_STATES = ['PaymentSettled', 'Complete', 'Delivered', 'Shipped'];
 const POLL_INTERVAL = 3000;

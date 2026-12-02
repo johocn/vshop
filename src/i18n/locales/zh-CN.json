@@ -1599,5 +1599,22 @@
             "s7t": "常见问题",
             "s7": "价格为何变动？——每次调整都会实时重算。作品在哪？——「我的作品」里找。想复刻别人的？——广场点「用这个方案」。"
         }
+    },
+    "wechatSubscribe": {
+        "entry": "订单通知",
+        "entryHint": "开启微信提醒",
+        "orderTitle": "开启订单通知",
+        "orderDesc": "授权后可通过微信接收订单支付、发货、签收、退款提醒",
+        "enable": "开启通知",
+        "opening": "正在开启…",
+        "onlyWechat": "请在微信中打开",
+        "needLogin": "请先登录",
+        "processing": "正在确认订阅…",
+        "success": "订阅成功",
+        "successDesc": "已开启订单通知，后续订单动态会通过微信提醒你",
+        "cancelled": "已取消订阅",
+        "failedTitle": "订阅未完成",
+        "failedDesc": "未能完成订阅，请返回后重试",
+        "back": "返回"
     }
 }

@@ -11,6 +11,13 @@
       <view class="menu-item" @click="navTo('/pkg-order/pages/orders')">
         <text>{{ t('profile.myOrders') }}</text><text class="menu-arrow">></text>
       </view>
+      <view v-if="subscribeAvailable" class="menu-item" @click="openAuth">
+        <view class="menu-item__label">
+          <text>{{ t('wechatSubscribe.entry') }}</text>
+          <text class="menu-sub">{{ t('wechatSubscribe.entryHint') }}</text>
+        </view>
+        <text class="menu-arrow">></text>
+      </view>
       <view class="menu-item" @click="navTo('/pkg-user/pages/browsing/index')">
         <text>{{ t('profile.footprints') }}</text><text class="menu-arrow">></text>
       </view>
@@ -73,11 +80,13 @@ import { useCartStore } from '../../stores/cart';
 import { useTenantStore } from '../../stores/tenant';
 import { logout } from '../../api/mutations/auth';
 import { setAppLocale } from '../../i18n/nav-titles';
+import { useWechatSubscribe } from '../../composables/useWechatSubscribe';
 
 const { t, locale } = useI18n();
 const authStore = useAuthStore();
 const cartStore = useCartStore();
 const tenantStore = useTenantStore();
+const { available: subscribeAvailable, openAuth } = useWechatSubscribe();
 const customer = ref<any>(null);
 /** 意见反馈未读数（登录态 onShow 拉取；未登录/失败静默 0） */
 const fbUnread = ref(0);
@@ -168,4 +177,5 @@ async function doLogout() {
 }
 .menu-arrow { color: #ccc; }
 .menu-lang { color: #999; }
+.menu-sub { font-size: 22rpx; color: #999; margin-left: 12rpx; }
 </style>

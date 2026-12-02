@@ -4,6 +4,15 @@
       <text class="status-header__text">{{ statusLabel }}</text>
       <text class="status-header__sub">{{ statusHint }}</text>
     </view>
+    <view v-if="subscribeAvailable && auth.isLoggedIn && order.state !== 'Cancelled'" class="subscribe-tip">
+      <view class="subscribe-tip__text">
+        <text class="subscribe-tip__title">{{ t('wechatSubscribe.orderTitle') }}</text>
+        <text class="subscribe-tip__desc">{{ t('wechatSubscribe.orderDesc') }}</text>
+      </view>
+      <text class="subscribe-tip__btn" @click="openAuth">
+        {{ subscribeLoading ? t('wechatSubscribe.opening') : t('wechatSubscribe.enable') }}
+      </text>
+    </view>
     <view class="section" v-if="order.shippingAddress">
       <text class="section__title">{{ t('checkout.address') }}</text>
       <text>{{ order.shippingAddress.fullName }} {{ order.shippingAddress.phoneNumber }}</text>
@@ -77,9 +86,11 @@ import { useAuthStore } from '../../stores/auth';
 import VImage from '../../components/VImage.vue';
 import LoadingSkeleton from '../../components/LoadingSkeleton.vue';
 import { fmtUser } from '../../utils/datetime';
+import { useWechatSubscribe } from '../../composables/useWechatSubscribe';
 const order = ref<any>(null);
 const { t } = useI18n();
 const auth = useAuthStore();
+const { available: subscribeAvailable, loading: subscribeLoading, openAuth } = useWechatSubscribe();
 const reviewedLineIds = ref<Set<string>>(new Set());
 const trackingNo = ref('');
 const orderPackages = ref<any[]>([]);
@@ -153,6 +164,7 @@ function goEvaluate() {
 <style lang="scss" scoped>
 .order-detail { padding-bottom: 40rpx; }
 .status-header { padding: 40rpx 30rpx; background: linear-gradient(135deg, $brand-color, #ff9966); color: #fff; &__text { font-size: 36rpx; font-weight: bold; display: block; } &__sub { font-size: 26rpx; opacity: 0.85; margin-top: 8rpx; display: block; } }
+.subscribe-tip { margin: 20rpx; padding: 24rpx; background: #fff7e6; border: 1rpx solid #ffd591; border-radius: $radius-md; display: flex; align-items: center; gap: 20rpx; &__text { flex: 1; } &__title { display: block; font-size: 28rpx; font-weight: bold; color: #ad6800; } &__desc { display: block; font-size: 22rpx; color: #ad6800; opacity: 0.8; margin-top: 6rpx; } &__btn { flex-shrink: 0; padding: 10rpx 24rpx; border-radius: 999rpx; background: $brand-color; color: #fff; font-size: 24rpx; } }
 .status--Cancelled { background: linear-gradient(135deg, #999, #bbb); }
 .section { background: #fff; margin: 20rpx; padding: 24rpx; border-radius: $radius-md; &__title { font-size: 28rpx; font-weight: bold; display: block; margin-bottom: 16rpx; } &__sub { font-size: 26rpx; color: $text-color-secondary; display: block; margin-top: 6rpx; } }
 .logistics { &__no { font-size: 26rpx; color: $brand-color; display: block; margin-top: 8rpx; } &__empty { font-size: 26rpx; color: #999; } }
