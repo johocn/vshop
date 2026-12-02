@@ -87,6 +87,17 @@ export async function getEligiblePaymentMethodsByProfile(profileIds: string[]) {
 }
 
 /**
+ * 租户默认支付档案 / 全局微信支付兜底（无商品级支付档案时使用）
+ */
+export async function getPaymentMethodsForChannel() {
+    const client = getGraphQLClient();
+    const query = `query {
+        resolvePaymentMethodsForChannel { id code name }
+    }`;
+    return client.request(query);
+}
+
+/**
  * 按购物车商品的 ShippingProfile 交集查询允许的自提点
  * 返回 null 表示未约束（展示全部），返回 [] 表示约束但交集为空，返回 [locations] 表示交集
  */

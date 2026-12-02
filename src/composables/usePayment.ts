@@ -3,27 +3,22 @@ import { i18n } from "../i18n";
 import { getApiBase } from "../api/client";
 
 export type PaymentMethod =
-    | "wechatpay" | "wechatpay-yourbao-h5" | "wechatpay-yourbao-mweb"
+    | "wechatpay" | "wechatpay-mp" | "wechatpay-h5"
+    | "wechatpay-yourbao-h5" | "wechatpay-yourbao-mweb"
     | "alipay" | "cod" | "balance-pay" | "aggregate-pay";
 
 /**
  * 按端/场景解析实际使用的微信支付方法 code：
- * - 小程序 → wechatpay（小程序 appid JSAPI）
- * - H5 微信内 → wechatpay-yourbao-h5（公众号 JSAPI）
- * - H5 微信外 → wechatpay-yourbao-mweb（H5 支付 MWEB，2026-10-08 新增；
- *   原 wechatpay-youshop-jsapi 凭证为空且语义错位，已禁用）
+ * - 小程序 → wechatpay-mp（小程序 appid JSAPI）
+ * - H5 → wechatpay-h5（H5 支付）
+ * - APP → wechatpay（保留旧值兼容）
  */
 export function resolveWechatMethodCode(): PaymentMethod {
     // #ifdef MP-WEIXIN
-    return "wechatpay";
+    return "wechatpay-mp";
     // #endif
     // #ifdef H5
-    try {
-        if (/MicroMessenger/i.test(navigator.userAgent)) return "wechatpay-yourbao-h5";
-        return "wechatpay-yourbao-mweb";
-    } catch {
-        return "wechatpay-yourbao-mweb";
-    }
+    return "wechatpay-h5";
     // #endif
     // #ifdef APP-PLUS
     return "wechatpay";

@@ -47,7 +47,7 @@ import { getOrderByCode, getActiveOrder } from '../../api/queries/order';
 import { getEligiblePaymentMethods } from '../../api/queries/user';
 import { addPaymentToOrder, transitionOrderToState } from '../../api/mutations/checkout';
 import { track } from '../../utils/telemetry';
-import { handlePayment, type PaymentMethod } from '../../composables/usePayment';
+import { handlePayment, isWechatpayMethod, resolveWechatMethodCode, type PaymentMethod } from '../../composables/usePayment';
 import EmptyState from '../../components/EmptyState.vue';
 
 const { t } = useI18n();
@@ -96,7 +96,11 @@ async function init() {
             await transitionOrderToState('ArrangingPayment');
         }
         const payRes: any = await getEligiblePaymentMethods();
-        methods.value = (payRes?.eligiblePaymentMethods || []).filter((m: any) => m.isEligible);
+        const wechatCode = resolveWechatMethodCode();
+        methods.value = (payRes?.eligiblePaymentMethods || [])
+            .filter((m: any) => m.isEligible)
+            // 分端支付方案：微信支付系只保留当前端对应的方法
+            .filter((m: any) => !isWechatpayMethod(m.code) || m.code === wechatCode);
         selected.value = methods.value[0]?.code || '';
     } catch (e: any) {
         blockedReason.value = e?.message || t('payment.loadFailed');

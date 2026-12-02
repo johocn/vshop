@@ -352,7 +352,7 @@ import type { PickupLocation } from '../../types/pickup';
 import { useCartStore } from '../../stores/cart';
 import { useTenantStore } from '../../stores/tenant';
 import { useUIStore } from '../../stores/ui';
-import { getActiveOrder, getOrderByCode, getEligibleShippingMethods, getEligibleShippingMethodsByProfile, getEligiblePaymentMethodsByProfile, getEligiblePickupLocationsByProfile, checkPickupLocationConstraint } from '../../api/queries/order';
+import { getActiveOrder, getOrderByCode, getEligibleShippingMethods, getEligibleShippingMethodsByProfile, getEligiblePaymentMethodsByProfile, getPaymentMethodsForChannel, getEligiblePickupLocationsByProfile, checkPickupLocationConstraint } from '../../api/queries/order';
 import { getMyMarketplaceSellerOrders, payMarketplaceSellerOrder } from '../../api/queries/marketplace';
 import { getEligiblePaymentMethods, getActiveCustomer } from '../../api/queries/user';
 import { getPickupLocations, getEmployeePickupLocations } from '../../api/queries/pickup';
@@ -1021,10 +1021,19 @@ onMounted(async () => {
                     payList = payList.filter((p: any) => allowedPayCodes.has(p.code));
                 }
             } catch (e) { console.warn('[checkout] Profile 级支付方式过滤失败，回退到全量', e); }
+        } else {
+            // 无商品级支付档案 → 租户自己的默认档案；未配置则使用全局微信支付兜底
+            try {
+                const channelPayRes: any = await getPaymentMethodsForChannel();
+                const allowedPayCodes = new Set((channelPayRes?.resolvePaymentMethodsForChannel || []).map((m: any) => m.code));
+                if (allowedPayCodes.size > 0) {
+                    payList = payList.filter((p: any) => allowedPayCodes.has(p.code));
+                }
+            } catch (e) { console.warn('[checkout] 渠道默认支付方式过滤失败，回退到全量', e); }
         }
 
         // 分端支付方案：微信支付系按端只保留当前端对应的方法
-        // （小程序→wechatpay；H5 yourbao 域→wechatpay-yourbao-h5；H5 youshop 域→wechatpay-youshop-jsapi）
+        // （小程序→wechatpay-mp；H5→wechatpay-h5）
         const wechatCode = resolveWechatMethodCode();
         payList = payList.filter((p: any) => !isWechatpayMethod(p.code) || p.code === wechatCode);
 
@@ -1274,7 +1283,11 @@ async function submitSplitOrders(groups: PayGroup[]): Promise<string[]> {
             if (g.profileId) {
                 try {
                     const res: any = await getEligiblePaymentMethodsByProfile([g.profileId]);
-                    const allowed = (res?.eligiblePaymentMethodsByProfile || []).map((m: any) => m.code);
+                    const wechatCode = resolveWechatMethodCode();
+                    const allowed = (res?.eligiblePaymentMethodsByProfile || [])
+                        .map((m: any) => m.code)
+                        // 分端支付方案：微信支付系只保留当前端对应的方法
+                        .filter((c: string) => !isWechatpayMethod(c) || c === wechatCode);
                     method = allowed[0] || '';
                     // 若该档案允许在线支付，优先用在线支付；否则用第一个
                     const onlineOrder = ['wechatpay', 'alipay', 'douyinpay', 'balance-pay'];
