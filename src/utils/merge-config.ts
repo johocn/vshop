@@ -287,7 +287,7 @@ export interface PlatformPageConfig {
     recommendLimit?: number;
     /** 附近店铺排序策略：distance 距离优先（默认，需定位成功；无定位回退综合）/ recommend 综合推荐 / rating 评分优先（无评分排后） */
     sortBy?: 'distance' | 'recommend' | 'rating';
-    /** 店铺卡片推荐商品数量：1–3，默认 3（服务端最多返回 3 个） */
+    /** 店铺卡片推荐商品数量：1–10，默认 10（服务端最多返回 10 个，横向滑动展示） */
     goodsPerShop?: number;
     /** 店铺卡片是否展示距离文案（默认 true；无定位/无距离数据时本身不展示） */
     showDistance?: boolean;
@@ -343,7 +343,7 @@ export const PLATFORM_DEFAULT_CONFIG: PlatformPageConfig = {
       { group: 'other', label: '商超购物', sub: '零售 · 生鲜 · 其他', link: '/pages/category-group/index?group=other' },
     ],
   },
-  shop: { nearbyLimit: 6, recommendLimit: 12, showDistance: true, actionText: { food: '去点单', other: '进店' }, statusText: { open: '营业中', closed: '休息中' }, pinned: [], hidden: [] },
+  shop: { nearbyLimit: 6, recommendLimit: 12, goodsPerShop: 10, showDistance: true, actionText: { food: '去点单', other: '进店' }, statusText: { open: '营业中', closed: '休息中' }, pinned: [], hidden: [] },
   ad: { title: '精选推广', items: [] },
   /** 今日热销销量文案模板：{n} 为数量占位（后台可覆盖） */
   hot: { salesText: '已售 {n}' },

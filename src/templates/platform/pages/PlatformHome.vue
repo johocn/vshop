@@ -230,25 +230,32 @@
             <text v-for="t in s.promoTags" :key="t" class="pf-shop__promo">{{ t }}</text>
           </view>
           <text v-if="isUnserviceable(s)" class="pf-shop__out">超出配送范围</text>
-          <!-- 推荐商品：名称 + 价格 + 购买入口；点击直达商品详情/规格 -->
-          <view v-if="shopGoods(s).length" class="pf-shop__goods">
-            <view
-              v-for="p in shopGoods(s)"
-              :key="p.id"
-              class="pf-shop__good"
-              @click.stop="openProduct(s, p, 'nearby')"
-            >
-              <view class="pf-shop__good-img">
-                <image v-if="p.image" :src="cdnImage(p.image, { width: 160 })" class="pf-shop__good-pic" mode="aspectFill" />
-                <text v-else class="pf-shop__good-char">{{ (p.name || '?').slice(0, 1) }}</text>
-              </view>
-              <text class="pf-shop__good-name">{{ p.name }}</text>
-              <view class="pf-shop__good-row">
-                <text class="pf-shop__good-price">¥{{ yuan(p.price) }}</text>
-                <text class="pf-shop__good-add">+</text>
+          <!-- 推荐商品：热销前 10，横向滑动查看更多；点击直达商品详情/规格 -->
+          <scroll-view
+            v-if="shopGoods(s).length"
+            scroll-x
+            class="pf-shop__goods-scroll"
+            :show-scrollbar="false"
+          >
+            <view class="pf-shop__goods">
+              <view
+                v-for="p in shopGoods(s)"
+                :key="p.id"
+                class="pf-shop__good"
+                @click.stop="openProduct(s, p, 'nearby')"
+              >
+                <view class="pf-shop__good-img">
+                  <image v-if="p.image" :src="cdnImage(p.image, { width: 160 })" class="pf-shop__good-pic" mode="aspectFill" />
+                  <text v-else class="pf-shop__good-char">{{ (p.name || '?').slice(0, 1) }}</text>
+                </view>
+                <text class="pf-shop__good-name">{{ p.name }}</text>
+                <view class="pf-shop__good-row">
+                  <text class="pf-shop__good-price">¥{{ yuan(p.price) }}</text>
+                  <text class="pf-shop__good-add">+</text>
+                </view>
               </view>
             </view>
-          </view>
+          </scroll-view>
         </view>
       </view>
       <view v-if="nearbyHasMore" class="pf-more" @click="expandNearby">
@@ -682,8 +689,12 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
 }
 
 function distanceOf(s: any): number | null {
-  if (!userLoc.value || !s?.geo) return null;
-  return haversineKm(userLoc.value, s.geo);
+  // 有用户定位时本地实时计算；否则回退服务端按请求定位算好的距离（避免无 geo 时距离不展示）
+  if (userLoc.value && s?.geo) return haversineKm(userLoc.value, s.geo);
+  if (typeof s?.distanceMeters === 'number' && Number.isFinite(s.distanceMeters)) {
+    return s.distanceMeters / 1000;
+  }
+  return null;
 }
 
 function distanceText(s: any): string {
@@ -1012,13 +1023,13 @@ function openShop(shop: any) {
   // #endif
 }
 
-/** 店铺卡片推荐商品数量：后台可配（1–3），默认 3 */
+/** 店铺卡片推荐商品数量：后台可配（1–10），默认 10（热销前 10） */
 const goodsPerShop = computed(() => {
   const n = Math.floor(Number(cfg.value.shop?.goodsPerShop));
-  return Number.isFinite(n) && n > 0 ? Math.min(3, n) : 3;
+  return Number.isFinite(n) && n > 0 ? Math.min(10, n) : 10;
 });
 
-/** 店铺推荐商品（服务端已按「人工精选 → 销量 → 上架顺序」排序，最多 3 个；按配置截取） */
+/** 店铺推荐商品（服务端已按「人工精选 → 销量 → 上架顺序」排序，最多 10 个；按配置截取） */
 function shopGoods(s: any): any[] {
   const list = Array.isArray(s?.topProducts) ? s.topProducts : [];
   return list.slice(0, goodsPerShop.value);
@@ -1647,9 +1658,11 @@ $pf-gap: 24rpx;
     font-size: 22rpx;
     color: #ff5a3c;
   }
-  &__goods { display: flex; gap: 12rpx; margin-top: 14rpx; }
+  &__goods-scroll { width: 100%; margin-top: 14rpx; white-space: nowrap; }
+  &__goods { display: inline-flex; gap: 12rpx; }
   &__good {
-    flex: 1;
+    flex: 0 0 140rpx;
+    width: 140rpx;
     min-width: 0;
     padding: 10rpx;
     background: #fafafa;

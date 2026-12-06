@@ -1007,8 +1007,8 @@ const RECOMMEND_LIMIT_DEFAULT = 12;
 /** 附近店铺排序策略（defaults.platform.shop.sortBy）：距离 / 综合 / 评分，置顶店铺始终最前 */
 const SHOP_SORT_OPTS = ['distance', 'recommend', 'rating'] as const;
 const shopSortBy = ref<(typeof SHOP_SORT_OPTS)[number]>('distance');
-/** 店铺卡片推荐商品数量（defaults.platform.shop.goodsPerShop）：1–3，默认 3 */
-const goodsPerShop = ref('3');
+/** 店铺卡片推荐商品数量（defaults.platform.shop.goodsPerShop）：1–10，默认 10 */
+const goodsPerShop = ref('10');
 /** 店铺卡片是否展示距离（defaults.platform.shop.showDistance；未配置视为展示） */
 const shopShowDistance = ref(true);
 /** 店铺卡片右下入口文案（defaults.platform.shop.actionText；外卖默认「去点单」，其他默认「进店」） */
@@ -1017,7 +1017,7 @@ const shopOtherAction = ref('进店');
 /** 店铺卡片营业状态文案（defaults.platform.shop.statusText；默认「营业中」/「休息中」） */
 const shopOpenText = ref('营业中');
 const shopClosedText = ref('休息中');
-const GOODS_PER_SHOP_DEFAULT = 3;
+const GOODS_PER_SHOP_DEFAULT = 10;
 /** 正整数收敛：非法/<=0 回默认值，超出区间夹紧 */
 function clampInt(raw: string, fallback: number, min: number, max: number): number {
   const n = Math.floor(Number(raw));
@@ -1320,7 +1320,7 @@ function extractPlatformFromDefs() {
   recommendLimit.value = String(clampInt(src.shop?.recommendLimit, RECOMMEND_LIMIT_DEFAULT, 1, 60));
   shopSortBy.value =
     src.shop?.sortBy === 'recommend' || src.shop?.sortBy === 'rating' ? src.shop.sortBy : 'distance';
-  goodsPerShop.value = String(clampInt(src.shop?.goodsPerShop, GOODS_PER_SHOP_DEFAULT, 1, 3));
+  goodsPerShop.value = String(clampInt(src.shop?.goodsPerShop, GOODS_PER_SHOP_DEFAULT, 1, 10));
   shopShowDistance.value = src.shop?.showDistance !== false;
   shopFoodAction.value =
     typeof src.shop?.actionText?.food === 'string' && src.shop.actionText.food ? src.shop.actionText.food : '去点单';
@@ -1994,7 +1994,7 @@ function collectDefaults(): Record<string, any> {
       nearbyLimit: clampInt(nearbyLimit.value, NEARBY_LIMIT_DEFAULT, 1, 30),
       recommendLimit: clampInt(recommendLimit.value, RECOMMEND_LIMIT_DEFAULT, 1, 60),
       sortBy: shopSortBy.value,
-      goodsPerShop: clampInt(goodsPerShop.value, GOODS_PER_SHOP_DEFAULT, 1, 3),
+      goodsPerShop: clampInt(goodsPerShop.value, GOODS_PER_SHOP_DEFAULT, 1, 10),
       showDistance: shopShowDistance.value,
       actionText: {
         food: shopFoodAction.value.trim() || '去点单',
