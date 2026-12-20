@@ -683,7 +683,7 @@ async function onRelocate() {
     return;
   }
   uni.showToast({
-    title: locReason.value === 'denied' ? '定位权限未开启，请在设置中允许' : '定位失败，请稍后重试',
+    title: locReason.value === 'denied' ? '定位权限被拒绝：请允许微信/浏览器定位，或用「地图选点」' : '定位失败，请稍后重试',
     icon: 'none',
   });
 }

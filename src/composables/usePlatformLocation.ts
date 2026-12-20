@@ -124,33 +124,40 @@ interface ProbeResult {
 /** H5：uni.getLocation 在当前构建不可用，直接用浏览器定位；小程序继续用 uni.getLocation */
 function probePosition(ms: number): Promise<ProbeResult> {
   // #ifdef H5
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    return Promise.resolve({ coords: null, reason: 'unsupported' });
-  }
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (r: ProbeResult) => {
-      if (settled) return;
-      settled = true;
-      resolve(r);
-    };
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        const lat = Number(p?.coords?.latitude);
-        const lng = Number(p?.coords?.longitude);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-          finish({ coords: null, reason: 'error' });
-          return;
-        }
-        finish({ coords: wgs84ToGcj02(lat, lng) });
-      },
-      (e: any) => {
-        const code = Number(e?.code);
-        finish({ coords: null, reason: code === 1 ? 'denied' : code === 3 ? 'timeout' : 'error' });
-      },
-      { enableHighAccuracy: true, timeout: ms, maximumAge: 60000 },
-    );
-  });
+  // 微信内优先 JS-SDK getLocation：navigator.geolocation 在微信浏览器里经常直接返回权限拒绝，
+  // 这正是首页「重新定位」提示「定位权限未开启」的根因。签名/用户拒绝时再退回浏览器定位。
+  return (async (): Promise<ProbeResult> => {
+    const { getWxLocation } = await import('../utils/wechat');
+    const wxPos = await withTimeout(getWxLocation(), Math.max(ms, 8000)).catch(() => null);
+    if (wxPos) return { coords: wxPos };
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      return { coords: null, reason: 'unsupported' };
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (r: ProbeResult) => {
+        if (settled) return;
+        settled = true;
+        resolve(r);
+      };
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          const lat = Number(p?.coords?.latitude);
+          const lng = Number(p?.coords?.longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            finish({ coords: null, reason: 'error' });
+            return;
+          }
+          finish({ coords: wgs84ToGcj02(lat, lng) });
+        },
+        (e: any) => {
+          const code = Number(e?.code);
+          finish({ coords: null, reason: code === 1 ? 'denied' : code === 3 ? 'timeout' : 'error' });
+        },
+        { enableHighAccuracy: true, timeout: ms, maximumAge: 60000 },
+      );
+    });
+  })();
   // #endif
   // #ifndef H5
   return new Promise((resolve) => {

@@ -67,7 +67,7 @@ const hint = computed(() => {
   const r = props.reason || '';
   if (props.status === 'locating') return '正在获取当前位置…';
   if (r === 'denied' || r === 'privacy') {
-    return '定位权限被拒绝：浏览器请在地址栏站点设置中允许定位；小程序请在设置中开启位置权限。';
+    return '定位权限被拒绝：微信内请允许「位置信息」后重试；浏览器请在站点设置中允许定位。也可直接用「地图选点」标注位置。';
   }
   if (r === 'timeout') return '定位超时，请检查网络或到信号更好的位置重试。';
   if (r === 'unsupported') return '当前环境不支持定位，可选择城市/区继续。';
