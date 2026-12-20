@@ -1,4 +1,6 @@
-import { getGraphQLClient } from '../client';
+import { GraphQLClient } from 'graphql-request';
+import { getGraphQLClient, getShopApiUrl, getSessionToken } from '../client';
+import { useAuthStore } from '../../stores/auth';
 import { ORDER_FRAGMENT } from '../fragments';
 
 export async function getActiveOrder() {
@@ -20,6 +22,40 @@ export async function getOrders(options?: { take?: number; skip?: number }) {
     const query = `${ORDER_FRAGMENT}
         query GetOrders($options: OrderListOptions) { myOrders(options: $options) { items { ...OrderDetail } totalItems } }`;
     return client.request(query, { options: { take: 10, sort: { createdAt: 'DESC' }, ...options } });
+}
+
+/**
+ * 跨渠道「我的订单」：同一顾客在平台默认店、各店铺渠道与外卖渠道下的订单混排分页。
+ * myOrders 按当前渠道过滤，只能看到当前店铺的单；聚合由 shop-api 的
+ * myOrdersAcrossChannels 提供（server: cjk-plugin my-orders-shop.resolver）。
+ * channelCode/channelName 用于列表标注来源店铺与跳转对应渠道详情。
+ */
+export async function getOrdersAcrossChannels(options?: { take?: number; skip?: number; filter?: any }) {
+    const client = getGraphQLClient();
+    const query = `${ORDER_FRAGMENT}
+        query GetOrdersAcrossChannels($options: OrderListOptions) {
+            myOrdersAcrossChannels(options: $options) {
+                items { ...OrderDetail channelCode channelName }
+                totalItems
+            }
+        }`;
+    return client.request(query, { options: { take: 10, sort: { createdAt: 'DESC' }, ...options } });
+}
+
+/**
+ * 指定渠道查单：跨渠道订单详情页用（订单归属下单时的渠道，当前渠道上下文可能不同）。
+ * 会话（Authorization）是全局的，vendure-token 只切换 activeChannel —— 用独立 client 固定请求头，
+ * 避免被全局 client 的 tenantStore.token 覆盖。
+ */
+export async function getOrderByCodeInChannel(code: string, channelToken: string) {
+    const authStore = useAuthStore();
+    const headers: Record<string, string> = { 'vendure-token': channelToken };
+    const bearer = authStore.token || getSessionToken();
+    if (bearer) headers['Authorization'] = 'Bearer ' + bearer;
+    const client = new GraphQLClient(getShopApiUrl(), { headers });
+    const query = `${ORDER_FRAGMENT}
+        query OrderByCodeInChannel($code: String!) { orderByCode(code: $code) { ...OrderDetail } }`;
+    return client.request(query, { code });
 }
 
 export async function getOrderByCode(code: string) {

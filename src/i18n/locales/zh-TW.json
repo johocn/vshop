@@ -280,6 +280,10 @@
         "confirmReceive": "確認收貨",
         "applyAfterSale": "申請售後",
         "viewLogistics": "查看物流",
+        "takeawayTag": "外賣",
+        "scopeAll": "全部來源",
+        "scopeTakeaway": "只看外賣",
+        "scopeShop": "只看門店",
         "totalQty": "共{n}件",
         "modified": "已修改"
     },
@@ -912,6 +916,12 @@
     },
     "profile": {
         "defaultName": "用戶",
+        "notLoggedIn": "未登入",
+        "loginRegister": "登入 / 註冊",
+        "takeawayOrders": "外賣訂單",
+        "takeawayAddress": "外賣收貨地址",
+        "takeawayCoupons": "外賣優惠券",
+        "backToTakeaway": "返回外賣首頁",
         "memberCenter": "會員中心",
         "pointsExchange": "積分兌換",
         "pointsHistory": "積分明細",

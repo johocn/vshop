@@ -1,15 +1,31 @@
 <template>
   <view class="profile-page">
     <view class="profile-page__header">
-      <text class="profile-page__name">{{ customer?.firstName || t('profile.defaultName') }} {{ customer?.lastName || '' }}</text>
+      <text class="profile-page__name">{{ displayName }}</text>
       <text class="profile-page__email">{{ customer?.emailAddress || '' }}</text>
     </view>
     <view class="profile-page__menu">
+      <view v-if="!authStore.isLoggedIn" class="menu-item" @click="goLogin">
+        <text>{{ t('profile.loginRegister') }}</text><text class="menu-arrow">></text>
+      </view>
       <view v-if="!tenantStore.platformMode" class="menu-item" @click="tenantStore.goPlatformHome()">
         <text>{{ t('category.backToPlatform') }}</text><text class="menu-arrow">></text>
       </view>
       <view class="menu-item" @click="navTo('/pkg-order/pages/orders')">
         <text>{{ t('profile.myOrders') }}</text><text class="menu-arrow">></text>
+      </view>
+      <!-- 外卖与门店订单已在同一个「我的订单」页聚合展示，这里只做子集入口 -->
+      <view class="menu-item" @click="navTo('/pkg-order/pages/orders?type=takeaway')">
+        <text>{{ t('profile.takeawayOrders') }}</text><text class="menu-arrow">></text>
+      </view>
+      <view class="menu-item" v-if="IS_H5" @click="openWaimai('/pkg-user/pages/address-book')">
+        <text>{{ t('profile.takeawayAddress') }}</text><text class="menu-arrow">></text>
+      </view>
+      <view class="menu-item" v-if="IS_H5" @click="openWaimai('/pkg-promotion/pages/my-coupons')">
+        <text>{{ t('profile.takeawayCoupons') }}</text><text class="menu-arrow">></text>
+      </view>
+      <view class="menu-item" v-if="IS_H5" @click="goWaimaiHome">
+        <text>{{ t('profile.backToTakeaway') }}</text><text class="menu-arrow">></text>
       </view>
       <view v-if="subscribeAvailable" class="menu-item" @click="openAuth">
         <view class="menu-item__label">
@@ -91,6 +107,22 @@ const customer = ref<any>(null);
 /** 意见反馈未读数（登录态 onShow 拉取；未登录/失败静默 0） */
 const fbUnread = ref(0);
 
+/** 当前平台是否 H5（外卖子应用只有 H5 有，非 H5 隐藏相关入口避免死链） */
+const IS_H5 = (() => {
+    let h5 = false;
+    // #ifdef H5
+    h5 = true;
+    // #endif
+    return h5;
+})();
+
+/** 头部昵称：登录且资料就绪才展示姓名，否则明确提示登录 */
+const displayName = computed(() => {
+    const name = [customer.value?.firstName, customer.value?.lastName].filter(Boolean).join(' ');
+    if (name) return name;
+    return authStore.isLoggedIn ? t('profile.defaultName') : t('profile.notLoggedIn');
+});
+
 /** 拉取意见反馈未读数（失败/未登录静默 0） */
 async function fetchUnread() {
     try {
@@ -104,10 +136,18 @@ async function fetchUnread() {
 onShow(() => {
     if (authStore.isLoggedIn) {
         fetchUnread();
+        // 登录态可能在别处（外卖站/登录页）发生变化，回到本页时刷新一次资料
+        if (!customer.value) fetchCustomer();
     } else {
         fbUnread.value = 0;
+        customer.value = null;
     }
 });
+
+/** 拉取当前顾客资料（未登录/失败静默） */
+async function fetchCustomer() {
+    try { const res: any = await getActiveCustomer(); customer.value = res.activeCustomer; } catch (e) { customer.value = null; }
+}
 
 // 冷启动竞态兜底：uni-app 不等 App.onLaunch（async initTenant+restoreSession）结束就触发页面 onShow，
 // onShow 可能先以未登录态返回；登录态就绪翻转时补拉一次，保证冷启动直进「我的」也能看到角标
@@ -137,10 +177,25 @@ function chooseLanguage() {
 }
 
 onMounted(async () => {
-    try { const res: any = await getActiveCustomer(); customer.value = res.activeCustomer; } catch (e) {}
+    if (authStore.isLoggedIn) fetchCustomer();
 });
 
 function navTo(url: string) { uni.navigateTo({ url }); }
+
+function goLogin() { uni.navigateTo({ url: '/pages/login/index' }); }
+
+/** 外卖侧页面统一在 /waimai/ 子应用里（H5 用绝对 hash 路径整页跳转，其他端无该应用则忽略） */
+function openWaimai(path: string) {
+    // #ifdef H5
+    window.location.href = '/waimai/#' + path;
+    // #endif
+}
+
+function goWaimaiHome() {
+    // #ifdef H5
+    window.location.href = '/waimai/';
+    // #endif
+}
 
 async function doLogout() {
     try { await logout(); } catch (e) {}

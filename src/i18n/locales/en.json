@@ -281,6 +281,10 @@
         "confirmReceive": "Confirm Receipt",
         "applyAfterSale": "Apply for After-Sale",
         "viewLogistics": "Track Logistics",
+        "takeawayTag": "Takeaway",
+        "scopeAll": "All sources",
+        "scopeTakeaway": "Takeaway only",
+        "scopeShop": "Shops only",
         "totalQty": "{n} items",
         "modified": "Modified"
     },
@@ -916,6 +920,12 @@
     },
     "profile": {
         "defaultName": "User",
+        "notLoggedIn": "Not signed in",
+        "loginRegister": "Log In / Sign Up",
+        "takeawayOrders": "Takeaway Orders",
+        "takeawayAddress": "Takeaway Addresses",
+        "takeawayCoupons": "Takeaway Coupons",
+        "backToTakeaway": "Back to Takeaway",
         "memberCenter": "Member Center",
         "pointsExchange": "Redeem Points",
         "pointsHistory": "Points History",

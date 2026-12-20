@@ -79,7 +79,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { getOrderByCode, getMyOrderPackages } from '../../api/queries/order';
+import { getOrderByCode, getOrderByCodeInChannel, getMyOrderPackages } from '../../api/queries/order';
+import { resolveChannelByCode } from '../../api/queries/channel';
 import { getMyReviews } from '../../api/queries/review';
 import { confirmOrderReceipt, cancelMyOrder as cancelMyOrderApi } from '../../api/mutations/order';
 import { useAuthStore } from '../../stores/auth';
@@ -125,7 +126,24 @@ const isFullyReviewed = computed(() => {
 onMounted(async () => {
     const pages = getCurrentPages(); const page = pages[pages.length - 1] as any;
     const code = page?.options?.code; if (!code) return;
-    try { const res: any = await getOrderByCode(code); order.value = res.orderByCode; } catch (e) { console.error(e); }
+    /**
+     * 跨渠道订单：订单归属下单时的渠道，当前页面上下文的 vendure-token 可能不同，
+     * 直接 orderByCode 会查不到。列表跳转带 ?channel=<渠道 code>，这里换出该渠道 token 再查。
+     */
+    const channelCode = page?.options?.channel ? String(page.options.channel) : '';
+    let channelToken = '';
+    if (channelCode) {
+        try {
+            const ch: any = await resolveChannelByCode(channelCode);
+            channelToken = ch?.resolveChannelByCode?.token || '';
+        } catch (e) {}
+    }
+    try {
+        const res: any = channelToken
+            ? await getOrderByCodeInChannel(code, channelToken)
+            : await getOrderByCode(code);
+        order.value = res.orderByCode;
+    } catch (e) { console.error(e); }
     // 物流单号取自「本人订单包裹」（myOrderPackages 内部按 activeUserId 归属校验），
     // 不能用 afterSalesRequest(id)：其入参是售后单 id，传订单 id 恒查不到。
     try {

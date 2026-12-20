@@ -281,6 +281,10 @@
         "confirmReceive": "受取を確認",
         "applyAfterSale": "アフターサービスを申請",
         "viewLogistics": "配送状況を確認",
+        "takeawayTag": "デリバリー",
+        "scopeAll": "すべて",
+        "scopeTakeaway": "デリバリーのみ",
+        "scopeShop": "店舗商品のみ",
         "totalQty": "計{n}点",
         "modified": "変更済み"
     },
@@ -913,6 +917,12 @@
     },
     "profile": {
         "defaultName": "ユーザー",
+        "notLoggedIn": "未ログイン",
+        "loginRegister": "ログイン / 登録",
+        "takeawayOrders": "デリバリー注文",
+        "takeawayAddress": "デリバリー住所",
+        "takeawayCoupons": "デリバリークーポン",
+        "backToTakeaway": "デリバリーホームへ",
         "memberCenter": "会員センター",
         "pointsExchange": "ポイント交換",
         "pointsHistory": "ポイント履歴",

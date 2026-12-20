@@ -86,6 +86,19 @@ onLaunch(async (options: any) => {
     await authStore.restoreSession();
     tenantStore.tenantReady = true;
 
+    // #ifdef H5
+    // 「我的」统一在主站后，外卖站（同源 /waimai/）与主站共用一个登录态：
+    // 另一标签页登录/退出会写 auth_token/auth_userId，storage 事件让当前页即时跟随，
+    // 否则已打开的页面会一直停留在旧的内存态（表现为「主站已登录、外卖未登录」）。
+    if (typeof window !== 'undefined') {
+        window.addEventListener('storage', (e: StorageEvent) => {
+            if (e.key === 'auth_token' || e.key === 'auth_userId') {
+                void useAuthStore().restoreSession();
+            }
+        });
+    }
+    // #endif
+
     // Capture invite code from URL ref parameter
     // #ifdef H5
     try {

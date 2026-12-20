@@ -281,6 +281,10 @@
         "confirmReceive": "수령 확인",
         "applyAfterSale": "A/S 신청",
         "viewLogistics": "배송 조회",
+        "takeawayTag": "배달",
+        "scopeAll": "전체",
+        "scopeTakeaway": "배달만",
+        "scopeShop": "매장 상품만",
         "totalQty": "총 {n}개",
         "modified": "수정됨"
     },
@@ -913,6 +917,12 @@
     },
     "profile": {
         "defaultName": "사용자",
+        "notLoggedIn": "로그인 안 됨",
+        "loginRegister": "로그인 / 회원가입",
+        "takeawayOrders": "배달 주문",
+        "takeawayAddress": "배달 주소",
+        "takeawayCoupons": "배달 쿠폰",
+        "backToTakeaway": "배달 홈으로",
         "memberCenter": "회원 센터",
         "pointsExchange": "포인트 교환",
         "pointsHistory": "포인트 내역",
