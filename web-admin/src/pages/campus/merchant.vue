@@ -2109,8 +2109,8 @@ async function accept(o: MerchantBoardOrder) {
   actingId.value = o.id;
   try {
     await campusMerchantAcceptOrder(o.id);
-    // onAccepted 模式：接单成功即打小票（打失败不阻塞接单，顶部条可重试/补打）
-    if (board.value.printMode === 'onAccepted') enqueuePrint(o, true);
+    // onAccepted 模式：本地通道接单即打小票（云通道由后端接单即出票，无需前端再打）
+    if (isLocal.value && board.value.printMode === 'onAccepted') enqueuePrint(o, true);
     await refresh();
   } catch (err: any) {
     uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusMerchant.opFailed')), icon: 'none' });
@@ -2154,7 +2154,7 @@ async function runBatch(kind: 'accept' | 'cook') {
         const failIds = new Set((res.failed ?? []).map(f => String(f.orderId)));
         picked.value = [];
         // onAccepted 模式：本地通道逐张出票（云通道由后端接单即出票，无需前端再打）
-        if (isAccept && board.value.printMode === 'onAccepted') {
+        if (isLocal.value && isAccept && board.value.printMode === 'onAccepted') {
           for (const o of targets) if (!failIds.has(o.id)) enqueuePrint(o);
         }
         await refresh();

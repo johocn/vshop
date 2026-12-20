@@ -81,6 +81,19 @@ fi
 # 5) 备份轮转：仅保留最近 KEEP 份
 ls -dt "\${SITE}.bak_"* 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -rf || true
 
+# 5.5) 旧 hash 资源保留 7 天：部署瞬间仍在跑的旧页面会 import 上一版 chunk，
+#      直接切换目录会导致「Failed to fetch dynamically imported module」。同名以新产物为准。
+if [ -d "$BAK/assets" ] && [ -d "$SITE/assets" ]; then
+  kept=0
+  for f in "$BAK"/assets/*; do
+    [ -f "$f" ] || continue
+    n=$(basename "$f")
+    [ -f "$SITE/assets/$n" ] && continue
+    if [ -n "$(find "$f" -mtime -7 -print -quit)" ]; then cp -p "$f" "$SITE/assets/$n"; kept=$((kept+1)); fi
+  done
+  echo "[deploy] 保留旧资源 $kept 个（7 天内）"
+fi
+
 # 6) 配置检查通过后再 reload，避免坏配置导致整站 502
 docker exec 1Panel-openresty-3I6S openresty -t
 docker exec 1Panel-openresty-3I6S openresty -s reload
