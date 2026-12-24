@@ -28,10 +28,12 @@
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useTenantStore } from '../stores/tenant';
+import { useCartStore } from '../stores/cart';
 import { resetClient } from '../api/client';
 
 const { t } = useI18n();
 const tenantStore = useTenantStore();
+const cartStore = useCartStore();
 const tenantName = computed(() => tenantStore.tenantName);
 const tenantCode = computed(() => tenantStore.tenantCode);
 const tenants = computed(() => tenantStore.listTenants());
@@ -47,26 +49,29 @@ function backToPlatform() {
     tenantStore.goPlatformHome();
 }
 
-function selectTenant(code: string) {
+async function selectTenant(code: string) {
     if (code === tenantCode.value) {
         showPopup.value = false;
         return;
     }
-    const ok = tenantStore.switchTenant(code);
-    if (ok) {
-        resetClient();
-        showPopup.value = false;
-        // 刷新页面以重新加载所有数据。
-        // 带 ?tenant= 跳转：initTenant 优先级为 ?tenant= > localStorage > 域名 > 默认，
-        // 因此 e.joho.cn（域名绑定默认店）也能切到分店（原实现域名优先会把 ?tenant= 吃掉）。
-        setTimeout(() => {
-            // #ifdef H5
-            const url = new URL(window.location.href);
-            url.searchParams.set('tenant', code);
-            window.location.href = url.toString();
-            // #endif
-        }, 100);
-    }
+    await tenantStore.switchTenant(code);
+    resetClient();
+    // 切租户先清当前租户内存订单（平台购物车各租户分组仍保留），避免旧订单/旧价格被带到新租户
+    cartStore.clearCart();
+    cartStore.syncTenant(tenantStore.tenantCode);
+    showPopup.value = false;
+    // #ifdef H5
+    // 刷新页面以重新加载所有数据；带 ?tenant= 跳转确保域名绑定默认店时也能切到分店
+    setTimeout(() => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('tenant', code);
+        window.location.href = url.toString();
+    }, 100);
+    // #endif
+    // #ifndef H5
+    // 小程序不能整页刷新：重载首页让各页面按新租户 token 重新取数
+    uni.reLaunch({ url: '/pages/home/index' });
+    // #endif
 }
 </script>
 

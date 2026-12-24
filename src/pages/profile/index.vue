@@ -167,10 +167,10 @@ const currentLangLabel = computed(() => LOCALE_OPTIONS.find((o) => o.locale === 
 function chooseLanguage() {
     uni.showActionSheet({
         itemList: LOCALE_OPTIONS.map((o) => o.label),
-        success: (res) => {
+        success: async (res) => {
             const opt = res.tapIndex != null ? LOCALE_OPTIONS[res.tapIndex] : undefined;
             if (!opt || opt.locale === currentLocale.value) return;
-            setAppLocale(opt.locale);
+            await setAppLocale(opt.locale);
             uni.showToast({ title: t('profile.languageSwitched'), icon: 'none' });
         },
     });
@@ -200,7 +200,7 @@ function goWaimaiHome() {
 async function doLogout() {
     try { await logout(); } catch (e) {}
     authStore.logout();
-    cartStore.clearCart();
+    cartStore.clearAllCart();
     uni.reLaunch({ url: '/pages/login/index' });
 }
 </script>

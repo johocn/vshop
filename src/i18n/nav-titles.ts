@@ -1,4 +1,4 @@
-import { i18n, SUPPORTED_LOCALES } from './index';
+import { i18n, SUPPORTED_LOCALES, ensureLocaleMessages } from './index';
 
 /**
  * 导航标题集中式 i18n 映射：pages.json 路由 path（不带前导斜杠、不含 query）→ nav 命名空间 key。
@@ -158,8 +158,9 @@ export function applyTabbarLabels(): void {
  * setter 委托底层 composer，与页面 useI18n() 所取 global composer 同源，t() 自动重渲染）；
  * legacy: false 时为 WritableComputedRef。非法 locale 直接忽略。
  */
-export function setAppLocale(loc: string): void {
+export async function setAppLocale(loc: string): Promise<void> {
     if (!SUPPORTED_LOCALES.includes(loc)) return;
+    await ensureLocaleMessages(loc);
     const g = i18n.global as any;
     if (typeof g.locale === 'string') g.locale = loc;
     else g.locale.value = loc;

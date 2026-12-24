@@ -186,12 +186,12 @@ export function getApiBase(): string {
     return API_BASE;
 }
 
-/** 当前租户 + 会话的请求头（graphql-request 与 uni.uploadFile 共用） */
-export function getShopApiHeaders(): Record<string, string> {
+/** 当前租户 + 会话的请求头（graphql-request 与 uni.uploadFile 共用）；可显式指定渠道 token */
+export function getShopApiHeaders(channelToken?: string): Record<string, string> {
     const tenantStore = useTenantStore();
     const authStore = useAuthStore();
     const headers: Record<string, string> = {
-        'vendure-token': tenantStore.token,
+        'vendure-token': channelToken !== undefined ? channelToken : tenantStore.token,
     };
     if (authStore.token) {
         headers['Authorization'] = 'Bearer ' + authStore.token;
@@ -225,33 +225,25 @@ export function openTenantGate() {
     gateWaiters.splice(0).forEach((fire) => fire());
 }
 
-/** 业务请求闸门：token 未就绪时挂起，≤8s 兜底放行（避免骨架屏永久卡死） */
-export function waitTenantGate(): Promise<void> {
-    if (gateOpen) return Promise.resolve();
-    return new Promise<void>((resolve) => {
+/**
+ * 业务请求闸门：token 未就绪时挂起，≤8s 超时。
+ * 返回值表示是否真正就绪；超时返回 false，调用方必须拒绝请求，
+ * 绝不能带空 vendure-token 落到默认渠道（会导致 1 元/25 元串渠道）。
+ */
+export function waitTenantGate(): Promise<boolean> {
+    if (gateOpen) return Promise.resolve(true);
+    return new Promise<boolean>((resolve) => {
         let done = false;
-        const fire = () => {
+        const fire = (ready: boolean) => {
             if (done) return;
             done = true;
-            const i = gateWaiters.indexOf(fire);
+            const i = gateWaiters.indexOf(waiter);
             if (i >= 0) gateWaiters.splice(i, 1);
-            resolve();
+            resolve(ready);
         };
-        gateWaiters.push(fire);
-        setTimeout(() => {
-            // 闸门已在超时前正常打开时不能再提示「超时」，否则每次冷启动都会误报一次
-            if (done) return;
-            fire();
-            // 超时放行意味着请求将带着空 vendure-token 落到默认渠道：
-            // 必须明确提示，不能静默让用户看到默认店铺的商品与价格。
-            try {
-                uni.showToast({
-                    title: i18n.global.t('common.tenantTimeout'),
-                    icon: 'none',
-                    duration: 3000,
-                });
-            } catch { /* 非 UI 环境忽略 */ }
-        }, TENANT_GATE_TIMEOUT_MS);
+        const waiter = () => fire(true);
+        gateWaiters.push(waiter);
+        setTimeout(() => fire(false), TENANT_GATE_TIMEOUT_MS);
     });
 }
 
@@ -282,11 +274,23 @@ function createInnerClient(): GraphQLClient {
  * 被快照的 —— 若把闸门放到 customFetch 里，headers 早已是空 token，闸门形同虚设。
  */
 class ShopClient implements ShopGraphQLClient {
-    constructor(private inner: GraphQLClient, private gated: boolean) {}
+    constructor(private inner: GraphQLClient, private gated: boolean, private fixedToken?: string) {}
 
     async request<T = any>(query: any, variables?: any, ...rest: any[]): Promise<T> {
-        if (this.gated) await waitTenantGate();
-        this.inner.setHeaders(getShopApiHeaders());
+        let token = this.fixedToken || '';
+        if (!token) {
+            if (this.gated) {
+                const ready = await waitTenantGate();
+                token = useTenantStore().token || '';
+                if (!ready || !token) {
+                    // 禁止空 token 落到默认渠道：宁可失败让页面重试，也不能展示/提交错租户订单
+                    throw new Error(i18n.global.t('common.tenantTimeout'));
+                }
+            } else {
+                token = useTenantStore().token || '';
+            }
+        }
+        this.inner.setHeaders(getShopApiHeaders(token));
         try {
             return await (this.inner.request as any)(query, variables, ...rest);
         } catch (e: any) {
@@ -302,10 +306,24 @@ class ShopClient implements ShopGraphQLClient {
     }
 }
 
-/** 业务请求入口：租户 token 未就绪前一律挂起 */
+/** 业务请求入口：租户 token 未就绪前一律挂起，超时/为空直接抛错，不回落默认渠道 */
 export function getGraphQLClient(): ShopGraphQLClient {
     if (!clientInstance) clientInstance = createInnerClient();
     return new ShopClient(clientInstance, true);
+}
+
+/**
+ * 指定渠道 client：平台购物车按租户分组查询/修改各自 activeOrder 时使用。
+ * 显式固定 vendure-token，不受全局当前租户影响；空 token 直接拒绝。
+ */
+export function getChannelClient(channelToken: string): ShopGraphQLClient {
+    const token = String(channelToken || '').trim();
+    if (!token) throw new Error(i18n.global.t('common.tenantTimeout'));
+    const inner = new GraphQLClient(API_URL, {
+        fetch: customFetch as any,
+        headers: getShopApiHeaders(token),
+    });
+    return new ShopClient(inner, false, token);
 }
 
 /** 引导查询入口（免闸门）：仅限解析渠道本身，见上方说明 */

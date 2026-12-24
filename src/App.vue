@@ -5,7 +5,8 @@ import { useTenantStore } from './stores/tenant';
 import { useAuthStore } from './stores/auth';
 import { useCartStore } from './stores/cart';
 import { setupRouteGuard } from './composables/useAuthGuard';
-import { applyNavTitle, setupNavTitleInterceptor, startNavTitleWatch } from './i18n/nav-titles';
+import { applyNavTitle, setupNavTitleInterceptor, startNavTitleWatch, setAppLocale } from './i18n/nav-titles';
+import { initialLocale } from './i18n';
 import { getActiveOrder } from './api/queries/order';
 import { openTenantGate, setSessionToken } from './api/client';
 import { flush, installTelemetry } from './utils/telemetry';
@@ -41,6 +42,11 @@ onLaunch(async (options: any) => {
     // P4-4 埋点/错误上报：尽早在启动阶段装好，后续导航与异常都能采到
     installTelemetry();
 
+    // 非简体中文语言包按需加载（默认简体中文零额外请求），加载后再设置 locale
+    const savedLocale = initialLocale();
+    if (savedLocale !== 'zh-CN') {
+        try { await setAppLocale(savedLocale); } catch (e) { /* 语言包加载失败回退简体中文 */ }
+    }
     // 导航标题 i18n：四类导航成功后按目标页应用当前语言标题；启动页同样处理
     setupNavTitleInterceptor();
     applyNavTitle(String(options?.path || 'pages/home/index'));
@@ -81,6 +87,8 @@ onLaunch(async (options: any) => {
     // 必须早于 restoreSession：闸门语义是「渠道 token 就绪」而非「整体初始化完成」，
     // 否则 restoreSession 里的请求会等 tenantReady，而 tenantReady 又在其之后置位 → 死锁。
     openTenantGate();
+    // 同步当前租户的暂存购物车行（按租户隔离）
+    cartStore.syncTenant(tenantStore.tenantCode);
 
     // Restore auth token from storage (must be after initTenant sets token)
     await authStore.restoreSession();
@@ -145,7 +153,7 @@ onLaunch(async (options: any) => {
 
     authStore.onLogout(() => {
         setSessionToken(''); // clear session token, new anonymous session will be created
-        cartStore.clearCart();
+        cartStore.clearAllCart();
     });
 
     // #ifdef H5

@@ -130,7 +130,7 @@
         <view class="pf-ads__track">
           <view v-for="a in ads" :key="a.id" class="pf-ads__card" @click="openAd(a)">
             <view class="pf-ads__cover" :style="a.image ? undefined : defaultBannerBg">
-              <image v-if="a.image" :src="cdnImage(a.image, { width: 560 })" class="pf-ads__img" mode="aspectFill" />
+              <LazyImage v-if="a.image" :src="cdnImage(a.image, { width: 560 })" class="pf-ads__img" mode="aspectFill" />
               <text v-else class="pf-ads__ph">{{ a.title }}</text>
               <text class="pf-ads__tag">推广</text>
             </view>
@@ -202,7 +202,7 @@
         >
           <view class="pf-shop__head">
             <view class="pf-shop__logo" :class="'is-' + s.industryGroup">
-              <image v-if="s.logo" :src="cdnImage(s.logo, { width: 160 })" class="pf-shop__img" mode="aspectFill" />
+              <LazyImage v-if="s.logo" :src="cdnImage(s.logo, { width: 160 })" class="pf-shop__img" mode="aspectFill" />
               <text v-else class="pf-shop__char">{{ s.displayName.slice(0, 1) }}</text>
             </view>
             <view class="pf-shop__info">
@@ -245,7 +245,7 @@
                 @click.stop="openProduct(s, p, 'nearby')"
               >
                 <view class="pf-shop__good-img">
-                  <image v-if="p.image" :src="cdnImage(p.image, { width: 160 })" class="pf-shop__good-pic" mode="aspectFill" />
+                  <LazyImage v-if="p.image" :src="cdnImage(p.image, { width: 160 })" class="pf-shop__good-pic" mode="aspectFill" />
                   <text v-else class="pf-shop__good-char">{{ (p.name || '?').slice(0, 1) }}</text>
                 </view>
                 <text class="pf-shop__good-name">{{ p.name }}</text>
@@ -278,7 +278,7 @@
           @click="openHotProduct(p)"
         >
           <view class="pf-hot__cover">
-            <image v-if="p.image" :src="cdnImage(p.image, { width: 320 })" class="pf-hot__img" mode="aspectFill" />
+            <LazyImage v-if="p.image" :src="cdnImage(p.image, { width: 320 })" class="pf-hot__img" mode="aspectFill" />
             <text v-else class="pf-hot__char">{{ (p.name || '?').slice(0, 1) }}</text>
             <text v-if="hotSalesText(p.sales)" class="pf-hot__sales">{{ hotSalesText(p.sales) }}</text>
           </view>
@@ -303,7 +303,7 @@
       <view v-if="recommend.length" class="pf-grid">
         <view v-for="s in recommend" :key="s.code" class="pf-card" @click="openShop(s)">
           <view class="pf-card__cover" :class="'is-' + s.industryGroup">
-            <image v-if="s.logo" :src="cdnImage(s.logo, { width: 360 })" class="pf-card__img" mode="aspectFill" />
+            <LazyImage v-if="s.logo" :src="cdnImage(s.logo, { width: 360 })" class="pf-card__img" mode="aspectFill" />
             <text v-else class="pf-card__char">{{ s.displayName.slice(0, 1) }}</text>
             <text class="pf-card__badge">{{ industryLabel(s.industryType) }}</text>
           </view>
@@ -318,7 +318,7 @@
                 class="pf-card__good"
                 @click.stop="openProduct(s, p, 'likes')"
               >
-                <image v-if="p.image" :src="cdnImage(p.image, { width: 120 })" class="pf-card__good-pic" mode="aspectFill" />
+                <LazyImage v-if="p.image" :src="cdnImage(p.image, { width: 120 })" class="pf-card__good-pic" mode="aspectFill" />
                 <text class="pf-card__good-price">¥{{ yuan(p.price) }}</text>
               </view>
             </view>
@@ -359,6 +359,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import LazyImage from '../components/LazyImage.vue';
 import { onPullDownRefresh } from '@dcloudio/uni-app';
 import { useTenantStore } from '../../../stores/tenant';
 import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel';

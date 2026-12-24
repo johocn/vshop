@@ -1,9 +1,13 @@
-import { getGraphQLClient } from '../client';
+import { getGraphQLClient, getChannelClient } from '../client';
 import { CART_FRAGMENT } from '../fragments';
 import { track } from '../../utils/telemetry';
 
-export async function addItemToOrder(productVariantId: string, quantity: number) {
-    const client = getGraphQLClient();
+function cartClient(channelToken?: string) {
+    return channelToken ? getChannelClient(channelToken) : getGraphQLClient();
+}
+
+export async function addItemToOrder(productVariantId: string, quantity: number, channelToken?: string) {
+    const client = cartClient(channelToken);
     const mutation = `${CART_FRAGMENT}
         mutation AddToCart($productVariantId: ID!, $quantity: Int!) { addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) { ... on Order { ...CartInfo } ... on ErrorResult { errorCode message } } }`;
     const res: any = await client.request(mutation, { productVariantId, quantity });
@@ -14,22 +18,22 @@ export async function addItemToOrder(productVariantId: string, quantity: number)
     return res;
 }
 
-export async function adjustOrderLine(orderLineId: string, quantity: number) {
-    const client = getGraphQLClient();
+export async function adjustOrderLine(orderLineId: string, quantity: number, channelToken?: string) {
+    const client = cartClient(channelToken);
     const mutation = `${CART_FRAGMENT}
         mutation AdjustLine($orderLineId: ID!, $quantity: Int!) { adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity) { ... on Order { ...CartInfo } ... on ErrorResult { errorCode message } } }`;
     return client.request(mutation, { orderLineId, quantity });
 }
 
-export async function removeOrderLine(orderLineId: string) {
-    const client = getGraphQLClient();
+export async function removeOrderLine(orderLineId: string, channelToken?: string) {
+    const client = cartClient(channelToken);
     const mutation = `${CART_FRAGMENT}
         mutation RemoveLine($orderLineId: ID!) { removeOrderLine(orderLineId: $orderLineId) { ... on Order { ...CartInfo } ... on ErrorResult { errorCode message } } }`;
     return client.request(mutation, { orderLineId });
 }
 
-export async function removeAllOrderLines() {
-    const client = getGraphQLClient();
+export async function removeAllOrderLines(channelToken?: string) {
+    const client = cartClient(channelToken);
     const mutation = `${CART_FRAGMENT}
         mutation RemoveAllLines { removeAllOrderLines { ... on Order { ...CartInfo } ... on ErrorResult { errorCode message } } }`;
     return client.request(mutation);

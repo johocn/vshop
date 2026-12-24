@@ -1,5 +1,5 @@
 import { GraphQLClient } from 'graphql-request';
-import { getGraphQLClient, getShopApiUrl, getSessionToken } from '../client';
+import { getGraphQLClient, getChannelClient, getShopApiUrl, getSessionToken } from '../client';
 import { useAuthStore } from '../../stores/auth';
 import { ORDER_FRAGMENT } from '../fragments';
 
@@ -7,6 +7,14 @@ export async function getActiveOrder() {
     const client = getGraphQLClient();
     const query = `${ORDER_FRAGMENT}
         query ActiveOrder { activeOrder { ...OrderDetail } }`;
+    return client.request(query);
+}
+
+/** 指定渠道查 activeOrder：平台购物车按租户分组展示时使用，避免串到当前/默认渠道 */
+export async function getActiveOrderInChannel(channelToken: string) {
+    const client = getChannelClient(channelToken);
+    const query = `${ORDER_FRAGMENT}
+        query ActiveOrderInChannel { activeOrder { ...OrderDetail } }`;
     return client.request(query);
 }
 

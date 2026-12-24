@@ -207,7 +207,9 @@
         "restoreFail": "{n} item(s) out of stock, failed to restore",
         "delistedTip": "This item is off the shelf, please remove it",
         "removeConfirm": "Remove this item?",
-        "removed": "Removed"
+        "removed": "Removed",
+        "platformSplitTip": "Platform cart checks out per shop; each shop creates its own order",
+        "batchCheckout": "Checkout all ({n} shops)"
     },
     "product": {
         "addToCart": "Add to Cart",
@@ -313,6 +315,7 @@
         "payment": "Payment Method",
         "submitOrder": "Submit Order",
         "processing": "Processing...",
+        "batchTitle": "Platform batch checkout {current}/{total}",
         "shippingFee": "Shipping Fee",
         "totalPayable": "Total",
         "shippingMethod": {
@@ -433,6 +436,8 @@
         "view": "View",
         "viewOrder": "View Order",
         "continueShopping": "Continue Shopping",
+        "batchNext": "Next shop to checkout: {name}",
+        "continueBatch": "Continue next shop",
         "querying": "Checking...",
         "paid": "Paid",
         "unpaid": "Unpaid",

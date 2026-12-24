@@ -33,9 +33,6 @@ export interface PlatformRegionPick {
 
 const LOCATION_KEY = 'vshop:platform:location:v1';
 const ADDRESS_CENTER_KEY = 'vshop:platform:addr-center:v1';
-const GEO_DENIED_KEY = 'vshop:platform:geo-denied-at';
-/** H5 拒绝后 24 小时内自动流程不再触发权限弹窗 */
-const DENIED_COOLDOWN = 24 * 60 * 60 * 1000;
 const ADDRESS_CENTER_TTL = 7 * 24 * 60 * 60 * 1000;
 
 function readJson<T>(key: string): T | null {
@@ -78,84 +75,59 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-const PI = Math.PI;
-const GCJ_A = 6378245.0;
-const GCJ_EE = 0.00669342162296594323;
-
-function outOfChina(lat: number, lng: number): boolean {
-  return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271;
-}
-
-function transformLat(x: number, y: number): number {
-  let ret = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
-  ret += ((20 * Math.sin(6 * x * PI) + 20 * Math.sin(2 * x * PI)) * 2) / 3;
-  ret += ((20 * Math.sin(y * PI) + 40 * Math.sin((y / 3) * PI)) * 2) / 3;
-  ret += ((160 * Math.sin((y / 12) * PI) + 320 * Math.sin((y * PI) / 30)) * 2) / 3;
-  return ret;
-}
-
-function transformLng(x: number, y: number): number {
-  let ret = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
-  ret += ((20 * Math.sin(6 * x * PI) + 20 * Math.sin(2 * x * PI)) * 2) / 3;
-  ret += ((20 * Math.sin(x * PI) + 40 * Math.sin((x / 3) * PI)) * 2) / 3;
-  ret += ((150 * Math.sin((x / 12) * PI) + 300 * Math.sin((x / 30) * PI)) * 2) / 3;
-  return ret;
-}
-
-/** 浏览器返回 WGS84，店铺坐标为 GCJ-02；国内需要偏移修正，避免距离偏差数百米 */
-function wgs84ToGcj02(lat: number, lng: number): { lat: number; lng: number } {
-  if (outOfChina(lat, lng)) return { lat, lng };
-  let dLat = transformLat(lng - 105, lat - 35);
-  let dLng = transformLng(lng - 105, lat - 35);
-  const radLat = (lat / 180) * PI;
-  let magic = Math.sin(radLat);
-  magic = 1 - GCJ_EE * magic * magic;
-  const sqrtMagic = Math.sqrt(magic);
-  dLat = (dLat * 180) / (((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic)) * PI);
-  dLng = (dLng * 180) / ((GCJ_A / sqrtMagic) * Math.cos(radLat) * PI);
-  return { lat: lat + dLat, lng: lng + dLng };
-}
-
 interface ProbeResult {
   coords: { lat: number; lng: number } | null;
   reason?: PlatformLocationFailReason;
 }
 
-/** H5：uni.getLocation 在当前构建不可用，直接用浏览器定位；小程序继续用 uni.getLocation */
+/** H5：与外卖结算页新增地址一致，走 uni.getLocation（浏览器定位失败/被拒时自动降级腾讯 IP 粗定位）；小程序继续用 uni.getLocation */
 function probePosition(ms: number): Promise<ProbeResult> {
   // #ifdef H5
-  // 微信内优先 JS-SDK getLocation：navigator.geolocation 在微信浏览器里经常直接返回权限拒绝，
-  // 这正是首页「重新定位」提示「定位权限未开启」的根因。签名/用户拒绝时再退回浏览器定位。
+  // 微信内优先 JS-SDK getLocation；失败/被拒后不要直接用 navigator.geolocation（微信里常被拒），
+  // 而是走 uni.getLocation：uni-h5 内部先尝试浏览器定位，失败时用 main.ts 注入的 qqMapKey 请求腾讯 IP 粗定位，
+  // 与外卖结算页「新增地址自动定位」同一方案，精度差但可用。
   return (async (): Promise<ProbeResult> => {
     const { getWxLocation } = await import('../utils/wechat');
-    const wxPos = await withTimeout(getWxLocation(), Math.max(ms, 8000)).catch(() => null);
+    const wxPos = await withTimeout(getWxLocation(), 5000).catch(() => null);
     if (wxPos) return { coords: wxPos };
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      return { coords: null, reason: 'unsupported' };
-    }
-    return new Promise((resolve) => {
+    const budget = Math.max(ms, 12000);
+    return new Promise<ProbeResult>((resolve) => {
       let settled = false;
       const finish = (r: ProbeResult) => {
         if (settled) return;
         settled = true;
         resolve(r);
       };
-      navigator.geolocation.getCurrentPosition(
-        (p) => {
-          const lat = Number(p?.coords?.latitude);
-          const lng = Number(p?.coords?.longitude);
-          if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-            finish({ coords: null, reason: 'error' });
-            return;
-          }
-          finish({ coords: wgs84ToGcj02(lat, lng) });
-        },
-        (e: any) => {
-          const code = Number(e?.code);
-          finish({ coords: null, reason: code === 1 ? 'denied' : code === 3 ? 'timeout' : 'error' });
-        },
-        { enableHighAccuracy: true, timeout: ms, maximumAge: 60000 },
-      );
+      const timer = setTimeout(() => finish({ coords: null, reason: 'timeout' }), budget + 500);
+      try {
+        uni.getLocation({
+          type: 'gcj02',
+          isHighAccuracy: true,
+          // 浏览器定位最多等 6s，留足时间给 uni-h5 在失败/被拒后走腾讯 IP 兜底
+          highAccuracyExpireTime: Math.min(budget - 1000, 6000),
+          success: (res: any) => {
+            clearTimeout(timer);
+            const lat = Number(res?.latitude);
+            const lng = Number(res?.longitude);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+              finish({ coords: null, reason: 'error' });
+              return;
+            }
+            finish({ coords: { lat, lng } });
+          },
+          fail: (err: any) => {
+            clearTimeout(timer);
+            const msg = String(err?.errMsg || err?.message || err || '');
+            finish({
+              coords: null,
+              reason: /auth\s*deny|authorize|permission|denied|拒绝|权限/i.test(msg) ? 'denied' : 'error',
+            });
+          },
+        } as any);
+      } catch {
+        clearTimeout(timer);
+        finish({ coords: null, reason: 'unsupported' });
+      }
     });
   })();
   // #endif
@@ -263,14 +235,6 @@ export function usePlatformLocation() {
 
   function requestGps(force = false): Promise<PlatformLocationBase | null> {
     if (gpsRunning) return gpsRunning;
-    if (!force) {
-      const deniedAt = Number(uni.getStorageSync(GEO_DENIED_KEY) || 0);
-      if (deniedAt && Date.now() - deniedAt < DENIED_COOLDOWN) {
-        status.value = 'failed';
-        reason.value = 'denied';
-        return Promise.resolve(null);
-      }
-    }
     status.value = 'locating';
     reason.value = null;
     const started = Date.now();
@@ -291,13 +255,6 @@ export function usePlatformLocation() {
         track('platform_location_success', { source: 'gps', ms: Date.now() - started });
         void enrichLabel(next.lat, next.lng);
         return next;
-      }
-      if (probe.reason === 'denied') {
-        try {
-          uni.setStorageSync(GEO_DENIED_KEY, Date.now());
-        } catch {
-          /* ignore */
-        }
       }
       status.value = 'failed';
       reason.value = probe.reason || 'error';
@@ -382,11 +339,6 @@ export function usePlatformLocation() {
   /** 用户主动重新定位：强制 GPS，覆盖手动城市 */
   async function relocate(): Promise<PlatformLocationBase | null> {
     seq++;
-    try {
-      uni.removeStorageSync(GEO_DENIED_KEY);
-    } catch {
-      /* ignore */
-    }
     return requestGps(true);
   }
 

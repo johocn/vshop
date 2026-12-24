@@ -42,7 +42,7 @@ function navTo(url: string) { uni.navigateTo({ url }); }
 async function doLogout() {
     try { await logout(); } catch (e) {}
     authStore.logout();
-    cartStore.clearCart();
+    cartStore.clearAllCart();
     uni.reLaunch({ url: '/pages/login/index' });
 }
 </script>

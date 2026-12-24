@@ -28,6 +28,10 @@
         {{ subscribeLoading ? t('wechatSubscribe.opening') : t('wechatSubscribe.enable') }}
       </button>
     </view>
+    <view v-if="batchNext" class="batch-next">
+      <text class="batch-next__text">{{ t('payResult.batchNext', { name: batchNext.tenantName || batchNext.tenantCode }) }}</text>
+      <button class="btn-primary" @click="continueBatch">{{ t('payResult.continueBatch') }}</button>
+    </view>
     <view class="pay-result__actions">
       <button class="btn-primary" @click="viewOrder(unpaidCodes[0] || orderCodes[0] || '')">{{ primaryLabel }}</button>
       <button v-if="status === 'pending'" class="btn-secondary" :disabled="refreshing" @click="refreshStatus">
@@ -50,6 +54,7 @@ import { handlePayment, type PaymentMethod } from '../../composables/usePayment'
 import { track, flush, reportError } from '../../utils/telemetry';
 import { takeRecommendAttribution } from '../../utils/recommend-attribution';
 import { useWechatSubscribe } from '../../composables/useWechatSubscribe';
+import { getBatchState, clearBatchState, openTenantCheckout, type BatchItem } from '../../utils/platform-batch';
 
 const { t } = useI18n();
 const cart = useCartStore();
@@ -70,6 +75,7 @@ const retryMethod = ref('');
 const warnText = ref('');
 const refreshing = ref(false);
 const retrying = ref(false);
+const batchNext = ref<BatchItem | null>(null);
 // 归因只上报一次（轮询/切前台可能多次触发成功态）
 let attributionReported = false;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -186,7 +192,31 @@ function stopPolling() {
     }
 }
 
+/** 批量结算：在线支付返回结果页后，找出下一家待结算租户 */
+function refreshBatchNext() {
+    const state = getBatchState();
+    if (!state) {
+        batchNext.value = null;
+        return;
+    }
+    const next = state.items.find((it) => it.status === 'pending');
+    if (!next) {
+        clearBatchState();
+        batchNext.value = null;
+        return;
+    }
+    batchNext.value = next;
+}
+
+async function continueBatch() {
+    const next = batchNext.value;
+    if (!next) return;
+    batchNext.value = null;
+    await openTenantCheckout(next.tenantCode, true, true);
+}
+
 onShow(async () => {
+    refreshBatchNext();
     const pending = [...cart.pendingLines];
     if (pending.length > 0) {
         // 进入本页代表本次结算已结束：未勾选行（未购买）必须回填，不能丢弃
@@ -318,6 +348,11 @@ function goHome() {
 </script>
 
 <style lang="scss" scoped>
+.batch-next {
+    margin: 24rpx 0; padding: 24rpx; border-radius: 16rpx; background: #f2eeff;
+    display: flex; flex-direction: column; gap: 16rpx; align-items: center;
+    &__text { font-size: 28rpx; color: #333; }
+}
 .pay-result {
     min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 120rpx 40rpx;
     &__icon { margin-bottom: 30rpx; }

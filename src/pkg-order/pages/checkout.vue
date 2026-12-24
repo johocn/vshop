@@ -1,5 +1,9 @@
 <template>
   <view class="checkout-page">
+    <view v-if="batchMode && batchItem" class="batch-bar">
+      <text class="batch-bar__title">{{ t('checkout.batchTitle', { current: batchIndex + 1, total: batchTotal }) }}</text>
+      <text class="batch-bar__shop">{{ batchItem.tenantName || batchItem.tenantCode }}</text>
+    </view>
     <!-- 配送方式（始终显示，置顶） -->
     <view class="section">
       <text class="section__title">{{ t('checkout.shipping') }}</text>
@@ -337,6 +341,9 @@
       <view class="summary-row summary-row--total"><text>{{ t('checkout.totalPayable') }}</text><text class="checkout-page__total">¥{{ cart.formatPrice(cart.order.totalWithTax) }}</text></view>
     </view>
 
+    <view v-if="batchMode && batchItem" class="batch-bar batch-bar--bottom">
+      <text class="batch-bar__title">{{ t('checkout.batchTitle', { current: batchIndex + 1, total: batchTotal }) }} · {{ batchItem.tenantName || batchItem.tenantCode }}</text>
+    </view>
     <button class="checkout-page__submit" :disabled="submitting || (selectedPayment === 'balance-pay' && balanceInsufficient)" @click="submitOrder">
       {{ submitting ? t('checkout.processing') : t('checkout.submitOrder') }}
     </button>
@@ -345,7 +352,12 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
+import { onLoad } from '@dcloudio/uni-app';
 import { useI18n } from 'vue-i18n';
+import {
+    getBatchState, saveBatchState, clearBatchState, openTenantCheckout,
+    type BatchItem,
+} from '../../utils/platform-batch';
 import PickupLocationSheet from '../../components/PickupLocationSheet.vue';
 import RegionPicker from '../../components/RegionPicker.vue';
 import type { PickupLocation } from '../../types/pickup';
@@ -378,6 +390,11 @@ const paymentMethods = ref<any[]>([]);
 const selectedShipping = ref('');
 const selectedPayment = ref('');
 const submitting = ref(false);
+// 平台购物车跨租户批量结算：当前结算页所属批次/店铺
+const batchMode = ref(false);
+const batchItem = ref<BatchItem | null>(null);
+const batchIndex = ref(0);
+const batchTotal = ref(0);
 // 拆单中途失败：已生成订单号 + 未购买商品行（取消未支付订单后回填购物车）
 const splitFailureCodes = ref<string[] | null>(null);
 const splitRestoreLines = ref<any[]>([]);
@@ -977,6 +994,50 @@ onMounted(() => {
     if (applied) invoiceHintOverride.value = String(applied);
 });
 
+function syncBatchItemForTenant() {
+    if (!batchMode.value) return;
+    const state = getBatchState();
+    if (!state) {
+        batchMode.value = false;
+        batchItem.value = null;
+        return;
+    }
+    // 优先按当前租户匹配 pending 项；租户尚未初始化时沿用批次 currentIndex
+    let idx = -1;
+    if (tenant.tenantCode) {
+        idx = state.items.findIndex((it) => it.tenantCode === tenant.tenantCode && it.status === 'pending');
+        if (idx < 0) idx = state.items.findIndex((it) => it.tenantCode === tenant.tenantCode);
+    }
+    if (idx < 0) idx = Math.min(Math.max(state.currentIndex, 0), state.items.length - 1);
+    const item = state.items[idx];
+    if (tenant.tenantCode && item.tenantCode !== tenant.tenantCode) {
+        // 当前租户不在批次中：视为普通结算
+        batchMode.value = false;
+        batchItem.value = null;
+        return;
+    }
+    state.currentIndex = idx;
+    saveBatchState(state);
+    batchItem.value = item;
+    batchIndex.value = idx;
+    batchTotal.value = state.items.length;
+}
+
+onLoad((query: any) => {
+    batchMode.value = String(query?.batch || '') === '1';
+    if (!batchMode.value) return;
+    if (!getBatchState()) {
+        batchMode.value = false;
+        return;
+    }
+    syncBatchItemForTenant();
+});
+
+// App.onLaunch 的 initTenant 是异步的：onLoad 时 tenantCode 可能还没就绪，就绪后再校准批次项
+watch(() => tenant.tenantCode, () => {
+    if (batchMode.value) syncBatchItemForTenant();
+});
+
 onMounted(async () => {
     // 加载租户 channel 配置（employeePickupMode、defaultLocation）
     await tenant.loadChannelConfig();
@@ -1252,6 +1313,49 @@ async function payCurrentOrder(method: string): Promise<string> {
 }
 
 /**
+ * 批量结算推进：记录当前租户订单结果，跳到下一家租户结算页。
+ * 返回 true 表示已接管跳转（调用方不要再跳 pay-result）。
+ * 在线支付由 handlePayment 发起外部跳转，返回后在 pay-result 页面继续下一家。
+ */
+async function afterBatchItemSubmitted(codes: string[], method: string): Promise<boolean> {
+    if (!batchMode.value) return false;
+    const state = getBatchState();
+    if (!state) {
+        batchMode.value = false;
+        return false;
+    }
+    const idx = state.items.findIndex((it) => it.tenantCode === tenant.tenantCode && it.status === 'pending');
+    if (idx < 0) return false;
+    const cleanCodes = codes.filter(Boolean);
+    state.items[idx] = { ...state.items[idx], status: 'done', orderCode: cleanCodes.join(',') };
+    const nextIdx = state.items.findIndex((it, i) => i > idx && it.status === 'pending');
+    const online = method === 'alipay' || method === 'douyinpay' || isWechatpayMethod(method);
+    // 仅 H5 在线支付会跳外部收银台：先让支付跳转发生，返回结果页后再继续下一家；小程序支付在本页完成可直接推进
+    let deferToPayResult = false;
+    // #ifdef H5
+    deferToPayResult = online;
+    // #endif
+    if (nextIdx >= 0) {
+        state.currentIndex = nextIdx;
+        saveBatchState(state);
+        if (deferToPayResult) return true;
+        const next = state.items[nextIdx];
+        await openTenantCheckout(next.tenantCode, true, true);
+        return true;
+    }
+    // 最后一家：汇总全部订单号后清空批次
+    const allCodes = state.items.map((it) => it.orderCode).filter(Boolean).join(',');
+    clearBatchState();
+    batchMode.value = false;
+    if (deferToPayResult) return false;
+    if (allCodes) {
+        uni.redirectTo({ url: '/pkg-order/pages/pay-result?codes=' + encodeURIComponent(allCodes) + '&status=success' });
+        return true;
+    }
+    return false;
+}
+
+/**
  * 单笔订单提交（无拆单时）
  * @param method 支付方式
  * @param targetUrl 支付成功后的跳转地址（默认 pay-result）
@@ -1266,6 +1370,7 @@ async function submitSingleOrder(method: string, targetUrl?: string) {
     // Transition to ArrangingPayment
     await transitionOrderToState('ArrangingPayment');
     const code = await payCurrentOrder(method);
+    if (await afterBatchItemSubmitted(code ? [code] : [], method)) return;
     const url = targetUrl || '/pkg-order/pages/pay-result';
     uni.redirectTo({ url: `${url}?code=${encodeURIComponent(code)}&status=success` });
 }
@@ -1427,6 +1532,7 @@ async function submitOrder() {
             const aggregateCode = await payCurrentOrder(selectedPayment.value);
             const sellerPay = await payMarketplaceSellerSubOrders(selectedPayment.value);
             const allCodes = [aggregateCode, ...sellerPay.paid].filter(Boolean);
+            if (await afterBatchItemSubmitted(allCodes, selectedPayment.value)) return;
             if (sellerPay.failed.length > 0) {
                 // 部分子单支付失败：所有子单号都进结果页轮询，失败的明确标为「待支付」，
                 // 不再吞掉失败直接跳 success。
@@ -1451,6 +1557,7 @@ async function submitOrder() {
             const payRes: any = await getEligiblePaymentMethods();
             const availableMethods = (payRes.eligiblePaymentMethods || []).filter((p: any) => p.isEligible);
             const codes = await submitSplitOrders(groups, availableMethods);
+            if (await afterBatchItemSubmitted(codes, selectedPayment.value)) return;
             // 全部即时结算（无在线支付跳转）时，统一跳转结果页
             if (codes.length > 0) {
                 uni.redirectTo({ url: '/pkg-order/pages/pay-result?codes=' + encodeURIComponent(codes.join(',')) + '&status=success' });
@@ -1708,5 +1815,13 @@ function goMyOrders() {
     &__value { font-size: 28rpx; color: #333; }
     &__value.is-empty { color: #999; }
     &__hint { display: block; margin-top: 12rpx; font-size: 22rpx; color: #999; }
+}
+.batch-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16rpx;
+    background: #f2eeff; border: 1rpx solid $brand-color; border-radius: $radius-md;
+    padding: 16rpx 20rpx; margin-bottom: 16rpx;
+    &--bottom { margin: 16rpx 0 0; }
+    &__title { font-size: 24rpx; color: $brand-color; font-weight: 500; }
+    &__shop { font-size: 26rpx; color: #333; font-weight: bold; }
 }
 </style>

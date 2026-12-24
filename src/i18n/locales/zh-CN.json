@@ -207,7 +207,9 @@
         "restoreFail": "{n} 件商品库存不足，未能恢复",
         "delistedTip": "该商品已下架，请删除",
         "removeConfirm": "确定删除该商品?",
-        "removed": "已删除"
+        "removed": "已删除",
+        "platformSplitTip": "平台购物车按店铺分别结算，每个店铺会生成独立订单",
+        "batchCheckout": "全部结算({n}店)"
     },
     "product": {
         "addToCart": "加入购物车",
@@ -313,6 +315,7 @@
         "payment": "支付方式",
         "submitOrder": "提交订单",
         "processing": "处理中...",
+        "batchTitle": "平台批量结算 {current}/{total}",
         "shippingFee": "运费",
         "totalPayable": "应付",
         "shippingMethod": {
@@ -433,6 +436,8 @@
         "view": "查看",
         "viewOrder": "查看订单",
         "continueShopping": "继续购物",
+        "batchNext": "下一家待结算：{name}",
+        "continueBatch": "继续下一家结算",
         "querying": "查询中",
         "paid": "已支付",
         "unpaid": "待支付",
