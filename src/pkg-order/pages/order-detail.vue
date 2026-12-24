@@ -79,7 +79,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { getOrderByCode, getOrderByCodeInChannel, getMyOrderPackages } from '../../api/queries/order';
+import { getOrderByCode, getOrderByCodeInChannel, getMyOrderByCode, getMyOrderPackages } from '../../api/queries/order';
 import { resolveChannelByCode } from '../../api/queries/channel';
 import { getMyReviews } from '../../api/queries/review';
 import { confirmOrderReceipt, cancelMyOrder as cancelMyOrderApi } from '../../api/mutations/order';
@@ -139,10 +139,36 @@ onMounted(async () => {
         } catch (e) {}
     }
     try {
-        const res: any = channelToken
-            ? await getOrderByCodeInChannel(code, channelToken)
-            : await getOrderByCode(code);
-        order.value = res.orderByCode;
+        let loaded: any = null;
+        if (channelToken) {
+            try {
+                const res: any = await getOrderByCodeInChannel(code, channelToken);
+                loaded = res?.orderByCode;
+            } catch (e) { /* 渠道 token 失效时回退跨渠道定位 */ }
+        }
+        if (!loaded) {
+            // 没带 channel 或 token 失效：先用跨渠道轻量查询定位订单所属渠道，再换该渠道 token 查完整详情
+            let targetChannelCode = channelCode;
+            try {
+                const meta: any = await getMyOrderByCode(code);
+                if (meta?.myOrderByCode?.channelCode) targetChannelCode = String(meta.myOrderByCode.channelCode);
+            } catch (e) { /* 未登录/非本人订单时继续回退当前渠道查询 */ }
+            if (targetChannelCode) {
+                try {
+                    const ch: any = await resolveChannelByCode(targetChannelCode);
+                    const token = ch?.resolveChannelByCode?.token || '';
+                    if (token) {
+                        const res: any = await getOrderByCodeInChannel(code, token);
+                        loaded = res?.orderByCode;
+                    }
+                } catch (e) { /* 渠道解析失败时回退当前渠道查询 */ }
+            }
+        }
+        if (!loaded) {
+            const res: any = await getOrderByCode(code);
+            loaded = res?.orderByCode;
+        }
+        order.value = loaded;
     } catch (e) { console.error(e); }
     // 物流单号取自「本人订单包裹」（myOrderPackages 内部按 activeUserId 归属校验），
     // 不能用 afterSalesRequest(id)：其入参是售后单 id，传订单 id 恒查不到。

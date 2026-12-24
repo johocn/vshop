@@ -74,6 +74,24 @@ export async function getOrderByCode(code: string) {
 }
 
 /**
+ * 按订单号跨渠道查本人订单（支付结果页轮询 / 批量结算多订单状态用）。
+ * 后端 myOrderByCode 按顾客维度跨全部渠道查并校验归属，回填 channelCode/channelName；
+ * 当前渠道 token 查其他店铺订单会失败（orderByCode 按渠道过滤），因此批量多单必须用这个。
+ * 只取轻量字段：不查 shippingLines（其 shippingMethod 解析按当前渠道过滤，跨渠道会报非空错误），
+ * 需要完整详情时用返回的 channelCode 换渠道 token 走 getOrderByCodeInChannel。
+ */
+export async function getMyOrderByCode(code: string) {
+    const client = getGraphQLClient();
+    const query = `query MyOrderByCode($code: String!) {
+        myOrderByCode(code: $code) {
+            id code state total channelCode channelName
+            lines { id quantity unitPrice linePriceWithTax productVariant { id name productId } }
+        }
+    }`;
+    return client.request(query, { code });
+}
+
+/**
  * C 端查询本人订单的包裹（含承运商/运单号）。shop-api 由 logistics-plugin 提供，
  * 内部按 activeUserId 做归属校验。
  */

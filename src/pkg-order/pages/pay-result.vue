@@ -61,7 +61,7 @@ import { useI18n } from 'vue-i18n';
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { useCartStore } from '../../stores/cart';
 import { addItemToOrder } from '../../api/mutations/cart';
-import { getOrderByCode } from '../../api/queries/order';
+import { getMyOrderByCode } from '../../api/queries/order';
 import { getMyMarketplaceSellerOrders, payMarketplaceSellerOrder } from '../../api/queries/marketplace';
 import { handlePayment, type PaymentMethod } from '../../composables/usePayment';
 import { track, flush, reportError } from '../../utils/telemetry';
@@ -81,6 +81,8 @@ const status = ref<'success' | 'pending' | 'fail'>('pending');
 const timedOut = ref(false);
 const orderCodes = ref<string[]>([]);
 const orderStates = ref<Record<string, string>>({});
+// 订单号 → 订单所属渠道 code（批量结算跨店订单，查看详情时需带该渠道才能查到）
+const orderChannelMap = ref<Record<string, string>>({});
 // 支付失败/未完成、需要用户重试的订单号（聚合单的商家子单常见）
 const unpaidCodes = ref<string[]>([]);
 // 重试时沿用的支付方式（由结算页透传）
@@ -151,8 +153,8 @@ async function reportRecommendAttribution() {
     try {
         for (const code of orderCodes.value) {
             if (!SETTLED_STATES.includes(orderStates.value[code] || '')) continue;
-            const res: any = await getOrderByCode(code);
-            const lines: any[] = res?.orderByCode?.lines ?? [];
+            const res: any = await getMyOrderByCode(code);
+            const lines: any[] = res?.myOrderByCode?.lines ?? [];
             if (!lines.length) continue;
             const hits = takeRecommendAttribution(
                 lines.map((l: any) => ({
@@ -180,9 +182,14 @@ async function pollOnce(): Promise<boolean> {
         const known = orderStates.value[code];
         if (known && SETTLED_STATES.includes(known)) continue; // 已结算不再查
         try {
-            const res: any = await getOrderByCode(code);
-            const st = res?.orderByCode?.state;
+            // 跨渠道查本人订单：批量结算的订单归属各自店铺渠道，当前渠道 orderByCode 查不到其他店铺订单
+            const res: any = await getMyOrderByCode(code);
+            const ord = res?.myOrderByCode;
+            const st = ord?.state;
             if (st) orderStates.value = { ...orderStates.value, [code]: st };
+            if (ord?.channelCode) {
+                orderChannelMap.value = { ...orderChannelMap.value, [code]: String(ord.channelCode) };
+            }
         } catch (e) {
             console.warn('[pay-result] query order failed', code, e); // 网络失败静默重试
         }
@@ -366,7 +373,9 @@ async function retryUnpaid() {
 
 function viewOrder(code: string) {
     if (!code) return;
-    uni.redirectTo({ url: '/pkg-order/pages/order-detail?code=' + code });
+    const ch = orderChannelMap.value[code];
+    const channel = ch ? '&channel=' + encodeURIComponent(ch) : '';
+    uni.redirectTo({ url: '/pkg-order/pages/order-detail?code=' + code + channel });
 }
 function goHome() {
     uni.switchTab({ url: '/pages/home/index' });
