@@ -251,7 +251,7 @@
                 <text class="pf-shop__good-name">{{ p.name }}</text>
                 <view class="pf-shop__good-row">
                   <text class="pf-shop__good-price">¥{{ yuan(p.price) }}</text>
-                  <text class="pf-shop__good-add">+</text>
+                  <text class="pf-shop__good-add" @click.stop="quickAdd(shop.code, p, shop.name || shop.displayName)">{{ addingKey === addKey(shop.code, p) ? '…' : '+' }}</text>
                 </view>
               </view>
             </view>
@@ -287,7 +287,7 @@
             <text class="pf-hot__shop">{{ p.shopName }}</text>
             <view class="pf-hot__row">
               <text class="pf-hot__price">¥{{ yuan(p.price) }}</text>
-              <text class="pf-hot__buy">抢购</text>
+              <text class="pf-hot__buy" @click.stop="quickAdd(p.shopCode, p, p.shopName)">{{ addingKey === addKey(p.shopCode, p) ? '…' : '加购' }}</text>
             </view>
           </view>
         </view>
@@ -320,6 +320,7 @@
               >
                 <LazyImage v-if="p.image" :src="cdnImage(p.image, { width: 120 })" class="pf-card__good-pic" mode="aspectFill" />
                 <text class="pf-card__good-price">¥{{ yuan(p.price) }}</text>
+                <text class="pf-card__good-add" @click.stop="quickAdd(s.code, p, s.displayName || s.name)">{{ addingKey === addKey(s.code, p) ? '…' : '+' }}</text>
               </view>
             </view>
           </view>
@@ -362,7 +363,11 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import LazyImage from '../components/LazyImage.vue';
 import { onPullDownRefresh } from '@dcloudio/uni-app';
 import { useTenantStore } from '../../../stores/tenant';
-import { shopDiscovery, platformHotProducts } from '../../../api/queries/channel';
+import { shopDiscovery, platformHotProducts, resolveChannelByCode } from '../../../api/queries/channel';
+import { useCartStore } from '../../../stores/cart';
+import { useAuthStore } from '../../../stores/auth';
+import { getProductInChannel } from '../../../api/queries/product';
+import { addItemToOrder } from '../../../api/mutations/cart';
 import { track, flush, reportError } from '../../../utils/telemetry';
 import { rememberRecommendClick } from '../../../utils/recommend-attribution';
 import { cdnImage } from '../../../utils/image';
@@ -386,7 +391,12 @@ import type {
 } from '../../../utils/merge-config';
 
 const store = useTenantStore();
+const cart = useCartStore();
+const auth = useAuthStore();
 const keyword = ref('');
+/** 平台首页直接加购：正在加购的商品 key（防连点） */
+const addingKey = ref('');
+const tokenCache = new Map<string, Promise<string>>();
 const loading = ref(true);
 /** 下拉刷新中：避免首屏 loading 空态被当作刷新反馈 */
 const refreshing = ref(false);
@@ -1040,6 +1050,66 @@ function shopGoods(s: any): any[] {
 function yuan(cents: number): string {
   const n = Number(cents) || 0;
   return (n / 100).toFixed(n % 100 === 0 ? 0 : 2);
+}
+
+function addKey(shopCode: string, p: any): string {
+  return `${shopCode || ''}:${p?.id || p?.slug || ''}`;
+}
+
+/** 解析店铺渠道 token：同当前租户直接复用，否则按 code 解析并缓存 */
+function resolveShopToken(shopCode: string): Promise<string> {
+  if (!shopCode) return Promise.reject(new Error('店铺信息缺失'));
+  if (store.tenantCode === shopCode && store.token) return Promise.resolve(store.token);
+  let p = tokenCache.get(shopCode);
+  if (!p) {
+    p = resolveChannelByCode(shopCode)
+      .then((res: any) => {
+        const token = String(res?.resolveChannelByCode?.token || '').trim();
+        if (!token) throw new Error('店铺暂不可用');
+        return token;
+      })
+      .catch((e) => {
+        tokenCache.delete(shopCode);
+        throw e;
+      });
+    tokenCache.set(shopCode, p);
+  }
+  return p;
+}
+
+/**
+ * 平台首页直接加购：不切当前租户上下文，用目标店铺 token 查商品并加购，
+ * 写入对应租户购物车分组，后续在平台购物车按租户分组结算。
+ */
+async function quickAdd(shopCode: string, p: any, shopName?: string) {
+  if (addingKey.value) return;
+  if (!auth.isLoggedIn) {
+    uni.showToast({ title: '请先登录', icon: 'none' });
+    uni.navigateTo({ url: '/pages/login/index' });
+    return;
+  }
+  if (!shopCode || !p?.slug) {
+    uni.showToast({ title: '商品信息不完整', icon: 'none' });
+    return;
+  }
+  const key = addKey(shopCode, p);
+  addingKey.value = key;
+  try {
+    const token = await resolveShopToken(shopCode);
+    const prodRes: any = await getProductInChannel(p.slug, token);
+    const variants: any[] = prodRes?.product?.variants || [];
+    const variant = variants.find((v) => v.enabled !== false && (v.stockLevel == null || v.stockLevel > 0)) || variants[0];
+    if (!variant?.id) throw new Error('商品暂不可售');
+    const addRes: any = await addItemToOrder(variant.id, 1, token);
+    const order = addRes?.addItemToOrder;
+    if (!order || order.errorCode) throw new Error(order?.message || '加入购物车失败');
+    cart.setGroupOrder(token, order, { tenantCode: shopCode, tenantName: shopName || shopCode });
+    uni.showToast({ title: '已加入购物车', icon: 'success' });
+  } catch (e: any) {
+    uni.showToast({ title: e?.message || '加入购物车失败', icon: 'none' });
+  } finally {
+    if (addingKey.value === key) addingKey.value = '';
+  }
 }
 
 /** 首页商品直达：先切到店铺租户上下文，再进入商品详情（slug 路由） */
@@ -1936,6 +2006,7 @@ $pf-gap: 24rpx;
   }
   &__good-pic { width: 40rpx; height: 40rpx; border-radius: 6rpx; }
   &__good-price { font-size: 20rpx; color: #ff5a3c; }
+  &__good-add { width: 28rpx; height: 28rpx; line-height: 28rpx; text-align: center; font-size: 22rpx; color: #fff; background: #ff5a3c; border-radius: 50%; }
 }
 
 .pf-empty {

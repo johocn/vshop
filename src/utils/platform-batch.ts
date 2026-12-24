@@ -2,7 +2,7 @@ import { useTenantStore } from '../stores/tenant';
 import { useCartStore } from '../stores/cart';
 import { resetClient } from '../api/client';
 
-export type BatchItemStatus = 'pending' | 'done';
+export type BatchItemStatus = 'pending' | 'done' | 'failed';
 
 export interface BatchItem {
     tenantCode: string;
@@ -10,6 +10,7 @@ export interface BatchItem {
     channelToken: string;
     status: BatchItemStatus;
     orderCode?: string;
+    message?: string;
 }
 
 export interface BatchState {
@@ -62,6 +63,29 @@ export function currentBatchItem(state: BatchState | null): BatchItem | null {
 /** 找当前项之后的下一个 pending 租户（跳过已完成/失败项） */
 export function nextPendingBatchIndex(state: BatchState, afterIndex: number): number {
     return state.items.findIndex((it, i) => i > afterIndex && it.status === 'pending');
+}
+
+/** 标记某租户批次项失败（部分失败场景：跳过该店继续下一家） */
+export function markBatchItemFailed(state: BatchState, tenantCode: string, message = ''): number {
+    const idx = state.items.findIndex((it) => it.tenantCode === tenantCode && it.status === 'pending');
+    if (idx < 0) return nextPendingBatchIndex(state, -1);
+    state.items[idx] = { ...state.items[idx], status: 'failed', message };
+    const next = nextPendingBatchIndex(state, idx);
+    if (next >= 0) state.currentIndex = next;
+    saveBatchState(state);
+    return next;
+}
+
+/** 汇总批次内已生成订单号 */
+export function batchDoneCodes(state: BatchState | null): string[] {
+    if (!state) return [];
+    const codes: string[] = [];
+    state.items.forEach((it) => {
+        if (it.status === 'done' && it.orderCode) {
+            it.orderCode.split(',').filter(Boolean).forEach((c) => codes.push(c));
+        }
+    });
+    return codes;
 }
 
 /**

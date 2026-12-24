@@ -225,6 +225,13 @@ export function openTenantGate() {
     gateWaiters.splice(0).forEach((fire) => fire());
 }
 
+/** 闸门结果校验：未就绪或 token 为空一律拒绝，禁止空 vendure-token 落到默认渠道 */
+export function requireTenantToken(ready: boolean, token: string | null | undefined): string {
+    const t = String(token || '').trim();
+    if (!ready || !t) throw new Error(i18n.global.t('common.tenantTimeout'));
+    return t;
+}
+
 /**
  * 业务请求闸门：token 未就绪时挂起，≤8s 超时。
  * 返回值表示是否真正就绪；超时返回 false，调用方必须拒绝请求，
@@ -281,11 +288,7 @@ class ShopClient implements ShopGraphQLClient {
         if (!token) {
             if (this.gated) {
                 const ready = await waitTenantGate();
-                token = useTenantStore().token || '';
-                if (!ready || !token) {
-                    // 禁止空 token 落到默认渠道：宁可失败让页面重试，也不能展示/提交错租户订单
-                    throw new Error(i18n.global.t('common.tenantTimeout'));
-                }
+                token = requireTenantToken(ready, useTenantStore().token || '');
             } else {
                 token = useTenantStore().token || '';
             }

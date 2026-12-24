@@ -1,8 +1,11 @@
 <template>
   <view class="checkout-page">
     <view v-if="batchMode && batchItem" class="batch-bar">
-      <text class="batch-bar__title">{{ t('checkout.batchTitle', { current: batchIndex + 1, total: batchTotal }) }}</text>
-      <text class="batch-bar__shop">{{ batchItem.tenantName || batchItem.tenantCode }}</text>
+      <view class="batch-bar__left">
+        <text class="batch-bar__title">{{ t('checkout.batchTitle', { current: batchIndex + 1, total: batchTotal }) }}</text>
+        <text class="batch-bar__shop">{{ batchItem.tenantName || batchItem.tenantCode }}</text>
+      </view>
+      <button class="batch-bar__skip" @click="skipBatchItem">{{ t('checkout.batchSkip') }}</button>
     </view>
     <!-- 配送方式（始终显示，置顶） -->
     <view class="section">
@@ -356,15 +359,17 @@ import { onLoad } from '@dcloudio/uni-app';
 import { useI18n } from 'vue-i18n';
 import {
     getBatchState, saveBatchState, clearBatchState, openTenantCheckout,
+    markBatchItemFailed, batchDoneCodes,
     type BatchItem,
 } from '../../utils/platform-batch';
+import { isActiveOrderConsistent } from '../../utils/order-channel-guard';
 import PickupLocationSheet from '../../components/PickupLocationSheet.vue';
 import RegionPicker from '../../components/RegionPicker.vue';
 import type { PickupLocation } from '../../types/pickup';
 import { useCartStore } from '../../stores/cart';
 import { useTenantStore } from '../../stores/tenant';
 import { useUIStore } from '../../stores/ui';
-import { getActiveOrder, getOrderByCode, getEligibleShippingMethods, getEligibleShippingMethodsByProfile, getEligiblePaymentMethodsByProfile, getPaymentMethodsForChannel, getEligiblePickupLocationsByProfile, checkPickupLocationConstraint } from '../../api/queries/order';
+import { getActiveOrder, getActiveOrderInChannel, getOrderByCode, getEligibleShippingMethods, getEligibleShippingMethodsByProfile, getEligiblePaymentMethodsByProfile, getPaymentMethodsForChannel, getEligiblePickupLocationsByProfile, checkPickupLocationConstraint } from '../../api/queries/order';
 import { getMyMarketplaceSellerOrders, payMarketplaceSellerOrder } from '../../api/queries/marketplace';
 import { getEligiblePaymentMethods, getActiveCustomer } from '../../api/queries/user';
 import { getPickupLocations, getEmployeePickupLocations } from '../../api/queries/pickup';
@@ -1313,6 +1318,72 @@ async function payCurrentOrder(method: string): Promise<string> {
 }
 
 /**
+ * 提交前校验：当前 token 非空，且服务端该渠道 activeOrder 与页面展示订单一致。
+ * 防止切租户/闸门异常时把 A 租户订单用 B 租户 token 提交或显示错误价格。
+ */
+async function verifyOrderChannelBeforeSubmit(): Promise<boolean> {
+    const token = String(tenant.token || '').trim();
+    if (!token) {
+        ui.showToast(t('common.tenantTimeout'));
+        return false;
+    }
+    const expectedId = cart.order?.id;
+    if (!expectedId) {
+        ui.showToast(t('checkout.orderExpired'));
+        return false;
+    }
+    try {
+        const res: any = await getActiveOrderInChannel(token);
+        const current = res?.activeOrder;
+        if (!isActiveOrderConsistent(expectedId, current)) {
+            ui.showToast(t('checkout.orderChanged'));
+            if (current) {
+                cart.setOrder(current, {
+                    tenantCode: tenant.tenantCode,
+                    tenantName: tenant.tenantName,
+                    channelToken: token,
+                });
+            }
+            return false;
+        }
+        return true;
+    } catch (e: any) {
+        ui.showToast(e?.message || t('checkout.orderChanged'));
+        return false;
+    }
+}
+
+/** 批量结算：当前店铺无法结算时跳过，记录 failed 并推进下一家；最后汇总成功/失败结果 */
+async function skipBatchItem() {
+    const state = getBatchState();
+    if (!state) {
+        batchMode.value = false;
+        return;
+    }
+    const nextIdx = markBatchItemFailed(state, tenant.tenantCode, 'skipped');
+    if (nextIdx >= 0) {
+        const next = state.items[nextIdx];
+        await openTenantCheckout(next.tenantCode, true, true);
+        return;
+    }
+    const doneCodes = batchDoneCodes(state);
+    const failedCount = state.items.filter((it) => it.status === 'failed').length;
+    clearBatchState();
+    batchMode.value = false;
+    batchItem.value = null;
+    if (doneCodes.length) {
+        const query =
+            'codes=' + encodeURIComponent(doneCodes.join(',')) +
+            '&status=success' +
+            '&batchFailed=' + failedCount;
+        uni.redirectTo({ url: '/pkg-order/pages/pay-result?' + query });
+    } else {
+        uni.showToast({ title: t('checkout.batchAllFailed', { n: failedCount }), icon: 'none', duration: 2500 });
+        setTimeout(() => uni.navigateBack({ delta: 1 }), 700);
+    }
+}
+
+/**
  * 批量结算推进：记录当前租户订单结果，跳到下一家租户结算页。
  * 返回 true 表示已接管跳转（调用方不要再跳 pay-result）。
  * 在线支付由 handlePayment 发起外部跳转，返回后在 pay-result 页面继续下一家。
@@ -1343,13 +1414,21 @@ async function afterBatchItemSubmitted(codes: string[], method: string): Promise
         await openTenantCheckout(next.tenantCode, true, true);
         return true;
     }
-    // 最后一家：汇总全部订单号后清空批次
-    const allCodes = state.items.map((it) => it.orderCode).filter(Boolean).join(',');
+    // 最后一家：H5 在线支付保留批次状态给 pay-result 展示多订单列表；其余汇总后清空批次
+    const allCodes = batchDoneCodes(state);
+    const failedCount = state.items.filter((it) => it.status === 'failed').length;
+    if (deferToPayResult) {
+        saveBatchState(state);
+        return false;
+    }
     clearBatchState();
     batchMode.value = false;
-    if (deferToPayResult) return false;
-    if (allCodes) {
-        uni.redirectTo({ url: '/pkg-order/pages/pay-result?codes=' + encodeURIComponent(allCodes) + '&status=success' });
+    if (allCodes.length) {
+        const query =
+            'codes=' + encodeURIComponent(allCodes.join(',')) +
+            '&status=success' +
+            (failedCount > 0 ? '&batchFailed=' + failedCount : '');
+        uni.redirectTo({ url: '/pkg-order/pages/pay-result?' + query });
         return true;
     }
     return false;
@@ -1512,6 +1591,9 @@ async function submitOrder() {
     submitting.value = true;
     try {
         ui.showLoading();
+
+        // 提交前订单/渠道一致性校验（防串租户价格）
+        if (!(await verifyOrderChannelBeforeSubmit())) return;
 
         // 服务类店铺：先把预约到店时间写入订单，再进入支付/拆单流程
         if (!(await persistAppointment())) return;
@@ -1821,7 +1903,9 @@ function goMyOrders() {
     background: #f2eeff; border: 1rpx solid $brand-color; border-radius: $radius-md;
     padding: 16rpx 20rpx; margin-bottom: 16rpx;
     &--bottom { margin: 16rpx 0 0; }
+    &__left { display: flex; flex-direction: column; gap: 6rpx; flex: 1; }
     &__title { font-size: 24rpx; color: $brand-color; font-weight: 500; }
     &__shop { font-size: 26rpx; color: #333; font-weight: bold; }
+    &__skip { font-size: 24rpx; color: $brand-color; background: #fff; border: 1rpx solid $brand-color; border-radius: 28rpx; padding: 0 22rpx; height: 52rpx; line-height: 52rpx; }
 }
 </style>

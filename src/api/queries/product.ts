@@ -1,4 +1,4 @@
-import { getGraphQLClient } from '../client';
+import { getGraphQLClient, getChannelClient } from '../client';
 import { PRODUCT_CARD_FRAGMENT, PRODUCT_DETAIL_FRAGMENT } from '../fragments';
 
 export async function searchProducts(input: {
@@ -24,6 +24,18 @@ export async function getProduct(slug: string) {
     const query = `
         ${PRODUCT_DETAIL_FRAGMENT}
         query GetProduct($slug: String!) {
+            product(slug: $slug) { ...ProductDetail }
+        }
+    `;
+    return client.request(query, { slug });
+}
+
+/** 指定渠道查商品详情：平台首页跨店直接加购时用目标租户 token，避免默认渠道 25 元价格/查不到商品 */
+export async function getProductInChannel(slug: string, channelToken: string) {
+    const client = getChannelClient(channelToken);
+    const query = `
+        ${PRODUCT_DETAIL_FRAGMENT}
+        query GetProductInChannel($slug: String!) {
             product(slug: $slug) { ...ProductDetail }
         }
     `;

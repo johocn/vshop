@@ -28,6 +28,19 @@
         {{ subscribeLoading ? t('wechatSubscribe.opening') : t('wechatSubscribe.enable') }}
       </button>
     </view>
+    <view v-if="batchSummary.length" class="batch-list">
+      <text class="batch-list__title">{{ t('payResult.batchSummary') }}</text>
+      <view v-for="it in batchSummary" :key="it.tenantCode" class="batch-list__item">
+        <view class="batch-list__row">
+          <text class="batch-list__shop">{{ it.tenantName || it.tenantCode }}</text>
+          <text class="batch-list__status" :class="'is-' + it.status">{{ batchStatusText(it) }}</text>
+        </view>
+        <text v-if="it.orderCode" class="batch-list__code">{{ it.orderCode }}</text>
+      </view>
+    </view>
+    <view v-if="batchFailedCount > 0" class="batch-failed">
+      {{ t('payResult.batchFailed', { n: batchFailedCount }) }}
+    </view>
     <view v-if="batchNext" class="batch-next">
       <text class="batch-next__text">{{ t('payResult.batchNext', { name: batchNext.tenantName || batchNext.tenantCode }) }}</text>
       <button class="btn-primary" @click="continueBatch">{{ t('payResult.continueBatch') }}</button>
@@ -76,6 +89,14 @@ const warnText = ref('');
 const refreshing = ref(false);
 const retrying = ref(false);
 const batchNext = ref<BatchItem | null>(null);
+const batchSummary = ref<BatchItem[]>([]);
+const batchFailedCount = ref(0);
+
+function batchStatusText(it: BatchItem): string {
+    if (it.status === 'done') return t('payResult.batchStatusDone');
+    if (it.status === 'failed') return t('payResult.batchStatusFailed');
+    return t('payResult.batchStatusPending');
+}
 // 归因只上报一次（轮询/切前台可能多次触发成功态）
 let attributionReported = false;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -199,6 +220,8 @@ function refreshBatchNext() {
         batchNext.value = null;
         return;
     }
+    // 多订单支付列表/进度：展示本批次所有租户（已完成订单号 / 失败 / 待结算）
+    batchSummary.value = state.items;
     const next = state.items.find((it) => it.status === 'pending');
     if (!next) {
         clearBatchState();
@@ -258,6 +281,9 @@ onLoad((query: any) => {
     }
     if (query?.warn === 'seller-list-unavailable') {
         warnText.value = t('payResult.sellerListWarn');
+    }
+    if (query?.batchFailed) {
+        batchFailedCount.value = Number(query.batchFailed) || 0;
     }
     if (orderCodes.value.length > 0) {
         startPolling();
@@ -348,6 +374,24 @@ function goHome() {
 </script>
 
 <style lang="scss" scoped>
+.batch-list {
+    margin: 24rpx 0; padding: 20rpx 24rpx; border-radius: 16rpx; background: #f8f8f8;
+    display: flex; flex-direction: column; gap: 14rpx;
+    &__title { font-size: 28rpx; font-weight: bold; color: #333; }
+    &__item { display: flex; flex-direction: column; gap: 4rpx; padding-top: 12rpx; border-top: 1rpx solid #eee; }
+    &__row { display: flex; justify-content: space-between; align-items: center; gap: 16rpx; }
+    &__shop { font-size: 26rpx; color: #333; }
+    &__status { font-size: 24rpx; color: #999;
+        &.is-done { color: #2aa15a; }
+        &.is-failed { color: #e64340; }
+        &.is-pending { color: #f59a23; }
+    }
+    &__code { font-size: 22rpx; color: #999; }
+}
+.batch-failed {
+    margin: 16rpx 0; padding: 16rpx 20rpx; border-radius: 12rpx;
+    background: #fff2f0; color: #e64340; font-size: 24rpx;
+}
 .batch-next {
     margin: 24rpx 0; padding: 24rpx; border-radius: 16rpx; background: #f2eeff;
     display: flex; flex-direction: column; gap: 16rpx; align-items: center;
