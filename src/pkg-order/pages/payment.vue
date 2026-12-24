@@ -43,11 +43,11 @@
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onLoad } from '@dcloudio/uni-app';
-import { getOrderByCode, getActiveOrder } from '../../api/queries/order';
+import { getOrderByCode, getActiveOrder, getPaymentMethodsForChannel } from '../../api/queries/order';
 import { getEligiblePaymentMethods } from '../../api/queries/user';
 import { addPaymentToOrder, transitionOrderToState } from '../../api/mutations/checkout';
 import { track } from '../../utils/telemetry';
-import { handlePayment, isWechatpayMethod, resolveWechatMethodCode, type PaymentMethod } from '../../composables/usePayment';
+import { handlePayment, filterWechatMethodsForRuntime, type PaymentMethod } from '../../composables/usePayment';
 import EmptyState from '../../components/EmptyState.vue';
 
 const { t } = useI18n();
@@ -95,12 +95,16 @@ async function init() {
         if (o.state !== 'ArrangingPayment') {
             await transitionOrderToState('ArrangingPayment');
         }
-        const payRes: any = await getEligiblePaymentMethods();
-        const wechatCode = resolveWechatMethodCode();
-        methods.value = (payRes?.eligiblePaymentMethods || [])
-            .filter((m: any) => m.isEligible)
-            // 分端支付方案：微信支付系只保留当前端对应的方法
-            .filter((m: any) => !isWechatpayMethod(m.code) || m.code === wechatCode);
+        const [payRes, channelPayRes]: any = await Promise.all([
+            getEligiblePaymentMethods(),
+            getPaymentMethodsForChannel().catch(() => null),
+        ]);
+        let list = (payRes?.eligiblePaymentMethods || []).filter((m: any) => m.isEligible);
+        // 与结算页同口径：租户默认档案 / 全局微信兜底档案限制可用支付方式
+        const allowedPayCodes = new Set((channelPayRes?.resolvePaymentMethodsForChannel || []).map((m: any) => m.code));
+        if (allowedPayCodes.size > 0) list = list.filter((m: any) => allowedPayCodes.has(m.code));
+        // 分端支付方案：微信支付系按端兜底链只保留当前环境首个可用方式
+        methods.value = filterWechatMethodsForRuntime(list);
         selected.value = methods.value[0]?.code || '';
     } catch (e: any) {
         blockedReason.value = e?.message || t('payment.loadFailed');
@@ -119,18 +123,23 @@ async function pay() {
         const payRes: any = await addPaymentToOrder(method, metadata);
         const o = payRes?.addPaymentToOrder;
         if (!o || o.errorCode) throw new Error(o?.message || t('payment.payFailed'));
-        if (o.state === 'PaymentSettled' || o.state === 'PaymentAuthorized') {
+        const lastPayment = o.payments?.[o.payments.length - 1];
+        if (method === 'balance-pay') {
             // 即时结算类（balance-pay）必须真正 Settled 才算成功
-            if (method === 'balance-pay' && o.state !== 'PaymentSettled') throw new Error(t('payment.balancePayIncomplete'));
+            if (o.state !== 'PaymentSettled') {
+                const declined = lastPayment?.state === 'Declined';
+                throw new Error(declined ? (lastPayment.errorMessage || t('payment.balanceInsufficientPay')) : t('payment.balancePayIncomplete'));
+            }
             track('pay_success', { method, code: o.code, state: o.state });
             uni.redirectTo({ url: '/pkg-order/pages/pay-result?code=' + encodeURIComponent(o.code) });
             return;
         }
-        const lastPayment = o.payments?.[o.payments.length - 1];
-        if (method === 'balance-pay') {
-            const declined = lastPayment?.state === 'Declined';
-            throw new Error(declined ? (lastPayment.errorMessage || t('payment.balanceInsufficientPay')) : t('payment.balancePayIncomplete'));
+        if (o.state === 'PaymentSettled' || (o.state === 'PaymentAuthorized' && ['cod', 'cash-on-delivery', 'aggregate-pay'].includes(method))) {
+            track('pay_success', { method, code: o.code, state: o.state });
+            uni.redirectTo({ url: '/pkg-order/pages/pay-result?code=' + encodeURIComponent(o.code) });
+            return;
         }
+        // 微信支付 PaymentAuthorized 后必须调起收银台（小程序/公众号 JSAPI/H5 跳转），由结果页轮询确认结算
         const result = await handlePayment(method, {
             ...lastPayment,
             orderCode: o.code,

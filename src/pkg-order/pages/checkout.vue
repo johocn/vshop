@@ -382,7 +382,7 @@ import { getMyBalance } from '../../api/mutations/recharge';
 import { getMyMemberInfo, redeemPoints } from '../../api/queries/member';
 import { getMyCoupons } from '../../api/queries/coupon';
 import { applyCouponToOrder, clearCouponFromOrder } from '../../api/mutations/coupon';
-import { handlePayment, isWechatpayMethod, resolveWechatMethodCode, type PaymentMethod } from '../../composables/usePayment';
+import { handlePayment, isWechatpayMethod, filterWechatMethodsForRuntime, filterWechatCodesForRuntime, type PaymentMethod } from '../../composables/usePayment';
 
 type ShippingCategory = 'shipping' | 'store-pickup' | 'point-pickup' | 'employee-pickup';
 
@@ -664,7 +664,7 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 
 function getPaymentIcon(code: string): string {
     if (isWechatpayMethod(code)) return '💳';
-    const icons: Record<string, string> = { 'alipay': '💰', 'cod': '📦', 'balance-pay': '💵', 'aggregate-pay': '🧾' };
+    const icons: Record<string, string> = { 'alipay': '💰', 'cod': '📦', 'cash-on-delivery': '📦', 'balance-pay': '💵', 'aggregate-pay': '🧾' };
     return icons[code] || '💳';
 }
 
@@ -1098,10 +1098,9 @@ onMounted(async () => {
             } catch (e) { console.warn('[checkout] 渠道默认支付方式过滤失败，回退到全量', e); }
         }
 
-        // 分端支付方案：微信支付系按端只保留当前端对应的方法
-        // （小程序→wechatpay-mp；H5→wechatpay-h5）
-        const wechatCode = resolveWechatMethodCode();
-        payList = payList.filter((p: any) => !isWechatpayMethod(p.code) || p.code === wechatCode);
+        // 分端支付方案：微信支付系按端兜底链（小程序 wechatpay-mp → 公众号 wechatpay-jsapi → H5 wechatpay-h5），
+        // 只保留当前运行环境首个可用的微信支付方式
+        payList = filterWechatMethodsForRuntime(payList);
 
         const seen = new Set<string>();
         paymentMethods.value = payList.filter((p: any) => {
@@ -1287,21 +1286,29 @@ async function payCurrentOrder(method: string): Promise<string> {
     // Add payment
     const payRes: any = await addPaymentToOrder(method, paymentMetadata);
     const order = payRes.addPaymentToOrder;
-    if (order?.state === 'PaymentSettled' || order?.state === 'PaymentAuthorized') {
-        // 即时结算类（balance-pay）必须真正 Settled 才返回成功
-        if (method === 'balance-pay' && order.state !== 'PaymentSettled') {
-            throw new Error(t('payment.balancePayIncomplete'));
-        }
-        track('pay_success', { method, code: order.code, state: order.state });
-        return order.code;
-    }
     // 从最新一笔 payment 取 metadata（后端在 payment.metadata 中返回支付参数）
     const lastPayment = order?.payments?.[order.payments.length - 1];
-    // balance-pay 无第三方回调：addPaymentToOrder 未 Settled（如余额不足/未登录）即失败，不得误判成功
+    // balance-pay 无第三方回调：必须真正 Settled 才算成功，否则按失败处理，不得误判成功
     if (method === 'balance-pay') {
+        if (order?.state === 'PaymentSettled') {
+            track('pay_success', { method, code: order.code, state: order.state });
+            return order.code;
+        }
         const declined = lastPayment?.state === 'Declined';
         throw new Error(declined ? (lastPayment.errorMessage || t('payment.balanceInsufficientPay')) : t('payment.balancePayIncomplete'));
     }
+    // 已结算（如重复提交）：直接返回
+    if (order?.state === 'PaymentSettled') {
+        track('pay_success', { method, code: order.code, state: order.state });
+        return order.code;
+    }
+    // 货到付款/聚合码：PaymentAuthorized 即代表下单成功（无需调起收银台）
+    if (order?.state === 'PaymentAuthorized' && ['cod', 'cash-on-delivery', 'aggregate-pay'].includes(method)) {
+        track('pay_success', { method, code: order.code, state: order.state });
+        return order.code;
+    }
+    // 微信支付（小程序 wx.requestPayment / 公众号 WeixinJSBridge / H5 跳转）在 addPaymentToOrder 后订单
+    // 即为 PaymentAuthorized，必须调起收银台，不能提前返回成功；最终结算由 pay-result 轮询确认。
     const result = await handlePayment(method as PaymentMethod, {
         ...lastPayment,
         orderCode: order?.code,
@@ -1467,11 +1474,10 @@ async function submitSplitOrders(groups: PayGroup[]): Promise<string[]> {
             if (g.profileId) {
                 try {
                     const res: any = await getEligiblePaymentMethodsByProfile([g.profileId]);
-                    const wechatCode = resolveWechatMethodCode();
-                    const allowed = (res?.eligiblePaymentMethodsByProfile || [])
-                        .map((m: any) => m.code)
-                        // 分端支付方案：微信支付系只保留当前端对应的方法
-                        .filter((c: string) => !isWechatpayMethod(c) || c === wechatCode);
+                    // 分端支付方案：微信支付系按端兜底链只保留当前环境首个可用方式
+                    const allowed = filterWechatCodesForRuntime(
+                        (res?.eligiblePaymentMethodsByProfile || []).map((m: any) => m.code),
+                    );
                     method = allowed[0] || '';
                     // 若该档案允许在线支付，优先用在线支付；否则用第一个
                     const onlineOrder = ['wechatpay', 'alipay', 'douyinpay', 'balance-pay'];

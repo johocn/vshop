@@ -63,7 +63,7 @@ import { useCartStore } from '../../stores/cart';
 import { addItemToOrder } from '../../api/mutations/cart';
 import { getMyOrderByCode } from '../../api/queries/order';
 import { getMyMarketplaceSellerOrders, payMarketplaceSellerOrder } from '../../api/queries/marketplace';
-import { handlePayment, type PaymentMethod } from '../../composables/usePayment';
+import { handlePayment, isWechatpayMethod, type PaymentMethod } from '../../composables/usePayment';
 import { track, flush, reportError } from '../../utils/telemetry';
 import { takeRecommendAttribution } from '../../utils/recommend-attribution';
 import { useWechatSubscribe } from '../../composables/useWechatSubscribe';
@@ -341,7 +341,9 @@ async function retryUnpaid() {
                 const payRes: any = await payMarketplaceSellerOrder(sub.id, retryMethod.value, {});
                 const order = payRes?.payMarketplaceSellerOrder;
                 if (!order || order.errorCode) throw new Error(order?.message || '');
-                if (order.state === 'PaymentSettled' || order.state === 'PaymentAuthorized') continue;
+                if (order.state === 'PaymentSettled') continue;
+                // 微信支付 PaymentAuthorized 后必须调起收银台；货到付款等即时授权方式直接跳过
+                if (order.state === 'PaymentAuthorized' && !isWechatpayMethod(retryMethod.value)) continue;
                 const lastPayment = order.payments?.[order.payments.length - 1];
                 const result = await handlePayment(retryMethod.value as PaymentMethod, {
                     ...lastPayment,
