@@ -1,1 +1,0 @@
-import{b1 as o,r as a,aU as n,aW as t,J as s}from"./index-BkVQRHoK.js";const i=o("ui",()=>{const o=a(!1),i=a("");return{loading:o,toastMessage:i,showLoading:function(){o.value=!0,n({title:"加载中..."})},hideLoading:function(){o.value=!1,t()},showToast:function(o,a="none"){s({title:o,icon:a,duration:2e3})}}});export{i as u};

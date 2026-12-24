@@ -1,0 +1,1 @@
+import{r as e,H as a,ax as t,Q as s}from"./index-B2r8SW8Z.js";const n="vshop:search-history";function o(){const o=e(a(n)||[]);return{list:o,add:function(e){const a=e.trim();a&&(o.value=[a,...o.value.filter(e=>e!==a)].slice(0,10),s(n,o.value))},remove:function(e){o.value=o.value.filter(a=>a!==e),s(n,o.value)},clear:function(){o.value=[],t(n)}}}export{o as u};
