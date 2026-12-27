@@ -382,7 +382,7 @@ import { getMyBalance } from '../../api/mutations/recharge';
 import { getMyMemberInfo, redeemPoints } from '../../api/queries/member';
 import { getMyCoupons } from '../../api/queries/coupon';
 import { applyCouponToOrder, clearCouponFromOrder } from '../../api/mutations/coupon';
-import { handlePayment, isWechatpayMethod, filterWechatMethodsForRuntime, filterWechatCodesForRuntime, type PaymentMethod } from '../../composables/usePayment';
+import { handlePayment, isWechatpayMethod, isCodPaymentMethod, filterWechatMethodsForRuntime, filterWechatCodesForRuntime, type PaymentMethod } from '../../composables/usePayment';
 
 type ShippingCategory = 'shipping' | 'store-pickup' | 'point-pickup' | 'employee-pickup';
 
@@ -664,7 +664,8 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
 
 function getPaymentIcon(code: string): string {
     if (isWechatpayMethod(code)) return '💳';
-    const icons: Record<string, string> = { 'alipay': '💰', 'cod': '📦', 'cash-on-delivery': '📦', 'balance-pay': '💵', 'aggregate-pay': '🧾' };
+    if (isCodPaymentMethod(code)) return '📦';
+    const icons: Record<string, string> = { 'alipay': '💰', 'balance-pay': '💵', 'aggregate-pay': '🧾' };
     return icons[code] || '💳';
 }
 
@@ -1088,14 +1089,13 @@ onMounted(async () => {
                 }
             } catch (e) { console.warn('[checkout] Profile 级支付方式过滤失败，回退到全量', e); }
         } else {
-            // 无商品级支付档案 → 租户自己的默认档案；未配置则使用全局微信支付兜底
+            // 无商品级支付档案 → 租户启用中的支付档案并集（见 docs/projects/vendure/12-payment-rules.md）；
+            // 接口返回空数组 = 租户停用了全部档案，不再回退全量；仅接口失败时回退全量
             try {
                 const channelPayRes: any = await getPaymentMethodsForChannel();
                 const allowedPayCodes = new Set((channelPayRes?.resolvePaymentMethodsForChannel || []).map((m: any) => m.code));
-                if (allowedPayCodes.size > 0) {
-                    payList = payList.filter((p: any) => allowedPayCodes.has(p.code));
-                }
-            } catch (e) { console.warn('[checkout] 渠道默认支付方式过滤失败，回退到全量', e); }
+                payList = payList.filter((p: any) => allowedPayCodes.has(p.code));
+            } catch (e) { console.warn('[checkout] 渠道支付方式过滤失败，回退到全量', e); }
         }
 
         // 分端支付方案：微信支付系按端兜底链（小程序 wechatpay-mp → 公众号 wechatpay-jsapi → H5 wechatpay-h5），
@@ -1303,7 +1303,7 @@ async function payCurrentOrder(method: string): Promise<string> {
         return order.code;
     }
     // 货到付款/聚合码：PaymentAuthorized 即代表下单成功（无需调起收银台）
-    if (order?.state === 'PaymentAuthorized' && ['cod', 'cash-on-delivery', 'aggregate-pay'].includes(method)) {
+    if (order?.state === 'PaymentAuthorized' && (isCodPaymentMethod(method) || method === 'aggregate-pay')) {
         track('pay_success', { method, code: order.code, state: order.state });
         return order.code;
     }

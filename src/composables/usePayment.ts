@@ -65,6 +65,12 @@ export function isWechatpayMethod(method: string): boolean {
     return method === 'wechatpay' || method.startsWith('wechatpay-');
 }
 
+/** 是否货到付款/门店收银类支付方式（含租户自建 cashier-* / cod-* 实例） */
+export function isCodPaymentMethod(method: string): boolean {
+    const m = String(method || '');
+    return m === 'cod' || m === 'cash-on-delivery' || m === 'cod-payment-template' || m.startsWith('cashier');
+}
+
 /**
  * 公众号 JSAPI 支付：通过 WeixinJSBridge 调起微信收银台。
  * 仅在微信内置浏览器中可用；未注入 bridge 时等待 WeixinJSBridgeReady（3s 超时兜底）。
@@ -184,6 +190,10 @@ export async function handlePayment(
             }
     }
 
+    if (isCodPaymentMethod(String(method))) {
+        return { success: true, message: i18n.global.t('payment.codHint') };
+    }
+
     switch (method) {
         case "alipay":
             if (paymentData.payUrl || paymentData.metadata?.payUrl) {
@@ -201,10 +211,6 @@ export async function handlePayment(
             });
             // #endif
             return { success: false, message: i18n.global.t('payment.alipayParamsMissing') };
-
-        case "cod":
-        case "cash-on-delivery":
-            return { success: true, message: i18n.global.t('payment.codHint') };
 
         case "aggregate-pay":
             return { success: true, message: i18n.global.t('payment.aggregatePayHint') };

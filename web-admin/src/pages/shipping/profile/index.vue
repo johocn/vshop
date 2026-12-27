@@ -142,13 +142,16 @@
         <switch v-if="!s.isGlobal || isSuperAdmin" :checked="s.enabled" color="#2563eb" style="transform: scale(.7);" @change="onToggle(s, $event)" />
       </view>
       <text class="desc">{{ s.description || '—' }}</text>
-      <view class="ops" v-if="!s.isGlobal || isSuperAdmin">
-        <text @tap="onEdit(s)">{{ $t('shippingProfile.edit') }}</text>
-        <text v-if="!s.isTenantDefault" class="setdefault" @tap="onSetDefault(s)">{{ $t('shippingProfile.setDefault') }}</text>
-        <text class="del" @tap="onDel(s)">{{ $t('shippingProfile.del') }}</text>
-      </view>
-      <view class="ops readonly" v-else>
-        <text class="readonly-tip">{{ $t('shippingProfile.readonlyTip') }}</text>
+      <view class="ops">
+        <template v-if="!s.isGlobal || isSuperAdmin">
+          <text @tap="onEdit(s)">{{ $t('shippingProfile.edit') }}</text>
+          <text v-if="!s.isTenantDefault && !s.isGlobal" class="setdefault" @tap="onSetDefault(s)">{{ $t('shippingProfile.setDefault') }}</text>
+          <text class="del" @tap="onDel(s)">{{ $t('shippingProfile.del') }}</text>
+        </template>
+        <template v-if="s.isGlobal && !isSuperAdmin">
+          <text class="readonly-tip">{{ $t('shippingProfile.readonlyTip') }}</text>
+          <text class="import" @tap="onImportGlobal(s)">{{ $t('shippingProfile.importFromGlobal') }}</text>
+        </template>
       </view>
     </view>
     <view v-if="!items.length" class="empty">{{ $t('shippingProfile.empty') }}</view>
@@ -161,7 +164,7 @@ import { useAuthStore } from '../../../stores/authStore';
 import {
   fetchShippingProfiles, createShippingProfile,
   updateShippingProfile, deleteShippingProfile, setTenantDefaultShippingProfile,
-  ShippingProfileItem,
+  importGlobalShippingProfile, ShippingProfileItem,
 } from '../../../apis/shipping-profile';
 import { fetchShippingMethods as fetchAllShippingMethods } from '../../../apis/shipping';
 import { getAdminClient } from '../../../apis/client';
@@ -502,6 +505,16 @@ async function onSetDefault(s: ShippingProfileItem) {
   }
 }
 
+async function onImportGlobal(s: ShippingProfileItem) {
+  try {
+    await importGlobalShippingProfile(s.id);
+    await reload();
+    uni.showToast({ title: locale.t('shippingProfile.importSuccess') });
+  } catch (err: any) {
+    uni.showToast({ title: err?.message || locale.t('shippingProfile.importFailed'), icon: 'none' });
+  }
+}
+
 function onIsGlobalChange(e: any) {
   const v = Boolean(e.detail.value);
   if (!v) { // 关闭——仅超管在编辑态可关；关闭后归属当前渠道，允许设租户默认
@@ -632,11 +645,13 @@ function onDel(s: ShippingProfileItem) {
     }
     .desc { display: block; margin-top: 8rpx; font-size: 26rpx; color: $wa-muted; }
     .ops { margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid $wa-rule;
+      display: flex; align-items: center; flex-wrap: wrap;
       text { font-size: 26rpx; color: $wa-accent; margin-right: 32rpx;
         &.setdefault { color: $wa-accent; }
         &.del { color: #e64340; }
+        &.import { color: #7c5cfc; font-weight: 600; margin-right: 0; }
+        &.readonly-tip { font-size: 24rpx; color: $wa-muted; }
       }
-      &.readonly { .readonly-tip { font-size: 24rpx; color: $wa-muted; } }
     }
   }
   .empty { text-align: center; color: $wa-muted; font-size: 28rpx; padding: 80rpx 0; }

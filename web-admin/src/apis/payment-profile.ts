@@ -36,7 +36,7 @@ export async function fetchPaymentProfiles(): Promise<PaymentProfileItem[]> {
   const { paymentProfiles } = await getAdminClient().request<{
     paymentProfiles: { items: PaymentProfileItem[]; totalItems: number };
   }>(`query PaymentProfiles {
-    paymentProfiles {
+    paymentProfiles(options: { take: 100 }) {
       items {
         id name code description isGlobal enabled installmentOptions isTenantDefault
         paymentMethods { id code }
@@ -84,6 +84,16 @@ export async function deletePaymentProfile(id: string): Promise<void> {
     `mutation DeletePaymentProfile($id: ID!) { deletePaymentProfile(id: $id) }`,
     { id },
   );
+}
+
+/** 从全局支付档案导入一份本店档案（后端幂等，重复导入返回已有档案） */
+export async function importGlobalPaymentProfile(profileId: string): Promise<string> {
+  const { importGlobalPaymentProfile } = await getAdminClient().request<{
+    importGlobalPaymentProfile: { id: string };
+  }>(`mutation ImportGlobalPaymentProfile($profileId: ID!) {
+    importGlobalPaymentProfile(profileId: $profileId) { id }
+  }`, { profileId });
+  return importGlobalPaymentProfile.id;
 }
 
 export interface PaymentMethodRef { id: string; code: string; name?: string; }

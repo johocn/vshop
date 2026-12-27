@@ -47,7 +47,7 @@ import { getOrderByCode, getActiveOrder, getPaymentMethodsForChannel } from '../
 import { getEligiblePaymentMethods } from '../../api/queries/user';
 import { addPaymentToOrder, transitionOrderToState } from '../../api/mutations/checkout';
 import { track } from '../../utils/telemetry';
-import { handlePayment, filterWechatMethodsForRuntime, type PaymentMethod } from '../../composables/usePayment';
+import { handlePayment, isCodPaymentMethod, filterWechatMethodsForRuntime, type PaymentMethod } from '../../composables/usePayment';
 import EmptyState from '../../components/EmptyState.vue';
 
 const { t } = useI18n();
@@ -100,9 +100,14 @@ async function init() {
             getPaymentMethodsForChannel().catch(() => null),
         ]);
         let list = (payRes?.eligiblePaymentMethods || []).filter((m: any) => m.isEligible);
-        // 与结算页同口径：租户默认档案 / 全局微信兜底档案限制可用支付方式
-        const allowedPayCodes = new Set((channelPayRes?.resolvePaymentMethodsForChannel || []).map((m: any) => m.code));
-        if (allowedPayCodes.size > 0) list = list.filter((m: any) => allowedPayCodes.has(m.code));
+        // 与结算页同口径：租户启用中的支付档案并集（见 docs/projects/vendure/12-payment-rules.md）
+        // 接口返回空数组 = 租户停用了全部档案，不再回退全量；仅接口失败（null）时保留全量兜底
+        if (channelPayRes) {
+            const allowedPayCodes = new Set(
+                (channelPayRes.resolvePaymentMethodsForChannel || []).map((m: any) => m.code),
+            );
+            list = list.filter((m: any) => allowedPayCodes.has(m.code));
+        }
         // 分端支付方案：微信支付系按端兜底链只保留当前环境首个可用方式
         methods.value = filterWechatMethodsForRuntime(list);
         selected.value = methods.value[0]?.code || '';
@@ -134,7 +139,7 @@ async function pay() {
             uni.redirectTo({ url: '/pkg-order/pages/pay-result?code=' + encodeURIComponent(o.code) });
             return;
         }
-        if (o.state === 'PaymentSettled' || (o.state === 'PaymentAuthorized' && ['cod', 'cash-on-delivery', 'aggregate-pay'].includes(method))) {
+        if (o.state === 'PaymentSettled' || (o.state === 'PaymentAuthorized' && (isCodPaymentMethod(method) || method === 'aggregate-pay'))) {
             track('pay_success', { method, code: o.code, state: o.state });
             uni.redirectTo({ url: '/pkg-order/pages/pay-result?code=' + encodeURIComponent(o.code) });
             return;

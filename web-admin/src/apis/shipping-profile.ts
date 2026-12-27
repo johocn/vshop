@@ -49,7 +49,7 @@ export async function fetchShippingProfiles(): Promise<ShippingProfileItem[]> {
   const { shippingProfiles } = await getAdminClient().request<{
     shippingProfiles: { items: ShippingProfileItem[]; totalItems: number };
   }>(`query ShippingProfiles {
-    shippingProfiles {
+    shippingProfiles(options: { take: 100 }) {
       items {
         id name code description isGlobal enabled freeShippingThreshold isTenantDefault
         requiresAddress requiresContact
@@ -101,4 +101,14 @@ export async function deleteShippingProfile(id: string): Promise<void> {
     `mutation DeleteShippingProfile($id: ID!) { deleteShippingProfile(id: $id) }`,
     { id },
   );
+}
+
+/** 从全局配送档案导入一份本店档案（后端幂等，重复导入返回已有档案） */
+export async function importGlobalShippingProfile(profileId: string): Promise<string> {
+  const { importGlobalShippingProfile } = await getAdminClient().request<{
+    importGlobalShippingProfile: { id: string };
+  }>(`mutation ImportGlobalShippingProfile($profileId: ID!) {
+    importGlobalShippingProfile(profileId: $profileId) { id }
+  }`, { profileId });
+  return importGlobalShippingProfile.id;
 }

@@ -38,9 +38,13 @@
         </view>
       </view>
 
+      <view v-if="isSuperAdmin" class="field row">
+        <text class="label">{{ $t('paymentShipping.payment.profile.setGlobal') }}</text>
+        <switch :checked="isGlobal" @change="isGlobal = $event.detail.value" color="#2563eb" style="transform: scale(0.8);" />
+      </view>
       <view class="field row">
         <text class="label">{{ $t('paymentShipping.payment.profile.setTenantDefault') }}</text>
-        <switch :checked="setDefault" @change="setDefault = $event.detail.value" color="#2563eb" style="transform: scale(0.8);" />
+        <switch :checked="setDefault" :disabled="isGlobal" @change="setDefault = $event.detail.value" color="#2563eb" style="transform: scale(0.8);" />
       </view>
 
       <view class="panel-ops">
@@ -49,7 +53,8 @@
       </view>
     </view>
 
-    <view class="card" v-for="s in items" :key="s.id">
+    <view class="section-title">{{ $t('paymentShipping.payment.profile.sectionMine') }}</view>
+    <view class="card" v-for="s in myItems" :key="s.id">
       <view class="row">
         <view class="row-left">
           <text class="name">{{ s.name }}</text>
@@ -66,19 +71,45 @@
         <text class="del" @tap="onDel(s)">{{ $t('paymentShipping.payment.profile.del') }}</text>
       </view>
     </view>
-    <view v-if="!items.length" class="empty">{{ $t('paymentShipping.payment.profile.empty') }}</view>
+    <view v-if="!myItems.length" class="empty">{{ $t('paymentShipping.payment.profile.empty') }}</view>
+
+    <view class="section-title">{{ $t('paymentShipping.payment.profile.sectionGlobal') }}</view>
+    <view class="hint">{{ $t('paymentShipping.payment.profile.globalHint') }}</view>
+    <view class="card" v-for="s in globalItems" :key="s.id">
+      <view class="row">
+        <view class="row-left">
+          <text class="name">{{ s.name }}</text>
+          <text class="global-badge">{{ $t('paymentShipping.payment.profile.global') }}</text>
+          <text v-if="!s.enabled" class="off-badge">{{ $t('paymentShipping.payment.profile.disabled') }}</text>
+          <text class="code">{{ s.code }}</text>
+        </view>
+        <switch v-if="isSuperAdmin" :checked="s.enabled" color="#2563eb" style="transform: scale(.7);" @change="onToggle(s, $event)" />
+      </view>
+      <text class="desc">{{ s.description || '—' }}</text>
+      <view class="ops" v-if="isSuperAdmin">
+        <text @tap="onEdit(s)">{{ $t('paymentShipping.payment.profile.edit') }}</text>
+        <text class="del" @tap="onDel(s)">{{ $t('paymentShipping.payment.profile.del') }}</text>
+      </view>
+      <view class="ops" v-else>
+        <text class="import" @tap="onImportGlobal(s)">{{ $t('paymentShipping.payment.profile.importFromGlobal') }}</text>
+      </view>
+    </view>
+    <view v-if="!globalItems.length" class="empty">{{ $t('paymentShipping.payment.profile.emptyGlobal') }}</view>
   </view>
 </template>
 <script lang="ts" setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import {
   fetchPaymentProfiles, fetchPaymentMethods, createPaymentProfile,
   updatePaymentProfile, deletePaymentProfile, setTenantDefaultPaymentProfile,
-  PaymentProfileItem,
+  importGlobalPaymentProfile, PaymentProfileItem,
 } from '../../../apis/payment-profile';
+import { useAuthStore } from '../../../stores/authStore';
 import { useLocaleStore } from '../../../stores/localeStore';
 
 const locale = useLocaleStore();
+const auth = useAuthStore();
+const isSuperAdmin = computed(() => auth.isSuperAdmin);
 
 interface MethodEntry {
   paymentMethodId: string;
@@ -89,12 +120,15 @@ interface MethodEntry {
 }
 
 const items = ref<any[]>([]);
+const myItems = computed(() => items.value.filter((s) => !s.isGlobal));
+const globalItems = computed(() => items.value.filter((s) => s.isGlobal));
 const methods = ref<{ id: string; code: string; name?: string }[]>([]);
 
 const creating = ref(false);
 const editing = ref(false);
 const editingId = ref<string | null>(null);
 const setDefault = ref(false);
+const isGlobal = ref(false);
 
 const form = ref({ name: '', code: '', description: '' });
 const methodEntries = ref<MethodEntry[]>([]);
@@ -116,6 +150,7 @@ function onCreate() {
   form.value = { name: '', code: '', description: '' };
   methodEntries.value = [];
   setDefault.value = false;
+  isGlobal.value = false;
 }
 
 function onEdit(s: PaymentProfileItem) {
@@ -124,6 +159,7 @@ function onEdit(s: PaymentProfileItem) {
   editingId.value = s.id;
   form.value = { name: s.name, code: s.code, description: s.description || '' };
   setDefault.value = false;
+  isGlobal.value = s.isGlobal ?? false;
   const cfgs = (s.methodConfigs || []).reduce<Record<string, any>>((acc, c) => {
     acc[c.paymentMethodId] = c;
     return acc;
@@ -213,6 +249,7 @@ async function onSave() {
 
   try {
     let id = editingId.value;
+    const globalFlag = isSuperAdmin.value ? { isGlobal: isGlobal.value } : {};
     if (creating.value || id == null) {
       id = await createPaymentProfile({
         name: form.value.name.trim(),
@@ -220,6 +257,7 @@ async function onSave() {
         description: form.value.description,
         paymentMethodIds,
         methodConfigs,
+        ...globalFlag,
       });
     } else {
       await updatePaymentProfile(id, {
@@ -228,9 +266,10 @@ async function onSave() {
         description: form.value.description,
         paymentMethodIds,
         methodConfigs,
+        ...globalFlag,
       });
     }
-    if (setDefault.value && id) {
+    if (setDefault.value && id && !isGlobal.value) {
       await setTenantDefaultPaymentProfile(id);
     }
     creating.value = false;
@@ -250,6 +289,16 @@ async function onSetDefault(s: PaymentProfileItem) {
     uni.showToast({ title: locale.t('paymentShipping.payment.profile.setDefaultSuccess') });
   } catch (err: any) {
     uni.showToast({ title: err?.message || locale.t('paymentShipping.payment.profile.setDefaultFailed'), icon: 'none' });
+  }
+}
+
+async function onImportGlobal(s: PaymentProfileItem) {
+  try {
+    await importGlobalPaymentProfile(s.id);
+    await reload();
+    uni.showToast({ title: locale.t('paymentShipping.payment.profile.importSuccess') });
+  } catch (err: any) {
+    uni.showToast({ title: err?.message || locale.t('paymentShipping.payment.profile.importFailed'), icon: 'none' });
   }
 }
 
@@ -277,6 +326,8 @@ function onDel(s: PaymentProfileItem) {
 <style lang="scss" scoped>
 .page { min-height: 100vh; background: $wa-bg; padding: 32rpx 32rpx 160rpx;
   .toolbar .add { width: 260rpx; background: $wa-accent; color: #fff; font-size: 28rpx; border-radius: $wa-radius; margin-bottom: 24rpx; }
+  .section-title { font-size: 28rpx; color: $wa-ink; font-weight: 600; margin: 24rpx 0 12rpx; }
+  .hint { background: #fff7f0; border: 1rpx solid #ffe0c4; color: #b05000; font-size: 24rpx; border-radius: $wa-radius; padding: 16rpx 20rpx; margin-bottom: 16rpx; }
 
   .panel { background: $wa-card; border-radius: $wa-radius; padding: 28rpx 32rpx; margin-bottom: 24rpx;
     .panel-title { font-size: 30rpx; color: $wa-ink; font-weight: 600; margin-bottom: 20rpx; }
@@ -315,12 +366,14 @@ function onDel(s: PaymentProfileItem) {
         .code { font-size: 24rpx; color: $wa-muted; margin-left: 16rpx; }
       }
       .default-badge { font-size: 22rpx; color: #fff; background: $wa-accent; border-radius: 20rpx; padding: 2rpx 16rpx; margin-left: 16rpx; }
+      .global-badge { font-size: 22rpx; color: #fff; background: #7c5cfc; border-radius: 20rpx; padding: 2rpx 16rpx; margin-left: 16rpx; }
       .off-badge { font-size: 22rpx; color: #fff; background: #bbb; border-radius: 20rpx; padding: 2rpx 16rpx; margin-left: 16rpx; }
     }
     .desc { display: block; margin-top: 8rpx; font-size: 26rpx; color: $wa-muted; }
     .ops { margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid $wa-rule;
       text { font-size: 26rpx; color: $wa-accent; margin-right: 32rpx;
         &.del { color: #e64340; }
+        &.import { color: #7c5cfc; font-weight: 600; }
       }
     }
   }
