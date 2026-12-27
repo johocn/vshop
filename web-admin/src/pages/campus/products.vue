@@ -61,6 +61,10 @@
           <text class="m edit" @tap="openAddon(p)">{{ $t('campusProducts.addonEntry') }} {{ addonGroupCount(p) }}</text>
           <text class="m edit" @tap="openCombo(p)">{{ $t('campusProducts.comboEntry') }} {{ comboItemCount(p) }}</text>
         </view>
+        <view class="meta">
+          <text class="m">{{ $t('campusProducts.displayLabel') }} {{ displayText(p) }}</text>
+          <text class="m edit" @tap="openDisplay(p)">{{ $t('campusProducts.displayEdit') }}</text>
+        </view>
       </view>
       <view class="right">
         <text class="state" :class="{ out: p.soldOut }">
@@ -157,6 +161,26 @@
       </view>
     </view>
 
+    <!-- 商品卡展示：划线价 + 标签（首页/菜单商品卡） -->
+    <view v-if="displayOpen" class="mask" @tap.self="displayOpen = false">
+      <view class="sheet">
+        <view class="sheet__hd">
+          <text class="sheet__t">{{ $t('campusProducts.displayTitle') }}</text>
+          <text class="sheet__x" @tap="displayOpen = false">✕</text>
+        </view>
+        <text class="sheet__sub">{{ displayTarget?.name }}</text>
+        <text class="sheet__hint">{{ $t('campusProducts.displayHint') }}</text>
+        <input v-model="displayOriginalYuan" class="sheet__input" type="digit" :placeholder="$t('campusProducts.displayOriginalPh')" />
+        <input v-model="displayTags" class="sheet__input" type="text" :placeholder="$t('campusProducts.displayTagsPh')" />
+        <view class="sheet__ops">
+          <text class="sheet__clear" @tap="clearDisplay">{{ $t('campusProducts.displayClear') }}</text>
+          <button class="sheet__save" :disabled="displayBusy" @tap="saveDisplay">
+            {{ displayBusy ? $t('campusProducts.loading') : $t('campusProducts.displaySave') }}
+          </button>
+        </view>
+      </view>
+    </view>
+
     <!-- 加料（P1-2）：组 → 选项，C 端商品详情勾选，结算按份加价 -->
     <view v-if="addonOpen" class="mask" @tap.self="addonOpen = false">
       <view class="sheet sheet--tall">
@@ -236,7 +260,7 @@ import { onMounted, ref } from 'vue';
 import {
   fetchMerchantProducts, setMerchantProductSoldOut, setMerchantAllProductsSoldOut,
   getMerchantSoldOutAutoRestore, setMerchantSoldOutAutoRestore,
-  setMerchantProductPackingFee, ensureErrandProducts,
+  setMerchantProductPackingFee, setMerchantProductDisplay, ensureErrandProducts,
   setMerchantProductLimit,
   setMerchantProductAddonGroups, setMerchantProductCombo,
   fetchMyMerchantStores, setMerchantProductStore,
@@ -462,6 +486,55 @@ async function savePacking(): Promise<void> {
 async function clearPacking(): Promise<void> {
   packingYuan.value = '';
   await savePacking();
+}
+
+// ===== 商品卡展示：划线价 + 标签 =====
+const displayOpen = ref(false);
+const displayTarget = ref<MerchantProduct | null>(null);
+const displayOriginalYuan = ref('');
+const displayTags = ref('');
+const displayBusy = ref(false);
+
+function displayText(p: MerchantProduct): string {
+  const parts: string[] = [];
+  if (p.originalPrice != null) parts.push(`划线价¥${(p.originalPrice / 100).toFixed(2)}`);
+  if (p.productTags) parts.push(p.productTags);
+  return parts.length ? parts.join(' · ') : '未设置';
+}
+
+function openDisplay(p: MerchantProduct): void {
+  displayTarget.value = p;
+  displayOriginalYuan.value = p.originalPrice != null ? (p.originalPrice / 100).toFixed(2) : '';
+  displayTags.value = p.productTags ?? '';
+  displayOpen.value = true;
+}
+
+async function saveDisplay(): Promise<void> {
+  const p = displayTarget.value;
+  if (!p || displayBusy.value) return;
+  const fen = yuanToFen(displayOriginalYuan.value);
+  if (fen === undefined) {
+    uni.showToast({ title: locale.t('campusProducts.displayBad'), icon: 'none' });
+    return;
+  }
+  displayBusy.value = true;
+  try {
+    const res = await setMerchantProductDisplay(p.productId, fen, displayTags.value.trim() || null);
+    p.originalPrice = res.originalPrice;
+    p.productTags = res.productTags;
+    displayOpen.value = false;
+    uni.showToast({ title: locale.t('campusProducts.displaySaved'), icon: 'success' });
+  } catch (err: any) {
+    uni.showToast({ title: graphQlErrorMsg(err, locale.t('campusProducts.setFailed')), icon: 'none' });
+  } finally {
+    displayBusy.value = false;
+  }
+}
+
+async function clearDisplay(): Promise<void> {
+  displayOriginalYuan.value = '';
+  displayTags.value = '';
+  await saveDisplay();
 }
 
 // ===== 每日限量 / 每人限购（§68）=====

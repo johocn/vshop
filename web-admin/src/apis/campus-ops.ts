@@ -108,6 +108,10 @@ export interface MerchantProduct {
   remaining?: number | null;
   /** 取货店铺 ID（多商户，p48）；null = 跟随渠道默认店铺 */
   storeId?: string | null;
+  /** 划线价（分）；仅 > 当前售价时 C 端展示 */
+  originalPrice?: number | null;
+  /** 商品标签 CSV（如 '招牌,热销,新品,辣'） */
+  productTags?: string | null;
 }
 
 /** 商户取货店铺（多商户，p48）：当前渠道可选的取货点 */
@@ -412,7 +416,7 @@ export async function fetchMerchantProducts(
   }>(
     `query CampusMerchantProducts($search: String, $skip: Int, $take: Int) {
       campusMerchantProducts(search: $search, skip: $skip, take: $take) {
-        items { productId name soldOut monthlySales variantCount packingFee addonGroups combo dailyLimit perUserLimit soldToday remaining }
+        items { productId name soldOut monthlySales variantCount packingFee addonGroups combo dailyLimit perUserLimit soldToday remaining originalPrice productTags }
         total
       }
     }`,
@@ -491,6 +495,28 @@ export async function setMerchantProductPackingFee(
     { productId, packingFee },
   );
   return campusMerchantSetProductPackingFee?.packingFee ?? null;
+}
+
+/** 设置商品卡展示：划线价（分）与标签 CSV；传 null 清除 */
+export async function setMerchantProductDisplay(
+  productId: string,
+  originalPrice: number | null,
+  productTags: string | null,
+): Promise<{ originalPrice: number | null; productTags: string | null }> {
+  const { campusMerchantSetProductDisplay } = await getAdminClient().request<{
+    campusMerchantSetProductDisplay: { ok: boolean; originalPrice: number | null; productTags: string | null };
+  }>(
+    `mutation CampusMerchantSetProductDisplay($productId: ID!, $originalPrice: Int, $productTags: String) {
+      campusMerchantSetProductDisplay(productId: $productId, originalPrice: $originalPrice, productTags: $productTags) {
+        ok originalPrice productTags
+      }
+    }`,
+    { productId, originalPrice, productTags },
+  );
+  return {
+    originalPrice: campusMerchantSetProductDisplay?.originalPrice ?? null,
+    productTags: campusMerchantSetProductDisplay?.productTags ?? null,
+  };
 }
 
 /** 每日限量 / 每人限购（§68）：传 null 或 0 表示不限 */
