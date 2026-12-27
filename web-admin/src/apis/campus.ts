@@ -50,6 +50,8 @@ export interface CampusStoreConfig {
   freeShippingThreshold: number | null;
   /** 配送费阶梯 JSON：[{minAmount:分, fee:分}]（null=不启用） */
   deliveryFeeTiers: string | null;
+  /** 结构化满减规则 JSON：[{thresholdFen:分, discountFen:分}]，null=未配置（C 端回落 promoText 文本解析） */
+  promoRules: string | null;
   notifyTemplateAccepted: string | null;
   notifyTemplateRiderAssigned: string | null;
   notifyTemplateCookingDone: string | null;
@@ -132,6 +134,8 @@ export interface CampusStoreConfigInput {
   freeShippingThreshold?: number | null;
   /** 配送费阶梯 JSON：[{minAmount:分, fee:分}]；null 关闭 */
   deliveryFeeTiers?: string | null;
+  /** 结构化满减规则 JSON：[{thresholdFen:分, discountFen:分}]；null=清空 */
+  promoRules?: string | null;
   notifyTemplateAccepted?: string | null;
   notifyTemplateRiderAssigned?: string | null;
   notifyTemplateCookingDone?: string | null;
@@ -181,7 +185,7 @@ export interface CampusStoreConfigInput {
 }
 
 const FIELDS =
-  'channelId channelName channelToken stores { id channelId name address phone lat lng isDefault enabled } routesEnabled routeFirstLeg { route carrier } handoverPoints { route name address phone lat lng isDefault } providerShopNo { provider shopNo } merchantAcceptMinutes externalPushTimeoutMinutes externalFallbackMinutes storeLat storeLng deliveryMinutes minOrderAmount deliveryFee storeAddress storePhone storeNotice errandBaseFee thirdPartyBaseFee freeShippingThreshold deliveryFeeTiers notifyTemplateAccepted notifyTemplateRiderAssigned notifyTemplateCookingDone notifyTemplateDelivered notifyTemplateExceptionHandled notifyTemplateOrderPlaced notifyTemplatePaymentPending notifyTemplateCancelled notifyTemplateAfterSales notifyTemplateAddressChanged h5BaseUrl printMode printProvider printAccount printDeviceSn printDeviceKey printCopies timeoutCompensationEnabled timeoutGraceMinutes timeoutCompensationWindowHours timeoutCompensationCouponTemplateId dynamicPricing privacyNumberEnabled privacyNumberProvider privacyNumberTtlMinutes privacyNumberPrefix foodLicenseNo foodLicenseImage foodLicenseExpiry foodSafetyGrade foodSafetyCommitmentImage kitchenLiveUrl kitchenLiveEnabled packingFeeEnabled packingFeeMode packingFeeAmount packingFeeCap packingFeeLabel mpAppId mpCategory mpVersion mpListingStatus mpPrivacyUrl mpReviewNote mpReady mpMissing voiceSearchProvider imageSearchProvider';
+  'channelId channelName channelToken stores { id channelId name address phone lat lng isDefault enabled } routesEnabled routeFirstLeg { route carrier } handoverPoints { route name address phone lat lng isDefault } providerShopNo { provider shopNo } merchantAcceptMinutes externalPushTimeoutMinutes externalFallbackMinutes storeLat storeLng deliveryMinutes minOrderAmount deliveryFee storeAddress storePhone storeNotice errandBaseFee thirdPartyBaseFee freeShippingThreshold deliveryFeeTiers promoRules notifyTemplateAccepted notifyTemplateRiderAssigned notifyTemplateCookingDone notifyTemplateDelivered notifyTemplateExceptionHandled notifyTemplateOrderPlaced notifyTemplatePaymentPending notifyTemplateCancelled notifyTemplateAfterSales notifyTemplateAddressChanged h5BaseUrl printMode printProvider printAccount printDeviceSn printDeviceKey printCopies timeoutCompensationEnabled timeoutGraceMinutes timeoutCompensationWindowHours timeoutCompensationCouponTemplateId dynamicPricing privacyNumberEnabled privacyNumberProvider privacyNumberTtlMinutes privacyNumberPrefix foodLicenseNo foodLicenseImage foodLicenseExpiry foodSafetyGrade foodSafetyCommitmentImage kitchenLiveUrl kitchenLiveEnabled packingFeeEnabled packingFeeMode packingFeeAmount packingFeeCap packingFeeLabel mpAppId mpCategory mpVersion mpListingStatus mpPrivacyUrl mpReviewNote mpReady mpMissing voiceSearchProvider imageSearchProvider';
 
 /** 商户取货店铺坐标（多商户，p48） */
 export interface CampusMerchantStoreRow {
@@ -3319,6 +3323,14 @@ export interface CampusFulfillmentConfigData {
   blacklistAutoCancelCount: number;
   /** 骑手动态激励（P3-1）JSON 字符串，null=关闭 */
   riderIncentive: string | null;
+  /** 商户是否自行配送到交接点/客户地址：false=不自送，下单后直接进自营快递池 */
+  selfDeliverEnabled: boolean;
+  /** 自行配送时限（分钟）：超时自动放给邻达帮/外卖平台骑手接单 */
+  selfDeliverTimeoutMinutes: number;
+  /** 取消补偿开关（P61）：订单取消时按骑手进度分档补偿 */
+  cancelCompensationEnabled: boolean;
+  /** 每位骑手每日补偿单量上限（0=不限） */
+  cancelCompensationDailyCap: number;
 }
 
 export interface CampusFulfillmentConfigPatch {
@@ -3339,10 +3351,18 @@ export interface CampusFulfillmentConfigPatch {
   blacklistAutoCancelCount?: number;
   /** 骑手动态激励（P3-1）JSON 字符串，null=关闭 */
   riderIncentive?: string | null;
+  /** 商户是否自行配送（false=下单后直接上接单大厅） */
+  selfDeliverEnabled?: boolean;
+  /** 自行配送时限（1-240 分钟） */
+  selfDeliverTimeoutMinutes?: number;
+  /** 取消补偿开关（P61） */
+  cancelCompensationEnabled?: boolean;
+  /** 每位骑手每日补偿上限（0-50，0=不限） */
+  cancelCompensationDailyCap?: number;
 }
 
 const CONFIG_FIELDS =
-  'id channelId routesEnabled riderCommissionRate autoAssignMinutes paused autoRefundMinutes inProgressSlaMinutes compensationCouponTemplateId merchantConfirmEnabled merchantAutoOpenMinutes freeShippingThreshold timeoutCompensationEnabled timeoutGraceMinutes timeoutCompensationWindowHours timeoutCompensationCouponTemplateId shiftCheckEnabled blacklistAutoCancelCount riderIncentive';
+  'id channelId routesEnabled riderCommissionRate autoAssignMinutes paused autoRefundMinutes inProgressSlaMinutes compensationCouponTemplateId merchantConfirmEnabled merchantAutoOpenMinutes freeShippingThreshold timeoutCompensationEnabled timeoutGraceMinutes timeoutCompensationWindowHours timeoutCompensationCouponTemplateId cancelCompensationEnabled cancelCompensationDailyCap shiftCheckEnabled blacklistAutoCancelCount riderIncentive selfDeliverEnabled selfDeliverTimeoutMinutes';
 
 export async function campusConfig(): Promise<CampusFulfillmentConfigData> {
   const res = await getAdminClient().request<{ campusConfig: CampusFulfillmentConfigData }>(

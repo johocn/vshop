@@ -124,6 +124,19 @@
           </view>
           <text class="timeout-tip">{{ $t('campusConfig.opsMerchantConfirmTip') }}</text>
         </view>
+        <!-- 商户配送方式：自送（含交接点）→ 超时放量；不自送 → 下单即进自营快递池 -->
+        <view class="sec-t">{{ $t('campusConfig.selfDeliverSection') }}</view>
+        <view class="pmode-row">
+          <view class="pmode" :class="{ on: ops.selfDeliverEnabled }" @tap="ops.selfDeliverEnabled = !ops.selfDeliverEnabled">
+            <text>{{ $t(ops.selfDeliverEnabled ? 'campusConfig.selfDeliverOn' : 'campusConfig.selfDeliverOff') }}</text>
+          </view>
+          <text class="timeout-tip">{{ $t('campusConfig.selfDeliverTip') }}</text>
+        </view>
+        <view v-if="ops.selfDeliverEnabled" class="cell">
+          <text class="lbl">{{ $t('campusConfig.selfDeliverTimeout') }}</text>
+          <input v-model="ops.selfDeliverTimeout" type="number" :placeholder="$t('campusConfig.phMinutes')" />
+        </view>
+        <text v-if="ops.selfDeliverEnabled" class="timeout-tip">{{ $t('campusConfig.selfDeliverTimeoutTip') }}</text>
         <view class="pmode-row">
           <view class="pmode" :class="{ on: ops.paused }" @tap="ops.paused = !ops.paused">
             <text>{{ $t(ops.paused ? 'campusConfig.opsPausedOn' : 'campusConfig.opsPausedOff') }}</text>
@@ -159,6 +172,19 @@
           <text class="lbl">{{ $t('campusConfig.timeoutCoupon') }}</text>
           <input v-model="ops.timeoutCoupon" :placeholder="$t('campusConfig.timeoutCouponPh')" />
         </view>
+        <!-- 取消补偿（P61）：订单取消时按骑手进度分档补偿，商户责任另记应扣台账 -->
+        <view class="sec-t">{{ $t('campusConfig.cancelCompSection') }}</view>
+        <view class="pmode-row">
+          <view class="pmode" :class="{ on: ops.cancelCompEnabled }" @tap="ops.cancelCompEnabled = !ops.cancelCompEnabled">
+            <text>{{ $t(ops.cancelCompEnabled ? 'campusConfig.cancelCompOn' : 'campusConfig.cancelCompOff') }}</text>
+          </view>
+          <text class="timeout-tip">{{ $t('campusConfig.cancelCompTip') }}</text>
+        </view>
+        <view v-if="ops.cancelCompEnabled" class="cell">
+          <text class="lbl">{{ $t('campusConfig.cancelCompDailyCap') }}</text>
+          <input v-model="ops.cancelCompDailyCap" type="number" placeholder="5" />
+        </view>
+        <text v-if="ops.cancelCompEnabled" class="timeout-tip">{{ $t('campusConfig.cancelCompDailyCapTip') }}</text>
         <button class="save" :disabled="opsSaving" @tap="saveOps">
           {{ opsSaving ? $t('campusConfig.saving') : $t('campusConfig.save') }}
         </button>
@@ -407,6 +433,19 @@
           </view>
         </view>
         <view class="tier-add" v-if="card.form.feeTiers.length < 10" @tap="addFeeTier(card)">+ {{ $t('campusConfig.tierAdd') }}</view>
+        <!-- 结构化满减规则：按商品金额阶梯满减，C 端优先于 promoText 文本解析 -->
+        <view class="sec-t">{{ $t('campusConfig.promoSection') }}</view>
+        <text class="notify-tip">{{ $t('campusConfig.promoHint') }}</text>
+        <view class="tier-row" v-for="(p, pi) in card.form.promoRules" :key="'promo-' + pi">
+          <view class="tier-row__main">
+            <text class="tier-lbl">{{ $t('campusConfig.promoThreshold') }}</text>
+            <input v-model="p.thresholdYuan" type="digit" class="tier-input" :placeholder="$t('campusConfig.phYuan')" />
+            <text class="tier-lbl">{{ $t('campusConfig.promoDiscount') }}</text>
+            <input v-model="p.discountYuan" type="digit" class="tier-input" :placeholder="$t('campusConfig.phYuan')" />
+            <text class="tier-del" @tap="removePromoRule(card, pi)">{{ $t('campusConfig.tierRemove') }}</text>
+          </view>
+        </view>
+        <view class="tier-add" v-if="card.form.promoRules.length < 10" @tap="addPromoRule(card)">+ {{ $t('campusConfig.promoAdd') }}</view>
         <view class="cell col">
           <text class="lbl">{{ $t('campusConfig.storeAddress') }}</text>
           <AddressField v-model="card.form.storeAddress" />
@@ -938,6 +977,7 @@ interface CardForm {
   thirdPartyBaseFeeYuan: string; // R2 第三方到校基价（元输入态）；空=不接管，沿用店铺普通快递运费
   freeShipYuan: string;      // 满X元免配送费门槛（元输入态）；空=不启用
   feeTiers: Array<{ minYuan: string; feeYuan: string }>; // 配送费阶梯（元输入态）；空数组=不启用
+  promoRules: Array<{ thresholdYuan: string; discountYuan: string }>; // 结构化满减规则（元输入态）；空数组=未配置
   storeAddress: string;
   storePhone: string;
   storeNotice: string;
@@ -1147,6 +1187,10 @@ interface OpsForm {
   merchantAutoOpen: string;
   compensationCoupon: string;
   merchantConfirm: boolean;
+  /** 商户是否自行配送到交接点/客户地址；false=下单后直接进自营快递池 */
+  selfDeliverEnabled: boolean;
+  /** 自行配送时限（分钟） */
+  selfDeliverTimeout: string;
   paused: boolean;
   shiftCheck: boolean;
   blacklistAuto: string;
@@ -1154,6 +1198,10 @@ interface OpsForm {
   timeoutGrace: string;
   timeoutWindow: string;
   timeoutCoupon: string;
+  /** 取消补偿开关（P61） */
+  cancelCompEnabled: boolean;
+  /** 每位骑手每日补偿上限（单，0=不限） */
+  cancelCompDailyCap: string;
   // P3-1 骑手动态激励：高峰时段奖（元/单）+ 预约兑现奖（元/单）+ 当日冲单档位
   incentiveOn: boolean;
   peakBonus: string;
@@ -1181,6 +1229,8 @@ async function loadOps() {
       merchantAutoOpen: String(c.merchantAutoOpenMinutes ?? 15),
       compensationCoupon: c.compensationCouponTemplateId ?? '',
       merchantConfirm: !!c.merchantConfirmEnabled,
+      selfDeliverEnabled: c.selfDeliverEnabled !== false,
+      selfDeliverTimeout: String(c.selfDeliverTimeoutMinutes ?? 5),
       paused: !!c.paused,
       shiftCheck: !!c.shiftCheckEnabled,
       blacklistAuto: String(c.blacklistAutoCancelCount ?? 0),
@@ -1188,6 +1238,8 @@ async function loadOps() {
       timeoutGrace: String(c.timeoutGraceMinutes ?? 10),
       timeoutWindow: String(c.timeoutCompensationWindowHours ?? 24),
       timeoutCoupon: c.timeoutCompensationCouponTemplateId ?? '',
+      cancelCompEnabled: c.cancelCompensationEnabled !== false,
+      cancelCompDailyCap: String(c.cancelCompensationDailyCap ?? 5),
       ...parseIncentiveForm(c.riderIncentive),
     };
     slots.value = await fetchCampusSlots();
@@ -1313,6 +1365,7 @@ async function saveOps() {
   const grace = intOr(f.timeoutGrace, 10);
   const windowH = intOr(f.timeoutWindow, 24);
   const blacklistAuto = intOr(f.blacklistAuto, 0);
+  const cancelCompDailyCap = intOr(f.cancelCompDailyCap, 5);
   if (commission == null || commission > 100) {
     uni.showToast({ title: locale.t('campusConfig.badCommission'), icon: 'none' });
     return;
@@ -1333,8 +1386,18 @@ async function saveOps() {
     uni.showToast({ title: locale.t('campusConfig.badBlacklistAuto'), icon: 'none' });
     return;
   }
+  if (cancelCompDailyCap == null || cancelCompDailyCap > 50) {
+    uni.showToast({ title: locale.t('campusConfig.badCancelCompDailyCap'), icon: 'none' });
+    return;
+  }
   if (f.timeoutEnabled && !f.timeoutCoupon.trim()) {
     uni.showToast({ title: locale.t('campusConfig.timeoutCouponRequired'), icon: 'none' });
+    return;
+  }
+  // 自行配送时限：1-240 分钟（后端同区间校验）
+  const selfDeliverTimeout = intOr(f.selfDeliverTimeout, 5);
+  if (selfDeliverTimeout == null || selfDeliverTimeout < 1 || selfDeliverTimeout > 240) {
+    uni.showToast({ title: locale.t('campusConfig.badSelfDeliverTimeout'), icon: 'none' });
     return;
   }
   // 骑手动态激励（P3-1）：元 → 分并校验时间/档位，非法直接拦下
@@ -1353,6 +1416,8 @@ async function saveOps() {
       merchantAutoOpenMinutes: merchantAutoOpen,
       compensationCouponTemplateId: f.compensationCoupon.trim() || null,
       merchantConfirmEnabled: f.merchantConfirm,
+      selfDeliverEnabled: f.selfDeliverEnabled,
+      selfDeliverTimeoutMinutes: selfDeliverTimeout,
       paused: f.paused,
       shiftCheckEnabled: f.shiftCheck,
       blacklistAutoCancelCount: blacklistAuto,
@@ -1360,6 +1425,8 @@ async function saveOps() {
       timeoutGraceMinutes: grace,
       timeoutCompensationWindowHours: windowH,
       timeoutCompensationCouponTemplateId: f.timeoutCoupon.trim() || null,
+      cancelCompensationEnabled: f.cancelCompEnabled,
+      cancelCompensationDailyCap: cancelCompDailyCap,
       riderIncentive: incentive.json,
     });
     ops.value = {
@@ -1371,6 +1438,8 @@ async function saveOps() {
       merchantAutoOpen: String(saved.merchantAutoOpenMinutes),
       compensationCoupon: saved.compensationCouponTemplateId ?? '',
       merchantConfirm: !!saved.merchantConfirmEnabled,
+      selfDeliverEnabled: saved.selfDeliverEnabled !== false,
+      selfDeliverTimeout: String(saved.selfDeliverTimeoutMinutes ?? 5),
       paused: !!saved.paused,
       shiftCheck: !!saved.shiftCheckEnabled,
       blacklistAuto: String(saved.blacklistAutoCancelCount ?? 0),
@@ -1378,6 +1447,8 @@ async function saveOps() {
       timeoutGrace: String(saved.timeoutGraceMinutes),
       timeoutWindow: String(saved.timeoutCompensationWindowHours ?? 24),
       timeoutCoupon: saved.timeoutCompensationCouponTemplateId ?? '',
+      cancelCompEnabled: saved.cancelCompensationEnabled !== false,
+      cancelCompDailyCap: String(saved.cancelCompensationDailyCap ?? 5),
       ...parseIncentiveForm(saved.riderIncentive),
     };
     uni.showToast({ title: locale.t('campusConfig.saved'), icon: 'success' });
@@ -1521,6 +1592,29 @@ function removeFeeTier(card: Card, index: number) {
   card.form.feeTiers.splice(index, 1);
 }
 
+/** 结构化满减规则：后台下发 JSON → 编辑行（元输入态），坏数据一律当作未配置 */
+function parsePromoRules(raw: string | null): Array<{ thresholdYuan: string; discountYuan: string }> {
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter(t => t && Number.isFinite(Number(t.thresholdFen)) && Number.isFinite(Number(t.discountFen)))
+      .map(t => ({ thresholdYuan: fenToYuan(Number(t.thresholdFen)), discountYuan: fenToYuan(Number(t.discountFen)) }));
+  } catch {
+    return [];
+  }
+}
+
+function addPromoRule(card: Card) {
+  if (card.form.promoRules.length >= 10) return;
+  card.form.promoRules.push({ thresholdYuan: '', discountYuan: '' });
+}
+
+function removePromoRule(card: Card, index: number) {
+  card.form.promoRules.splice(index, 1);
+}
+
 interface DpParsed {
   enabled: boolean;
   peakWindows: Array<{ start: string; end: string; addFee: number }>;
@@ -1610,6 +1704,7 @@ function toForm(c: CampusStoreConfig): CardForm {
     thirdPartyBaseFeeYuan: c.thirdPartyBaseFee != null ? fenToYuan(c.thirdPartyBaseFee) : '',
     freeShipYuan: c.freeShippingThreshold != null ? fenToYuan(c.freeShippingThreshold) : '',
     feeTiers: parseFeeTiers(c.deliveryFeeTiers),
+    promoRules: parsePromoRules(c.promoRules),
     storeAddress: c.storeAddress ?? '',
     storePhone: c.storePhone ?? '',
     storeNotice: c.storeNotice ?? '',
@@ -1761,6 +1856,26 @@ async function save(card: Card) {
     feeTiers.push({ minAmount, fee: tierFee });
   }
   feeTiers.sort((a, b) => a.minAmount - b.minAmount);
+
+  // 结构化满减规则：空行跳过；门槛/减额非法、减额不小于门槛或门槛重复直接拦下，提交前按门槛升序
+  const promoRules: Array<{ thresholdFen: number; discountFen: number }> = [];
+  const promoThresholds = new Set<number>();
+  for (const p of f.promoRules) {
+    if (p.thresholdYuan.trim() === '' && p.discountYuan.trim() === '') continue;
+    const thresholdFen = p.thresholdYuan.trim() === '' ? null : yuanToFen(p.thresholdYuan);
+    const discountFen = p.discountYuan.trim() === '' ? null : yuanToFen(p.discountYuan);
+    if (thresholdFen == null || discountFen == null || thresholdFen <= 0 || discountFen <= 0 || discountFen >= thresholdFen) {
+      uni.showToast({ title: locale.t('campusConfig.promoBad'), icon: 'none' });
+      return;
+    }
+    if (promoThresholds.has(thresholdFen)) {
+      uni.showToast({ title: locale.t('campusConfig.promoDup'), icon: 'none' });
+      return;
+    }
+    promoThresholds.add(thresholdFen);
+    promoRules.push({ thresholdFen, discountFen });
+  }
+  promoRules.sort((a, b) => a.thresholdFen - b.thresholdFen);
 
   // 交接点（仅 R1/R2）：每条路线可配多个；名称 + 经纬度必填，避免外部快递派不到点
   const handoverPoints: Array<{ route: string; name: string; address: string | null; phone: string | null; lat: number; lng: number; isDefault: boolean }> = [];
@@ -1978,6 +2093,7 @@ async function save(card: Card) {
       thirdPartyBaseFee: thirdPartyFee,
       freeShippingThreshold: freeShip,
       deliveryFeeTiers: feeTiers.length ? JSON.stringify(feeTiers) : null,
+      promoRules: promoRules.length ? JSON.stringify(promoRules) : null,
       storeAddress: f.storeAddress.trim() || null,
       storePhone: f.storePhone.trim() || null,
       storeNotice: f.storeNotice.trim() || null,
